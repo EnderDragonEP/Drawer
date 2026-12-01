@@ -31,6 +31,8 @@ void main() {
         case 'launch':
           launched.add((call.arguments as Map)['component'] as String);
           return true;
+        case 'appVersion':
+          return {'name': '2.24.1', 'code': 241};
         case 'getIcon':
           iconSizes.add((call.arguments as Map)['dp'] as double);
           return null;
@@ -190,6 +192,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(closed, 0);
     });
+  });
+
+  testWidgets('the long press menu shows the package name and version', (tester) async {
+    await tester.pumpWidget(DrawerApp(store: DrawerStore()));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('com.whatsapp  ·  2.24.1 (241)'), findsOneWidget);
+    expect(find.text('App info'), findsOneWidget);
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

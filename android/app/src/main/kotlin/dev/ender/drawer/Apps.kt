@@ -108,6 +108,31 @@ class Apps(private val activity: Activity) {
         }
     }
 
+    /** The app's version name and code, or null if it cannot be read. */
+    fun version(key: String): Map<String, Any?>? {
+        val (component, user) = target(key) ?: return null
+        val pm = activity.packageManager
+        val info = try {
+            if (user == me) {
+                pm.getPackageInfo(component.packageName, 0)
+            } else {
+                // PackageManager only knows this profile's packages: read the APK installed in
+                // the other profile instead (APKs are readable by every app).
+                val app = launcher.getApplicationInfo(component.packageName, 0, user)
+                pm.getPackageArchiveInfo(app.sourceDir, 0)
+            }
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val code = if (Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+        return mapOf("name" to info.versionName, "code" to code)
+    }
+
     fun openInfo(key: String): Boolean {
         val (component, user) = target(key) ?: return false
         return try {

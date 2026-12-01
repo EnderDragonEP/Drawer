@@ -202,14 +202,22 @@ Future<void> showAppMenu(BuildContext context, DrawerStore store, AppInfo app) {
   return _sheet(
     root,
     (sheet) => [
-      _sheetHeader(
-        AppIcon(app.component, size: 40, paused: app.paused),
-        app.label,
-        [
-          category?.label,
-          folder?.title,
-          if (app.profile != null) app.paused ? 'Work profile (paused)' : 'Work profile',
-        ].nonNulls.join('  ›  '),
+      ListTile(
+        leading: AppIcon(app.component, size: 40, paused: app.paused),
+        title: Text(app.label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              [
+                category?.label,
+                folder?.title,
+                if (app.profile != null) app.paused ? 'Work profile (paused)' : 'Work profile',
+              ].nonNulls.join('  ›  '),
+            ),
+            _AppVersion(app),
+          ],
+        ),
       ),
       const Divider(),
       if (folder == null)
@@ -687,4 +695,35 @@ Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async
       actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
     ),
   );
+}
+
+/// The package name and version, under an app's name in its menu. The version is asked of
+/// Android when the menu opens.
+class _AppVersion extends StatefulWidget {
+  const _AppVersion(this.app);
+  final AppInfo app;
+
+  @override
+  State<_AppVersion> createState() => _AppVersionState();
+}
+
+class _AppVersionState extends State<_AppVersion> {
+  late final Future<String?> _version = Native.appVersion(widget.app.component).catchError((_) => null);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54);
+    return FutureBuilder<String?>(
+      future: _version,
+      builder: (context, snap) {
+        final version = snap.data;
+        return Text(
+          version == null ? widget.app.package : '${widget.app.package}  ·  $version',
+          style: style,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
+    );
+  }
 }

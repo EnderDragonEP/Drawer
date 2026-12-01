@@ -82,6 +82,15 @@ class Native {
       }) ??
       false;
 
+  /// The app's version as "name (code)", or null if Android cannot say.
+  static Future<String?> appVersion(String component) async {
+    final v = await _apps.invokeMapMethod<String, Object?>('appVersion', {'component': component});
+    if (v == null) return null;
+    final name = v['name'] as String?;
+    final code = v['code'];
+    return name == null ? '$code' : '$name ($code)';
+  }
+
   static Future<void> appInfo(String component) => _apps.invokeMethod('appInfo', {'component': component});
 
   static Future<void> uninstall(String component) =>

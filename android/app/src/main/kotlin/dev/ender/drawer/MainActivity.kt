@@ -59,6 +59,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "launch" -> result.success(apps.launch(call.argument("component")!!, call.argument("bounds")))
                 "appInfo" -> result.success(apps.openInfo(call.argument("component")!!))
+                "appVersion" -> {
+                    val component = call.argument<String>("component")!!
+                    background(result) { apps.version(component) }
+                }
                 "uninstall" -> result.success(apps.uninstall(call.argument("component")!!))
                 "pickSmartLauncherBackup" -> pickBackup(result)
                 else -> result.notImplemented()
