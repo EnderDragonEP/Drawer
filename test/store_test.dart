@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drawer/look.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:flutter/painting.dart';
@@ -192,6 +193,7 @@ void main() {
     final file = File('${dir.path}/drawer.json');
     s.createFolder('internet', name: 'Web', apps: [chrome.component]);
     s.renameCategory('utility', 'Tools');
+    s.setLook(Look.presets['Acrylic']!.copyWith(accent: 0xFFFF8A65, darkText: true));
     s.setSort(SortMode.custom);
     await file.writeAsString(jsonEncode(s.toJson()));
 
@@ -199,6 +201,7 @@ void main() {
     await again.load();
     again.setApps([chrome, firefox, brave, whatsapp, termux]);
     expect(again.category('utility')!.label, 'Tools');
+    expect(again.look, s.look);
     expect(again.sort, SortMode.custom);
     expect(labels(again, 'internet'), labels(s, 'internet'));
     expect(again.justSorted, isFalse);

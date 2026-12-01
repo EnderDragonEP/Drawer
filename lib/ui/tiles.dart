@@ -3,18 +3,21 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../native.dart';
+import '../look.dart';
 import '../store.dart';
 import 'folder_view.dart';
 import 'sheets.dart';
 
 const iconSize = 52.0;
-const _labelStyle = TextStyle(
-  color: Colors.white,
+
+/// Icon labels: in the look's text colour, with a hard shadow under light text (Impeller,
+/// Flutter's renderer, has no raster cache, so a blurred one is blurred again for every
+/// label on every frame, which made scrolling lag).
+TextStyle _labelStyle(Look look) => TextStyle(
+  color: look.text,
   fontSize: 12,
   height: 1.2,
-  // A hard shadow: Impeller (Flutter's renderer) has no raster cache, so a blurred one is
-  // blurred again for every label on every frame, which made scrolling lag.
-  shadows: [Shadow(offset: Offset(0, 1), color: Color(0x99000000))],
+  shadows: look.darkText ? null : const [Shadow(offset: Offset(0, 1), color: Color(0x99000000))],
 );
 
 /// An app's icon, loaded from Android the first time it is shown.
@@ -85,6 +88,7 @@ class FolderIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = Look.of(context);
     final mini = (size - 14) / 2;
     final shown = apps.take(4).toList();
     Widget cell(int i) => i < shown.length
@@ -95,7 +99,7 @@ class FolderIcon extends StatelessWidget {
       height: size,
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.22),
+        color: look.text.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
       child: Column(
@@ -152,6 +156,7 @@ class ItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = Look.of(context);
     final body = _TileBody(item: item, width: width, showLabel: store.showLabels);
     if (!draggable) {
       return Builder(
@@ -204,7 +209,7 @@ class ItemTile extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
                 decoration: BoxDecoration(
-                  color: hovering ? Colors.white.withValues(alpha: intoFolder ? 0.25 : 0.1) : null,
+                  color: hovering ? look.text.withValues(alpha: intoFolder ? 0.25 : 0.1) : null,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: AnimatedScale(
@@ -302,7 +307,7 @@ class _TileBody extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: _labelStyle,
+                style: _labelStyle(Look.of(context)),
               ),
             ],
           ],

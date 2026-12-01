@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../categories.dart';
 import '../native.dart';
+import '../look.dart';
 import '../store.dart';
 import 'sheets.dart';
 import 'tiles.dart';
@@ -106,6 +107,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     IconCache.instance.onColor = store.iconColor;
     // Apps from last time are already in the store: show them now, refresh behind.
     _sync();
+    _sendLook();
     _loadApps();
     _changes = Native.packageChanges.listen((package) {
       if (package != null) IconCache.instance.forget(package);
@@ -153,7 +155,19 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     return i < 0 ? 0 : i;
   }
 
-  void _onStore() => setState(_sync);
+  void _onStore() {
+    setState(_sync);
+    _sendLook();
+  }
+
+  /// Android draws the background and blur behind the App page: tell it when they change.
+  Look? _sentLook;
+  void _sendLook() {
+    final look = store.look;
+    if (look == _sentLook) return;
+    _sentLook = look;
+    Native.setWindowLook(look.background, look.blur).catchError((Object e) => debugPrint('$e'));
+  }
 
   /// Keeps the same category on screen when categories are added, removed or reordered.
   void _sync() {
@@ -301,6 +315,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   /// A category page's title bar ([categoryId]), or, while searching, the bar above the
   /// results: the name (tap for the quick menu), search, and the ⋮ menu.
   Widget _titleBar([String? categoryId]) {
+    final look = Look.of(context);
     final letter = store.searchByIndex ? _letter : null;
     final page = categoryId ?? _current;
     final title = letter ?? store.category(page ?? '')?.label ?? '';
@@ -314,12 +329,12 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
                 ? TextField(
                     controller: _query,
                     autofocus: true,
-                    style: const TextStyle(color: Colors.white, fontSize: 18),
-                    cursorColor: Colors.white,
+                    style: TextStyle(color: look.text, fontSize: 18),
+                    cursorColor: look.text,
                     textInputAction: TextInputAction.go,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Search apps',
-                      hintStyle: TextStyle(color: Colors.white54),
+                      hintStyle: TextStyle(color: look.dim),
                       border: InputBorder.none,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -348,18 +363,14 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
                           key: ValueKey(title),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          style: TextStyle(color: look.text, fontSize: 24, fontWeight: FontWeight.w500),
                         ),
                       ),
                     ),
                   ),
           ),
           IconButton(
-            color: Colors.white,
+            color: look.text,
             tooltip: _searching || letter != null ? 'Close search' : 'Search',
             icon: Icon(_searching || letter != null ? Icons.close : Icons.search),
             onPressed: () {
@@ -373,7 +384,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
             },
           ),
           IconButton(
-            color: Colors.white,
+            color: look.text,
             tooltip: 'Menu',
             icon: const Icon(Icons.more_vert),
             onPressed: () =>
@@ -387,10 +398,11 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   /// The apps under an index letter, from every category.
   Widget _letterResults(String letter) {
+    final look = Look.of(context);
     final apps = store.appsUnder(letter);
     if (apps.isEmpty) {
-      return const Center(
-        child: Text('No apps', style: TextStyle(color: Colors.white70)),
+      return Center(
+        child: Text('No apps', style: TextStyle(color: look.dim)),
       );
     }
     return ItemGrid(
@@ -420,11 +432,12 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   }
 
   Widget _searchResults() {
+    final look = Look.of(context);
     final hits = store.search(_query.text);
     if (_query.text.trim().isEmpty) return const SizedBox.expand();
     if (hits.isEmpty) {
-      return const Center(
-        child: Text('No apps found', style: TextStyle(color: Colors.white70)),
+      return Center(
+        child: Text('No apps found', style: TextStyle(color: look.dim)),
       );
     }
     return ItemGrid(
@@ -471,6 +484,7 @@ class _IndexStripState extends State<_IndexStrip> {
 
   @override
   Widget build(BuildContext context) {
+    final look = Look.of(context);
     final letters = widget.letters;
     if (letters.isEmpty) return const SizedBox(width: 24);
     return SizedBox(
@@ -507,7 +521,7 @@ class _IndexStripState extends State<_IndexStrip> {
                                     fontSize: min(11, cell * 0.75),
                                     height: 1,
                                     fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
-                                    color: l == widget.current ? Colors.white : Colors.white60,
+                                    color: l == widget.current ? look.text : look.dim,
                                   ),
                                 ),
                               ),
@@ -562,24 +576,25 @@ class _CategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = Look.of(context);
     final items = store.items(categoryId);
     return Column(
       mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
         title,
         if (items.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(32, 16, 32, 32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('This category is empty', style: TextStyle(color: Colors.white, fontSize: 18)),
+                Text('This category is empty', style: TextStyle(color: look.text, fontSize: 18)),
                 SizedBox(height: 8),
                 Text(
                   "Drag icons from other categories onto this category's icon to fill it. "
                   "If you don't need it anymore, you can safely remove it.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: look.dim),
                 ),
               ],
             ),
@@ -640,6 +655,7 @@ class _CategoryBar extends StatelessWidget {
   }
 
   Widget _button(BuildContext context, Category c) {
+    final look = Look.of(context);
     final selected = c.id == current;
     return DragTarget<DragPayload>(
       onWillAcceptWithDetails: (d) => d.data.folderId == null && store.categoryOfKey(d.data.key) != c.id,
@@ -655,12 +671,12 @@ class _CategoryBar extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: hovering
-                ? Colors.white.withValues(alpha: 0.35)
+                ? look.accentColor.withValues(alpha: 0.55)
                 : selected
-                ? Colors.white.withValues(alpha: 0.18)
+                ? look.accentColor.withValues(alpha: 0.32)
                 : Colors.transparent,
           ),
-          child: Icon(categoryIcon(c.icon), size: 24, color: lit ? Colors.white : Colors.white54),
+          child: Icon(categoryIcon(c.icon), size: 24, color: lit ? look.text : look.dim),
         );
         final labelled = store.categoryLabels;
         return Tooltip(
@@ -684,7 +700,7 @@ class _CategoryBar extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 10, color: lit ? Colors.white : Colors.white60),
+                          style: TextStyle(fontSize: 10, color: lit ? look.text : look.dim),
                         ),
                       ],
                     ),

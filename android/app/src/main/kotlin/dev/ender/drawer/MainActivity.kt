@@ -2,6 +2,7 @@ package dev.ender.drawer
 
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -30,9 +31,19 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Transparent mode clears the window's background; put the theme's dim back, so the
-        // wallpaper is dimmed from the moment the drawer opens, before Flutter draws.
-        window.setBackgroundDrawable(ColorDrawable(getColor(R.color.scrim)))
+        // Transparent mode clears the window's background; put the dim back (the theme's, or
+        // the one chosen in Drawer's Theme settings), so the wallpaper is dimmed from the
+        // moment the drawer opens, before Flutter draws.
+        val look = getSharedPreferences("look", MODE_PRIVATE)
+        applyLook(look.getInt("background", getColor(R.color.scrim)), look.getBoolean("blur", false))
+    }
+
+    private fun applyLook(background: Int, blur: Boolean) {
+        window.setBackgroundDrawable(ColorDrawable(background))
+        // Blurs what is behind the window, the wallpaper (Android 12+, where supported).
+        if (Build.VERSION.SDK_INT >= 31) {
+            window.setBackgroundBlurRadius(if (blur) (40 * resources.displayMetrics.density).toInt() else 0)
+        }
     }
 
     // Back on the App page (and swiping it closed) leaves the drawer running in the
@@ -65,6 +76,14 @@ class MainActivity : FlutterActivity() {
                 }
                 "uninstall" -> result.success(apps.uninstall(call.argument("component")!!))
                 "pickSmartLauncherBackup" -> pickBackup(result)
+                "setWindowLook" -> {
+                    val background = (call.argument<Number>("background") ?: 0).toInt()
+                    val blur = call.argument<Boolean>("blur") ?: false
+                    applyLook(background, blur)
+                    getSharedPreferences("look", MODE_PRIVATE).edit()
+                        .putInt("background", background).putBoolean("blur", blur).apply()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

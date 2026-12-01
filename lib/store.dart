@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'categories.dart';
+import 'look.dart';
 import 'native.dart';
 
 enum SortMode {
@@ -152,6 +153,9 @@ class DrawerStore extends ChangeNotifier {
   /// Folders open in the middle of the screen instead of next to their icon.
   bool centerFolders = false;
 
+  /// Colours, background and blur.
+  Look look = const Look();
+
   // ---- Loading and saving ----
 
   Future<void> load() async {
@@ -196,6 +200,7 @@ class DrawerStore extends ChangeNotifier {
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
     gestures = (j['gestures'] as bool?) ?? true;
     centerFolders = (j['centerFolders'] as bool?) ?? false;
+    look = j['look'] is Map ? Look.fromJson((j['look']! as Map).cast()) : const Look();
   }
 
   Map<String, Object?> toJson() => {
@@ -218,6 +223,7 @@ class DrawerStore extends ChangeNotifier {
     'searchByIndex': searchByIndex,
     'gestures': gestures,
     'centerFolders': centerFolders,
+    'look': look.toJson(),
   };
 
   Timer? _saveTimer;
@@ -889,6 +895,12 @@ class DrawerStore extends ChangeNotifier {
 
   void setCenterFolders(bool v) {
     centerFolders = v;
+    _changed();
+  }
+
+  void setLook(Look v) {
+    if (v == look) return;
+    look = v;
     _changed();
   }
 }

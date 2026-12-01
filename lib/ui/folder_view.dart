@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../look.dart';
 import '../store.dart';
 import 'sheets.dart';
 import 'tiles.dart';
@@ -56,6 +57,7 @@ class FolderView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = Look.of(context);
     final screen = MediaQuery.sizeOf(context);
     return ListenableBuilder(
       listenable: store,
@@ -75,7 +77,7 @@ class FolderView extends StatelessWidget {
             child: Align(
               alignment: alignment,
               child: Material(
-                color: const Color(0xF2202124),
+                color: look.folderColor,
                 borderRadius: BorderRadius.circular(28),
                 clipBehavior: Clip.antiAlias,
                 child: SizedBox(
@@ -107,8 +109,8 @@ class FolderView extends StatelessWidget {
                                       folder.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: look.text,
                                         fontSize: 20,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -119,26 +121,26 @@ class FolderView extends StatelessWidget {
                             ),
                             IconButton(
                               tooltip: 'Add apps',
-                              color: Colors.white,
+                              color: look.text,
                               icon: const Icon(Icons.add),
                               onPressed: () => _addApps(context, folder),
                             ),
                           ],
                         ),
                         if (apps.isEmpty)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
                             child: Column(
                               children: [
                                 Text(
                                   'This folder is empty',
-                                  style: TextStyle(color: Colors.white, fontSize: 16),
+                                  style: TextStyle(color: look.text, fontSize: 16),
                                 ),
                                 SizedBox(height: 6),
                                 Text(
                                   'Tap the "+" button to start adding icons here',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.white70),
+                                  style: TextStyle(color: look.dim),
                                 ),
                               ],
                             ),

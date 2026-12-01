@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../categories.dart';
+import '../look.dart';
 import '../native.dart';
 import '../smart_launcher.dart';
 import '../store.dart';
@@ -731,6 +732,16 @@ Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
           children: [
             _section(sheet, 'Settings'),
             ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('Theme'),
+              subtitle: const Text('Style, colors, background, folders, text'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.pop(sheet);
+                showThemeSettings(sheet, store);
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.grid_view),
               title: const Text('Columns'),
               trailing: Row(
@@ -1062,6 +1073,167 @@ class QuickMenu extends StatelessWidget {
       ],
       builder: (context, controller, _) =>
           builder(() => controller.isOpen ? controller.close() : controller.open()),
+    );
+  }
+}
+
+// ---- Theme ---------------------------------------------------------------------------------
+
+const _accents = [
+  0xFF7FA7FF,
+  0xFF4DD0E1,
+  0xFF66BB6A,
+  0xFFFFCA28,
+  0xFFFF8A65,
+  0xFFEF5350,
+  0xFFF06292,
+  0xFFB388FF,
+];
+const _backgrounds = [0x000000, 0x101216, 0x1F2A55, 0x2A1F45, 0x123326, 0x3A3A3A, 0xFFFFFF];
+const _folders = [0x202124, 0x101216, 0x1F2A55, 0x2A1F45, 0x123326, 0x5A5A5A, 0xFFFFFF];
+
+/// Settings › Theme: Smart Launcher's App page style presets, then each colour on its own.
+Future<void> showThemeSettings(BuildContext context, DrawerStore store) {
+  return _sheet(
+    _stable(context),
+    (sheet) => [
+      ListenableBuilder(
+        listenable: store,
+        builder: (sheet, _) {
+          final look = store.look;
+          void set(Look v) => store.setLook(v);
+          int rgb(int argb) => argb & 0xFFFFFF;
+          int alpha(int argb) => argb >>> 24;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _section(sheet, 'Style'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final e in Look.presets.entries)
+                      ChoiceChip(
+                        label: Text(e.key),
+                        selected: look.matches(e.value),
+                        onSelected: (_) => set(look.withPreset(e.value)),
+                      ),
+                  ],
+                ),
+              ),
+              _section(sheet, 'Accent color'),
+              _Swatches(
+                colors: _accents,
+                selected: look.accent,
+                onPick: (c) => set(look.copyWith(accent: c)),
+              ),
+              _section(sheet, 'Background'),
+              _Swatches(
+                colors: [for (final c in _backgrounds) 0xFF000000 | c],
+                selected: 0xFF000000 | rgb(look.background),
+                onPick: (c) => set(look.copyWith(background: alpha(look.background) << 24 | rgb(c))),
+              ),
+              _OpacitySlider(
+                value: alpha(look.background),
+                onChanged: (a) => set(look.copyWith(background: a << 24 | rgb(look.background))),
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.blur_on),
+                title: const Text('Blur wallpaper'),
+                subtitle: const Text('Android 12 and later, where the phone supports it'),
+                value: look.blur,
+                onChanged: (v) => set(look.copyWith(blur: v)),
+              ),
+              _section(sheet, 'Folder background'),
+              _Swatches(
+                colors: [for (final c in _folders) 0xFF000000 | c],
+                selected: 0xFF000000 | rgb(look.folder),
+                onPick: (c) => set(look.copyWith(folder: alpha(look.folder) << 24 | rgb(c))),
+              ),
+              _OpacitySlider(
+                value: alpha(look.folder),
+                onChanged: (a) => set(look.copyWith(folder: a << 24 | rgb(look.folder))),
+              ),
+              _section(sheet, 'Text and icons'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Light')),
+                    ButtonSegment(value: true, label: Text('Dark')),
+                  ],
+                  selected: {look.darkText},
+                  onSelectionChanged: (s) => set(look.copyWith(darkText: s.single)),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
+}
+
+/// A row of colour circles; the selected one has a ring.
+class _Swatches extends StatelessWidget {
+  const _Swatches({required this.colors, required this.selected, required this.onPick});
+  final List<int> colors;
+  final int selected;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final ring = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Wrap(
+        children: [
+          for (final c in colors)
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => onPick(c),
+              child: Container(
+                width: 40,
+                height: 40,
+                margin: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Color(c),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: c == selected ? ring : Colors.white24,
+                    width: c == selected ? 3 : 1,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How opaque a colour is, 0 to 100 %.
+class _OpacitySlider extends StatelessWidget {
+  const _OpacitySlider({required this.value, required this.onChanged});
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          const SizedBox(width: 8),
+          const Text('Opacity'),
+          Expanded(
+            child: Slider(value: value / 255, onChanged: (v) => onChanged((v * 255).round())),
+          ),
+          SizedBox(width: 44, child: Text('${(value / 255 * 100).round()} %')),
+        ],
+      ),
     );
   }
 }

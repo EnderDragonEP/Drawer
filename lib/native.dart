@@ -91,6 +91,11 @@ class Native {
     return name == null ? '$code' : '$name ($code)';
   }
 
+  /// What Android draws behind the App page: the colour over the wallpaper, and the blur.
+  /// Android keeps it for the next start, so the drawer opens looking right.
+  static Future<void> setWindowLook(int background, bool blur) =>
+      _apps.invokeMethod('setWindowLook', {'background': background, 'blur': blur});
+
   static Future<void> appInfo(String component) => _apps.invokeMethod('appInfo', {'component': component});
 
   static Future<void> uninstall(String component) =>

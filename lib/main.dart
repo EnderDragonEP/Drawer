@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'look.dart';
 import 'native.dart';
 import 'store.dart';
 import 'ui/drawer_page.dart';
@@ -27,22 +28,34 @@ Future<void> main() async {
   runApp(DrawerApp(store: store));
 }
 
+final _themes = <int, ThemeData>{};
+
+/// One theme per accent colour, made once.
+ThemeData _theme(int accent) => _themes[accent] ??= ThemeData(
+  brightness: Brightness.dark,
+  colorSchemeSeed: Color(accent),
+  bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Color(0xFF1E1F22)),
+);
+
 class DrawerApp extends StatelessWidget {
   const DrawerApp({super.key, required this.store});
   final DrawerStore store;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Drawer',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorSchemeSeed: const Color(0xFF7FA7FF),
-        bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Color(0xFF1E1F22)),
+    // Rebuilt when the look changes (the theme is equal otherwise, so nothing else changes).
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => LookScope(
+        look: store.look,
+        child: MaterialApp(
+          title: 'Drawer',
+          debugShowCheckedModeBanner: false,
+          theme: _theme(store.look.accent),
+          color: Colors.transparent,
+          home: DrawerPage(store: store),
+        ),
       ),
-      color: Colors.transparent,
-      home: DrawerPage(store: store),
     );
   }
 }

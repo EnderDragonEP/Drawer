@@ -1,3 +1,4 @@
+import 'package:drawer/look.dart';
 import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
@@ -19,10 +20,12 @@ void main() {
   final iconSizes = <double>{};
   final iconsAsked = <String>{};
   final iconColors = <String, int>{};
+  final windowLooks = <Map<String, Object?>>[];
 
   setUp(() {
     launched.clear();
     iconsAsked.clear();
+    windowLooks.clear();
     iconColors.clear();
     IconCache.instance.clear();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -38,6 +41,9 @@ void main() {
         case 'launch':
           launched.add((call.arguments as Map)['component'] as String);
           return true;
+        case 'setWindowLook':
+          windowLooks.add(Map<String, Object?>.from(call.arguments as Map));
+          return null;
         case 'appVersion':
           return {'name': '2.24.1', 'code': 241};
         case 'getIcon':
@@ -444,6 +450,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(20));
     expect(gap(), lessThan(90));
+  });
+
+  testWidgets('Theme: a style preset reaches Android, and dark text the labels', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    expect(windowLooks.last, {'background': const Look().background, 'blur': false});
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Theme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Frosted glass'));
+    await tester.pumpAndSettle();
+    final frosted = Look.presets['Frosted glass']!;
+    expect(store.look.matches(frosted), isTrue);
+    expect(windowLooks.last, {'background': frosted.background, 'blur': true});
+
+    await tester.drag(find.text('Accent color'), const Offset(0, -400)); // scroll the sheet
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(store.look.darkText, isTrue);
+    expect(tester.widget<Text>(find.text('WhatsApp')).style!.color, store.look.text);
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

@@ -90,6 +90,20 @@ web apps and archived apps, because Drawer doesn't list those.
 `SmartLauncherBackup.kt` reads the database out of the backup, and `lib/smart_launcher.dart`
 explains what its tables mean.
 
+## Theme
+
+**⋮ › Settings › Theme**:
+- **Style presets**, after Smart Launcher's App page styles: Classic (the default), Frosted
+  glass (light tint, blurred wallpaper), Opaque glass, Acrylic (tinted) and Material (solid).
+- **Accent color**, used in the selected category, chips, switches and buttons.
+- **Background**: the color over the wallpaper and its opacity, and whether the wallpaper is
+  blurred (Android 12+, where the phone supports it).
+- **Folder background**: color and opacity.
+- **Text and icons**: light or dark.
+
+Android draws the background and blur itself (`MainActivity.kt`), and keeps them for the next
+start, so the drawer opens looking right before Flutter draws.
+
 ## Moving between categories
 
 Drag an icon or folder onto a category in the bar, or long press it and choose
