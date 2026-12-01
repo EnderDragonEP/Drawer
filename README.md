@@ -242,6 +242,6 @@ opens an icon's popup, first over the real wallpaper and then over a picture of 
 report gives each one's frame build and raster times, janky frames, and how many render
 passes and layers each frame took. Copy `build/*.timeline*.json` somewhere to compare a later
 run with it. Add `--dart-define=PERF_GLASS=balanced` (or `best`, `fast`) to time that glass
-quality instead of the one in Settings. On a phone's GPU each render pass reads and writes the whole screen, so fewer
-passes is what makes glass cheaper there; an emulator's desktop GPU shows the passes but not
-their cost.
+quality instead of the one in Settings. On a phone's GPU each render pass reads and writes
+the whole screen, so fewer passes is what makes glass cheaper there; an emulator's desktop GPU
+shows the passes but not their cost.
