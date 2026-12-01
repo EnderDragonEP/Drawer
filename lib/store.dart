@@ -16,6 +16,15 @@ enum SortMode {
 
   const SortMode(this.label);
   final String label;
+
+  /// For a chip: the label without "By".
+  String get short => switch (this) {
+    SortMode.name => 'Name',
+    SortMode.install => 'Install time',
+    SortMode.usage => 'Usage',
+    SortMode.color => 'Icon color',
+    SortMode.custom => 'Custom',
+  };
 }
 
 /// Where the category bar is.

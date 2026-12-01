@@ -12,7 +12,7 @@ plugins: the native side is one Kotlin file.
   long categories stay within reach. **Stack apps from bottom** puts categories with few apps
   at the bottom.
 - **Category bar:** a row of category icons at the bottom (or a column on the left or right,
-  in ⋮ › Category bar position). Tap one to open it,
+  in ⋮ › Settings › Category bar position). Tap one to open it,
   long press it to rename it, change its icon or remove it. **⋮ › Add category** adds one.
   Swipe sideways on the grid to move to the next or previous category.
 - The drawer is drawn over your wallpaper and opens on the last category you used.
@@ -43,7 +43,7 @@ back. **⋮ › Reorder apps in categories** sorts everything again.
 
 ## Search by index
 
-A strip of letters runs along the grid's edge (⋮ › Search apps by index, on by default). It
+A strip of letters runs along the grid's edge (⋮ › Settings › Search apps by index, on by default). It
 shows only the letters that have apps. Touch it or slide along it, and Drawer shows every app
 under that letter, from all categories, with a bubble showing the letter under your finger.
 The apps stay on screen after you lift your finger. Back, ✕, a category or launching an app
@@ -102,8 +102,11 @@ A private space (Android 15) is not listed: Android shows it only to the default
   The menu opens while your finger is still down. Lift it and the menu stays; move it and
   the menu closes so you can drag the icon. **⋮ › Hidden apps** shows hidden
   apps again.
-- Layout settings in ⋮: columns, where the category bar is, stacking from the bottom, icon
-  labels, and category names in the bar (Categories label, off by default).
+- **The ⋮ menu** is compact, so it all sits near the bottom of the screen. It has **Add
+  folder** and **Add category** at the top, sorting chips, then Edit categories, Reorder,
+  Import, Hidden apps and **Settings**. Settings has the layout options: columns, category
+  bar position, Stack apps from bottom, Move icons down, icon labels, Categories label,
+  Search apps by index and Gesture support.
 
 ## Code
 

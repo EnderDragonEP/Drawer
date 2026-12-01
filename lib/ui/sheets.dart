@@ -32,7 +32,12 @@ Widget _action(BuildContext sheet, IconData icon, String label, VoidCallback act
 
 /// Opens a bottom sheet. With [hold], it is a long press menu opened while the finger is
 /// still down (see [MenuHold]).
-Future<T?> _sheet<T>(BuildContext context, List<Widget> Function(BuildContext) children, {MenuHold? hold}) {
+Future<T?> _sheet<T>(
+  BuildContext context,
+  List<Widget> Function(BuildContext) children, {
+  MenuHold? hold,
+  bool dragHandle = true,
+}) {
   final navigator = Navigator.of(context);
   Widget content(BuildContext sheet) => ConstrainedBox(
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.8),
@@ -42,7 +47,7 @@ Future<T?> _sheet<T>(BuildContext context, List<Widget> Function(BuildContext) c
   );
   ModalBottomSheetRoute<T> route([AnimationController? shown]) => ModalBottomSheetRoute<T>(
     isScrollControlled: true,
-    showDragHandle: true,
+    showDragHandle: dragHandle,
     barrierLabel: MaterialLocalizations.of(context).scrimLabel,
     capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
     transitionAnimationController: shown,
@@ -561,14 +566,18 @@ Future<void> showDrawerMenu(
   required void Function(String id) openCategory,
 }) {
   final root = _stable(context);
+  // Compact, so all of it is near the bottom of the screen, within reach of the thumb; the
+  // layout options are in Settings.
   return _sheet(
     root,
+    dragHandle: false,
     (sheet) => [
       ListenableBuilder(
         listenable: store,
         builder: (sheet, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SizedBox(height: 12),
             // The two things made here most often, first and big.
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
@@ -593,19 +602,27 @@ Future<void> showDrawerMenu(
               ),
             ),
             _section(sheet, 'Sorting'),
-            for (final m in SortMode.values)
-              ListTile(
-                dense: true,
-                leading: Icon(store.sort == m ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-                title: Text(m.label),
-                onTap: () => store.setSort(m),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final m in SortMode.values)
+                    ChoiceChip(
+                      label: Text(m.short),
+                      selected: store.sort == m,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => store.setSort(m),
+                    ),
+                ],
               ),
+            ),
             const Divider(),
-            _action(sheet, Icons.category_outlined, 'Edit categories', () {
+            _row(sheet, Icons.category_outlined, 'Edit categories', () {
               Navigator.of(root)
                   .push(MaterialPageRoute<void>(builder: (_) => EditCategoriesPage(store: store)));
             }),
-            _action(sheet, Icons.auto_awesome_outlined, 'Reorder apps in categories', () async {
+            _row(sheet, Icons.auto_awesome_outlined, 'Reorder apps in categories', () async {
               if (await confirm(
                 root,
                 'Reorder apps in categories?',
@@ -617,20 +634,49 @@ Future<void> showDrawerMenu(
                 if (root.mounted) _snack(root, 'Done! Your apps are now sorted into categories.');
               }
             }),
-            _action(
+            _row(
               sheet,
               Icons.move_to_inbox_outlined,
               'Import from Smart Launcher',
               () => importFromSmartLauncher(root, store),
             ),
-            _action(
+            _row(
               sheet,
               Icons.visibility_off_outlined,
               'Hidden apps (${store.hiddenApps.length})',
               () => showHiddenApps(root, store),
             ),
-            const Divider(),
-            _section(sheet, 'Layout'),
+            _row(sheet, Icons.tune, 'Settings', () => showDrawerSettings(root, store)),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// A compact menu row that closes its sheet, then runs [action].
+Widget _row(BuildContext sheet, IconData icon, String label, VoidCallback action) => ListTile(
+  dense: true,
+  visualDensity: VisualDensity.compact,
+  leading: Icon(icon, size: 22),
+  title: Text(label, style: const TextStyle(fontSize: 15)),
+  onTap: () {
+    Navigator.pop(sheet);
+    action();
+  },
+);
+
+/// ⋮ › Settings: how the App page looks and behaves.
+Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
+  return _sheet(
+    _stable(context),
+    (sheet) => [
+      ListenableBuilder(
+        listenable: store,
+        builder: (sheet, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _section(sheet, 'Settings'),
             ListTile(
               leading: const Icon(Icons.grid_view),
               title: const Text('Columns'),
@@ -719,7 +765,7 @@ Widget _quickAction(BuildContext sheet, IconData icon, String label, VoidCallbac
     padding: const EdgeInsets.symmetric(horizontal: 6),
     child: FilledButton.tonal(
       style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       onPressed: action == null

@@ -235,6 +235,24 @@ void main() {
     expect(find.text('App info'), findsOneWidget); // lifted without moving: it stays
   });
 
+  testWidgets('Settings in the menu holds the layout options', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Right'));
+    await tester.pumpAndSettle();
+    expect(store.barPosition, BarPosition.right);
+    await tester.ensureVisible(find.text('Gesture support'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gesture support'));
+    await tester.pumpAndSettle();
+    expect(store.gestures, isFalse);
+  });
+
   testWidgets('Add folder in the menu opens a new, empty folder', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));
@@ -272,9 +290,13 @@ void main() {
     expect(addFolder.dy, lessThan(sorting));
     expect(addFolder.dy, addCategory.dy);
     expect(addFolder.dx, lessThan(addCategory.dx));
-    await tester.tap(find.text('By install time'));
+    await tester.tap(find.text('Install time'));
     await tester.pumpAndSettle();
     expect(store.sort, SortMode.install);
+    // Compact: the layout options are in Settings, not here.
+    expect(find.text('Gesture support'), findsNothing);
+    // About 410 dp: under half a phone screen (it was capped at 80% before, and scrolled).
+    expect(tester.getSize(find.byType(BottomSheet)).height, lessThan(420));
 
     await tester.tap(find.text('Edit categories'));
     await tester.pumpAndSettle();
