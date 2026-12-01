@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
+import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -27,6 +28,13 @@ class MainActivity : FlutterActivity() {
 
     // Draw over the wallpaper, like a launcher's app page.
     override fun getBackgroundMode() = BackgroundMode.transparent
+
+    // In a transparent surface of its own, which Android's compositor shows as it is. With a
+    // transparent background Flutter would otherwise draw into a TextureView, which Android
+    // then draws into the window again on every frame: a second pass over the whole screen,
+    // and a frame of delay. (The surface sits above the window, so no Android view could be
+    // drawn over Flutter; Drawer has none.)
+    override fun getRenderMode() = RenderMode.surface
 
     override fun onCreate(savedInstanceState: Bundle?) {
         recordCrashes(this)
