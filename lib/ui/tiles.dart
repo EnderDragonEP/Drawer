@@ -16,10 +16,21 @@ const _labelStyle = TextStyle(
 );
 
 /// An app's icon, loaded from Android the first time it is shown.
+/// Grey and faded: for apps in a paused work profile.
+const _paused = ColorFilter.matrix(<double>[
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0, 0, 0, 0.6, 0,
+]);
+
 class AppIcon extends StatefulWidget {
-  const AppIcon(this.component, {super.key, this.size = iconSize});
+  const AppIcon(this.component, {super.key, this.size = iconSize, this.paused = false});
   final String component;
   final double size;
+
+  /// Drawn grey, as its profile is paused.
+  final bool paused;
 
   @override
   State<AppIcon> createState() => _AppIconState();
@@ -53,13 +64,14 @@ class _AppIconState extends State<AppIcon> {
   Widget build(BuildContext context) {
     final png = _png;
     if (png == null) return SizedBox.square(dimension: widget.size);
-    return Image.memory(
+    final image = Image.memory(
       png,
       width: widget.size,
       height: widget.size,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
     );
+    return widget.paused ? ColorFiltered(colorFilter: _paused, child: image) : image;
   }
 }
 
@@ -73,8 +85,9 @@ class FolderIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final mini = (size - 14) / 2;
     final shown = apps.take(4).toList();
-    Widget cell(int i) =>
-        i < shown.length ? AppIcon(shown[i].component, size: mini) : SizedBox.square(dimension: mini);
+    Widget cell(int i) => i < shown.length
+        ? AppIcon(shown[i].component, size: mini, paused: shown[i].paused)
+        : SizedBox.square(dimension: mini);
     return Container(
       width: size,
       height: size,
@@ -256,7 +269,7 @@ class _TileBody extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             switch (it) {
-              AppItem(:final app) => AppIcon(app.component),
+              AppItem(:final app) => AppIcon(app.component, paused: app.paused),
               FolderItem(:final apps) => FolderIcon(apps),
             },
             if (showLabel) ...[

@@ -57,8 +57,8 @@ are sorted automatically, and only into the backup's categories (Social goes to 
 Music to Media, and so on). Apps that are in the backup but not installed keep their place, in
 case you install them again.
 
-Not imported yet: apps in another Android profile (work profile, Island), pinned shortcuts and
-web apps, and archived apps. Drawer doesn't list those.
+Apps in a work profile are imported to their places too. Not imported yet: pinned shortcuts,
+web apps and archived apps, because Drawer doesn't list those.
 
 `SmartLauncherBackup.kt` reads the database out of the backup, and `lib/smart_launcher.dart`
 explains what its tables mean.
@@ -67,6 +67,15 @@ explains what its tables mean.
 
 Drag an icon or folder onto a category in the bar, or long press it and choose
 **Move to category**.
+
+## Work profile
+
+Apps in other profiles of your Android user, such as a work profile (Island makes one), are
+listed with the rest. They carry Android's work badge, and they are sorted, put in folders,
+hidden and searched like any other app. When work apps are paused, their icons turn grey,
+and opening one asks you to turn work apps on. Their keys end in `@<user id>`, such as
+`com.tencent.mm/com.tencent.mm.ui.LauncherUI@10`. Smart Launcher's backups use the same ids.
+A private space (Android 15) is not listed: Android shows it only to the default launcher.
 
 ## Other
 
@@ -79,7 +88,8 @@ Drag an icon or folder onto a category in the bar, or long press it and choose
 
 | File | What it does |
 | --- | --- |
-| `android/.../MainActivity.kt` | Lists apps, renders icons (cached on disk, with each icon's main color), launches apps, reports installs and removals |
+| `android/.../MainActivity.kt` | The bridge to Dart: method and event channels, the backup file picker |
+| `android/.../Apps.kt` | Lists apps in every profile, renders icons (cached on disk, with each icon's main color), launches apps, reports installs, removals and paused profiles |
 | `lib/native.dart` | The platform channel, and the in-memory icon cache |
 | `lib/categories.dart` | Built-in categories, category icons, and the auto sorter |
 | `android/.../SmartLauncherBackup.kt` | Reads a Smart Launcher backup's App page database |

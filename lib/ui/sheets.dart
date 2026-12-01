@@ -203,9 +203,13 @@ Future<void> showAppMenu(BuildContext context, DrawerStore store, AppInfo app) {
     root,
     (sheet) => [
       _sheetHeader(
-        AppIcon(app.component, size: 40),
+        AppIcon(app.component, size: 40, paused: app.paused),
         app.label,
-        [category?.label, folder?.name].nonNulls.join('  ›  '),
+        [
+          category?.label,
+          folder?.title,
+          if (app.profile != null) app.paused ? 'Work profile (paused)' : 'Work profile',
+        ].nonNulls.join('  ›  '),
       ),
       const Divider(),
       if (folder == null)
@@ -230,8 +234,9 @@ Future<void> showAppMenu(BuildContext context, DrawerStore store, AppInfo app) {
         store.hide(app.component);
         _snack(root, '${app.label} is hidden. Menu › Hidden apps brings it back.');
       }),
-      _action(sheet, Icons.info_outline, 'App info', () => Native.appInfo(app.package)),
-      if (!app.system) _action(sheet, Icons.delete_outline, 'Uninstall', () => Native.uninstall(app.package)),
+      _action(sheet, Icons.info_outline, 'App info', () => Native.appInfo(app.component)),
+      if (!app.system)
+        _action(sheet, Icons.delete_outline, 'Uninstall', () => Native.uninstall(app.component)),
     ],
   );
 }
@@ -622,8 +627,8 @@ Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async
                 '${result.hidden > 0 ? ' (${result.hidden} hidden)' : ''}, in Smart Launcher\'s order. '
                 'Sorting is now Custom.',
             if (result.otherProfile.isNotEmpty)
-              'Not shown: ${result.otherProfile.toSet().length} apps from your other profile '
-                  '(${list(result.otherProfile)}). Drawer lists only the main profile\'s apps.',
+              'From a profile Drawer cannot see: ${list(result.otherProfile)}. They keep their '
+                  'place, in case it comes back.',
             if (result.shortcuts.isNotEmpty)
               'Not shown: ${result.shortcuts.toSet().length} shortcuts (${list(result.shortcuts)}). '
                   'Drawer has no shortcuts yet.',

@@ -12,9 +12,12 @@ class AppInfo {
     this.androidCategory = -1,
     this.system = false,
     this.installed = 0,
+    this.profile,
+    this.paused = false,
   });
 
-  /// "package/activity": the app's id everywhere in the drawer.
+  /// The app's id everywhere in the drawer: "package/activity", with `@<user id>` added for
+  /// an app in another profile (a work profile, such as Island's).
   final String component;
   final String package;
   final String label;
@@ -26,6 +29,12 @@ class AppInfo {
   /// First install time, ms since epoch.
   final int installed;
 
+  /// The Android user id of the profile the app is in; null for Drawer's own profile.
+  final int? profile;
+
+  /// Its profile is paused ("work apps" turned off): opening it asks to turn them on.
+  final bool paused;
+
   factory AppInfo.fromMap(Map<Object?, Object?> m) => AppInfo(
     component: m['component']! as String,
     package: m['package']! as String,
@@ -33,10 +42,12 @@ class AppInfo {
     androidCategory: (m['category'] as int?) ?? -1,
     system: (m['system'] as bool?) ?? false,
     installed: (m['installed'] as int?) ?? 0,
+    profile: m['profile'] as int?,
+    paused: (m['paused'] as bool?) ?? false,
   );
 }
 
-/// The Kotlin side (MainActivity.kt).
+/// The Kotlin side (MainActivity.kt, Apps.kt).
 class Native {
   static const _apps = MethodChannel('drawer/apps');
   static const _changes = EventChannel('drawer/changes');
@@ -60,9 +71,10 @@ class Native {
       }) ??
       false;
 
-  static Future<void> appInfo(String package) => _apps.invokeMethod('appInfo', {'package': package});
+  static Future<void> appInfo(String component) => _apps.invokeMethod('appInfo', {'component': component});
 
-  static Future<void> uninstall(String package) => _apps.invokeMethod('uninstall', {'package': package});
+  static Future<void> uninstall(String component) =>
+      _apps.invokeMethod('uninstall', {'component': component});
 
   /// Opens Android's file picker for a Smart Launcher backup (.slbk) and returns its
   /// Category and DrawerItem rows, or null if nothing was picked.

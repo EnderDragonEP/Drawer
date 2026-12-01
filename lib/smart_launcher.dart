@@ -8,8 +8,8 @@ class SmartLauncherImport {
   int apps = 0;
   int hidden = 0;
 
-  /// Apps in another Android profile (a work profile, Island, ...): Drawer lists only the
-  /// main profile's apps.
+  /// Apps in a profile Drawer cannot see (removed, or a private space). They keep their
+  /// place too.
   final otherProfile = <String>[];
 
   /// Shortcuts and web apps pinned in the App page: Drawer has no shortcuts.
@@ -27,7 +27,8 @@ class SmartLauncherImport {
 ///   - categoryId: its category. Smart Launcher's ids are the built-in ids used here.
 ///   - parentId: the folder it is in. Folders are rows with no package and no intent.
 ///   - position: its place in its category or folder (rows come ordered by it).
-///   - active: 0 for apps that were uninstalled; hidden; launch counts; userId: its profile.
+///   - active: 0 for apps that were uninstalled; hidden; launch counts.
+///   - userId: the Android user id of its profile (0 for the main one), as in our keys.
 ///
 /// The order is taken exactly as Smart Launcher shows it, as Custom sorting, whichever sort
 /// mode it used to get there. Installed apps the backup does not mention are sorted
@@ -72,10 +73,13 @@ SmartLauncherImport importSmartLauncher(DrawerStore store, Map<Object?, Object?>
     folders[row['id']] = f;
   }
 
-  // An app whose launcher activity changed since the backup is found by its package.
+  // An app whose launcher activity changed since the backup is found by its package, in
+  // the same profile.
   final byPackage = <String, List<String>>{};
+  final profiles = <int?>{};
   for (final a in store.apps.values) {
-    (byPackage[a.package] ??= []).add(a.component);
+    (byPackage['${a.package}@${a.profile}'] ??= []).add(a.component);
+    profiles.add(a.profile);
   }
 
   final assigned = <String, String>{};
@@ -99,15 +103,14 @@ SmartLauncherImport importSmartLauncher(DrawerStore store, Map<Object?, Object?>
       continue;
     }
     final user = row['userId'] as int?;
-    if (user != null && user != 0 && user != -1) {
-      result.otherProfile.add(label);
-      continue;
-    }
-    var component = '$package/$activity';
+    final profile = user == null || user == 0 || user == -1 ? null : user;
+    var component = profile == null ? '$package/$activity' : '$package/$activity@$profile';
     if (!store.apps.containsKey(component)) {
-      final same = byPackage[package];
+      final same = byPackage['$package@$profile'];
       if (same != null && same.length == 1) {
         component = same.single;
+      } else if (!profiles.contains(profile)) {
+        result.otherProfile.add(label); // placed all the same, below
       } else {
         result.notInstalled.add(label); // placed all the same, below
       }

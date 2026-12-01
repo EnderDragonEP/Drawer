@@ -3,8 +3,12 @@ import 'package:drawer/smart_launcher.dart';
 import 'package:drawer/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-AppInfo app(String package, String label, [String activity = '.Main']) =>
-    AppInfo(component: '$package/$package$activity', package: package, label: label);
+AppInfo app(String package, String label, {String activity = '.Main', int? profile}) => AppInfo(
+  component: '$package/$package$activity${profile == null ? '' : '@$profile'}',
+  package: package,
+  label: label,
+  profile: profile,
+);
 
 /// A DrawerItem row as SmartLauncherBackup.kt returns it.
 Map<String, Object?> row(
@@ -44,7 +48,9 @@ void main() {
     app('org.telegram.messenger', 'Telegram'),
     app('com.android.chrome', 'Chrome'),
     app('org.mozilla.firefox', 'Firefox'),
-    app('com.brave.browser', 'Brave', '.NewMain'), // launcher activity changed since the backup
+    app('com.brave.browser', 'Brave', activity: '.NewMain'), // launcher activity changed since the backup
+    app('com.tencent.mm', 'WeChat', profile: 10), // in the work profile
+    app('com.android.chrome', 'Chrome', profile: 10), // in both profiles
     app('com.termux', 'Termux'),
     app('com.spotify.music', 'Spotify'), // installed after the backup
   ];
@@ -66,6 +72,8 @@ void main() {
       row(6, 'Firefox', 'internet', 2, package: 'org.mozilla.firefox'),
       row(7, 'Firefox', 'internet', 3, package: 'org.mozilla.firefox', active: 0),
       row(8, 'WeChat', 'phone', 3, package: 'com.tencent.mm', user: 10),
+      row(12, 'Chrome', 'internet', 3, package: 'com.android.chrome', parent: 10, user: 10),
+      row(13, 'Secret', 'phone', 4, package: 'com.secret', user: 11), // a profile that is gone
       row(9, 'Web app', 'internet', 4, package: 'com.brave.browser', shortcut: 'abc'),
       row(11, 'Old game', 'games', 5, package: 'com.old.game'),
     ],
@@ -84,8 +92,11 @@ void main() {
     expect(s.sort, SortMode.custom);
     expect(labels(s, 'internet'), ['Browsers', 'Termux', 'Firefox']);
     final folder = s.folders.values.single;
-    expect([for (final a in s.folderApps(folder)) a.label], ['Chrome', 'Brave']);
-    expect(labels(s, 'phone'), ['WhatsApp']);
+    final inFolder = s.folderApps(folder);
+    expect([for (final a in inFolder) a.label], ['Chrome', 'Brave', 'Chrome']);
+    expect([for (final a in inFolder) a.profile], [null, null, 10]);
+    expect(labels(s, 'phone'), ['WhatsApp', 'WeChat']);
+    expect(s.items('phone')[1].key, 'com.tencent.mm/com.tencent.mm.Main@10');
     expect(s.hiddenApps.single.label, 'Telegram');
     expect(s.launches['com.android.chrome/com.android.chrome.Main'], 40);
   });
@@ -93,8 +104,8 @@ void main() {
   test('reports what it left out', () {
     expect(result.categories, 2);
     expect(result.folders, 1);
-    expect(result.apps, 6);
-    expect(result.otherProfile, ['WeChat']);
+    expect(result.apps, 8);
+    expect(result.otherProfile, ['Secret']);
     expect(result.shortcuts, ['Web app']);
     expect(result.notInstalled, ['Old game']);
   });
