@@ -1016,6 +1016,11 @@ class _PillMotion extends ChangeNotifier {
   double _lift = 0, _liftSpeed = 0;
   bool _lifted = false;
 
+  /// How long it has been up, in seconds: it stays up a moment even on a short way, long
+  /// enough to swell to its full size.
+  double _up = 0;
+  static const _upAtLeast = 0.24;
+
   /// How much of it is glass rather than a flat fill, 0 to 1.
   double get glass => _glass;
   double _glass = 0, _glassSpeed = 0;
@@ -1034,6 +1039,7 @@ class _PillMotion extends ChangeNotifier {
     if (reduceMotion) return _land(next);
     _from = _at;
     _to = next.toDouble();
+    if (!_lifted) _up = 0;
     _lifted = true;
     _run();
   }
@@ -1042,6 +1048,7 @@ class _PillMotion extends ChangeNotifier {
     if (reduceMotion) return;
     _carried = true;
     _carryTo = _at;
+    if (!_lifted) _up = 0;
     _lifted = true;
     _run();
   }
@@ -1111,8 +1118,9 @@ class _PillMotion extends ChangeNotifier {
         _at = atNext;
         _speed = speedNext;
       }
-      // Set down once nearly there.
-      if (!_carried && _lifted) {
+      if (_lifted) _up += h;
+      // Set down once nearly there, and up long enough.
+      if (!_carried && _lifted && _up >= _upAtLeast) {
         final span = (_to - _from).abs();
         final left = (_to - _at).abs();
         if (left < 0.12 || (span > 0 && left / span < 0.15)) _lifted = false;
@@ -1160,7 +1168,7 @@ class _Pill extends StatelessWidget {
   final bool horizontal;
 
   /// How much bigger than at rest the pill is when lifted: across the bar, and along it.
-  static const _growAcross = 10.0, _growAlong = 12.0;
+  static const _growAcross = 22.0, _growAlong = 28.0;
 
   @override
   Widget build(BuildContext context) {
