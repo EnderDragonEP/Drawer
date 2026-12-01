@@ -50,7 +50,8 @@ back. **⋮ › Reorder apps in categories** sorts everything again.
 A strip of letters runs along the grid's edge (⋮ › Settings › Search apps by index, on by default). It
 shows only the letters that have apps. Touch it or slide along it, and Drawer shows every app
 under that letter, from all categories, with a bubble showing the letter under your finger.
-The apps stay on screen after you lift your finger. Back, ✕, a category or launching an app
+As on a category page, the letter's title bar sits right above its apps. The apps stay on
+screen after you lift your finger. Back, ✕, a category or launching an app
 returns to the grid. Accented letters are filed under their plain letter (É under E). Anything
 else, such as digits or Chinese names, goes under #.
 

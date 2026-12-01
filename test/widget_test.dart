@@ -123,6 +123,11 @@ void main() {
     expect(find.text('Chrome'), findsOneWidget);
     expect(find.text('WhatsApp'), findsNothing);
     expect(find.text('C'), findsNWidgets(2)); // the strip, and the title
+    // Its title bar sits right above its apps, as on a category page.
+    final title = tester.getRect(find.text('C').first); // the title (the strip's comes after)
+    final app = tester.getRect(find.text('Chrome'));
+    expect(title.top, greaterThan(300));
+    expect(app.top - title.bottom, lessThan(90));
 
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();

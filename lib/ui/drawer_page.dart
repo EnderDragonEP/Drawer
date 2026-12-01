@@ -253,7 +253,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
             Column(
               children: [
                 // Category pages have their own title bar, just above their icons.
-                if (_searching || letter != null) _titleBar(),
+                // Category pages and index results have their title bar just above their icons.
+                if (_searching) _titleBar(),
                 Expanded(
                   child: !store.loaded || _pages == null
                       ? const Center(child: CircularProgressIndicator())
@@ -400,26 +401,37 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   }
 
   /// The apps under an index letter, from every category.
+  /// As a category page: the letter's title bar right above its apps, as one block.
   Widget _letterResults(String letter) {
     final look = Look.of(context);
     final apps = store.appsUnder(letter);
-    if (apps.isEmpty) {
-      return Center(
-        child: Text('No apps', style: TextStyle(color: look.dim)),
-      );
-    }
-    return ItemGrid(
-      columns: store.columns,
-      count: apps.length,
-      stackFromBottom: store.stackFromBottom,
-      moveDown: store.moveIconsDown,
-      tileBuilder: (context, i, width) => ItemTile(
-        store: store,
-        item: AppItem(apps[i]),
-        width: width,
-        draggable: false,
-        onOpened: _closeLetter,
-      ),
+    return Column(
+      mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
+      children: [
+        _titleBar(),
+        if (apps.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text('No apps', style: TextStyle(color: look.dim)),
+          )
+        else
+          Flexible(
+            child: ItemGrid(
+              columns: store.columns,
+              count: apps.length,
+              fill: false,
+              stackFromBottom: store.stackFromBottom,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+              tileBuilder: (context, i, width) => ItemTile(
+                store: store,
+                item: AppItem(apps[i]),
+                width: width,
+                draggable: false,
+                onOpened: _closeLetter,
+              ),
+            ),
+          ),
+      ],
     );
   }
 
