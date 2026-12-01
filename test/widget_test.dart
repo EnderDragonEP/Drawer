@@ -3,6 +3,7 @@ import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:drawer/ui/folder_view.dart';
+import 'package:drawer/ui/glass.dart';
 import 'package:drawer/ui/popup.dart';
 import 'package:drawer/ui/settings_page.dart';
 import 'package:drawer/ui/sheets.dart';
@@ -739,6 +740,61 @@ void main() {
     store.setAppearance(store.appearance.withoutWallpaper());
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('the category bar shares its length among all categories, and never scrolls', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+    store.setCategoryLabels(true);
+    await tester.pumpAndSettle();
+    final slots = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategorySlot');
+
+    void check(BarPosition position) {
+      final rects = [for (final e in slots.evaluate()) tester.getRect(find.byWidget(e.widget))];
+      expect(rects, hasLength(store.categories.length));
+      final bar = tester.getRect(find.ancestor(of: slots.first, matching: find.byType(Glass)).first);
+      final horizontal = position == BarPosition.bottom;
+      for (final r in rects) {
+        expect(bar.contains(r.topLeft) && bar.contains(r.bottomRight - const Offset(0.01, 0.01)), isTrue);
+        // All the same size.
+        expect(horizontal ? r.width : r.height, closeTo(horizontal ? rects[0].width : rects[0].height, 0.01));
+      }
+      expect(find.ancestor(of: slots.first, matching: find.byType(Scrollable)), findsNothing);
+    }
+
+    check(BarPosition.bottom);
+    expect(find.text('Utilities'), findsOneWidget); // there is room for names
+    final few = tester.getSize(slots.first).width;
+
+    for (var i = 0; i < 30; i++) {
+      store.addCategory(label: 'Extra $i');
+    }
+    await tester.pumpAndSettle();
+    check(BarPosition.bottom);
+    expect(tester.getSize(slots.first).width, lessThan(few));
+    // Too narrow for names: icons alone, their names on a long press of the mouse.
+    expect(find.text('Utilities'), findsNothing);
+    final icon = tester.widget<Icon>(find.descendant(of: slots.first, matching: find.byType(Icon)));
+    expect(icon.size, lessThan(24));
+
+    // The open one is marked; opening another moves the mark under it.
+    Rect mark() => tester.getRect(
+      find.descendant(
+        of: find.ancestor(of: slots.first, matching: find.byType(Stack)).first,
+        matching: find.byType(AnimatedPositioned),
+      ),
+    );
+    await tester.tap(slots.at(5));
+    await tester.pumpAndSettle();
+    expect((mark().center.dx - tester.getCenter(slots.at(5)).dx).abs(), lessThan(1));
+
+    store.setBarPosition(BarPosition.left);
+    await tester.pumpAndSettle();
+    check(BarPosition.left);
+    expect((mark().center.dy - tester.getCenter(slots.at(5)).dy).abs(), lessThan(1));
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

@@ -815,91 +815,223 @@ class _Block extends StatelessWidget {
   }
 }
 
-/// The row (at the bottom) or column (at a side) of category icons. Tap to open, long press
-/// to edit, drop an icon on it to move that icon to the category.
+/// The bar of category icons, along the bottom or a side. Its categories share its length
+/// evenly, however many there are, so it never scrolls: their icons shrink when the slots get
+/// narrow, and their names (with Categories label) go when there is no room left for them.
+/// The open category has a short bar under it (beside it, at a side), which slides to the
+/// next one opened. Tap a category to open it, long press it to edit it, drop an icon on it
+/// to move that icon there.
 class _CategoryBar extends StatelessWidget {
   const _CategoryBar({required this.store, required this.current, required this.onOpen});
   final DrawerStore store;
   final String? current;
   final void Function(String id) onOpen;
 
+  /// How thick the bar is, with or without names: the grid does not move when they are
+  /// turned on.
+  static const thickness = 56.0;
+
+  /// The least a slot keeps for a finger while the bar leaves room at its ends.
+  static const _finger = 48.0;
+
   @override
   Widget build(BuildContext context) {
-    final horizontal = store.barPosition == BarPosition.bottom;
-    final axis = horizontal ? Axis.horizontal : Axis.vertical;
-    final buttons = Flex(
-      direction: axis,
-      mainAxisSize: MainAxisSize.min,
-      children: [for (final c in store.categories) _button(context, c)],
-    );
-    // A glass capsule around the icons, as iOS's tab bar: it hugs them, and scrolls when they
-    // do not fit.
+    final categories = store.categories;
+    if (categories.isEmpty) return const SizedBox.shrink();
+    final position = store.barPosition;
+    final horizontal = position == BarPosition.bottom;
+    final open = categories.indexWhere((c) => c.id == current);
     return Padding(
       padding: horizontal
           ? const EdgeInsets.fromLTRB(12, 4, 12, 10)
           : const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-      child: Center(
+      child: SizedBox(
+        width: horizontal ? double.infinity : thickness,
+        height: horizontal ? thickness : double.infinity,
+        // A glass capsule, as iOS's tab bar.
         child: Glass(
-          radius: 30,
-          padding: const EdgeInsets.all(4),
-          child: SingleChildScrollView(scrollDirection: axis, child: buttons),
+          radius: thickness / 2,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final length = horizontal ? box.maxWidth : box.maxHeight;
+              final n = categories.length;
+              // Room at the ends, clear of the capsule's rounded ends, while every slot keeps
+              // room for a finger; past that the slots take it, a little kept off the ends.
+              final end = (length - 28) / n >= _finger ? 14.0 : 6.0;
+              final slot = (length - 2 * end) / n;
+              Rect slotAt(int i) => horizontal
+                  ? Rect.fromLTWH(end + i * slot, 0, slot, thickness)
+                  : Rect.fromLTWH(0, end + i * slot, thickness, slot);
+              final look = _SlotLook(
+                icon: (slot - 8).clamp(10.0, 24.0),
+                width: horizontal ? slot : thickness,
+                // A name needs a slot wide enough to show some of it, and (at a side) tall
+                // enough for it under the icon; it gets smaller as the slots do.
+                labels: store.categoryLabels && (horizontal ? slot >= 26 : slot >= 44),
+                labelSize: !horizontal || slot >= 44
+                    ? 10
+                    : slot >= 34
+                    ? 9
+                    : 8,
+              );
+              return Stack(
+                children: [
+                  for (final (i, c) in categories.indexed)
+                    Positioned.fromRect(
+                      rect: slotAt(i),
+                      child: _CategorySlot(
+                        store: store,
+                        category: c,
+                        selected: i == open,
+                        look: look,
+                        onOpen: onOpen,
+                      ),
+                    ),
+                  if (open >= 0) _mark(context, slotAt(open), slot, position),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _button(BuildContext context, Category c) {
-    final palette = Palette.onGlass(context);
-    final selected = c.id == current;
+  /// The short bar that marks the open category: under it in a bottom bar, on the side of a
+  /// side bar that faces the grid.
+  Widget _mark(BuildContext context, Rect at, double slot, BarPosition position) {
+    const inset = 4.0, depth = 3.0;
+    final long = min(slot * 0.75, 40.0);
+    final bar = IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Palette.onGlass(context).accent,
+          borderRadius: BorderRadius.circular(depth / 2),
+        ),
+      ),
+    );
+    const duration = Duration(milliseconds: 220);
+    const curve = Curves.easeOutCubic;
+    return switch (position) {
+      BarPosition.bottom => AnimatedPositioned(
+        duration: duration,
+        curve: curve,
+        left: at.center.dx - long / 2,
+        top: thickness - inset - depth,
+        width: long,
+        height: depth,
+        child: bar,
+      ),
+      BarPosition.left || BarPosition.right => AnimatedPositioned(
+        duration: duration,
+        curve: curve,
+        left: position == BarPosition.left ? thickness - inset - depth : inset,
+        top: at.center.dy - long / 2,
+        width: depth,
+        height: long,
+        child: bar,
+      ),
+    };
+  }
+}
+
+/// How the slots of the bar draw their category, from the room each one has.
+@immutable
+class _SlotLook {
+  const _SlotLook({required this.icon, required this.labels, required this.labelSize, required this.width});
+
+  /// The icon's size.
+  final double icon;
+
+  /// How wide a slot is.
+  final double width;
+
+  /// Whether the names show under the icons, and how big.
+  final bool labels;
+  final double labelSize;
+}
+
+class _CategorySlot extends StatelessWidget {
+  const _CategorySlot({
+    required this.store,
+    required this.category,
+    required this.selected,
+    required this.look,
+    required this.onOpen,
+  });
+  final DrawerStore store;
+  final Category category;
+  final bool selected;
+  final _SlotLook look;
+  final void Function(String id) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = category;
     return DragTarget<DragPayload>(
       onWillAcceptWithDetails: (d) => d.data.folderId == null && store.categoryOfKey(d.data.key) != c.id,
       onAcceptWithDetails: (d) => store.moveToCategory(d.data.key, c.id),
       builder: (context, candidates, _) {
+        final palette = Palette.onGlass(context);
         final hovering = candidates.isNotEmpty;
         final lit = selected || hovering;
-        final circle = AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          margin: const EdgeInsets.all(3),
-          width: hovering ? 52 : 44,
-          height: hovering ? 52 : 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: hovering
-                ? palette.accent.withValues(alpha: 0.35)
-                : selected
-                ? palette.accent.withValues(alpha: 0.16)
-                : Colors.transparent,
-          ),
-          child: Icon(categoryIcon(c.icon), size: 24, color: lit ? palette.accent : palette.text),
+        final content = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedScale(
+              scale: hovering ? 1.2 : 1,
+              duration: const Duration(milliseconds: 150),
+              child: Icon(categoryIcon(c.icon), size: look.icon, color: lit ? palette.accent : palette.text),
+            ),
+            if (look.labels) ...[
+              const SizedBox(height: 2),
+              Text(
+                c.label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: look.labelSize,
+                  height: 1.2,
+                  fontWeight: FontWeight.w500,
+                  color: lit ? palette.accent : palette.dim,
+                ),
+              ),
+            ],
+          ],
         );
-        final labelled = store.categoryLabels;
-        return Tooltip(
-          message: c.label,
-          child: InkWell(
-            customBorder: labelled
-                ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
-                : const CircleBorder(),
-            onTap: () => onOpen(c.id),
-            onLongPress: () => showCategoryMenu(context, store, c.id),
-            child: !labelled
-                ? circle
-                : SizedBox(
-                    width: 68,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        circle,
-                        Text(
-                          c.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 10, color: lit ? palette.accent : palette.dim),
-                        ),
-                      ],
-                    ),
-                  ),
+        final slot = InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => onOpen(c.id),
+          onLongPress: () => showCategoryMenu(context, store, c.id),
+          // An icon held over it lights the slot up.
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            margin: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: hovering ? palette.accent.withValues(alpha: 0.25) : null,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            alignment: Alignment.center,
+            // However many categories there are, what is in a slot fits it.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ConstrainedBox(
+                // As wide as the slot for its name to be cut short, not to make it smaller.
+                constraints: BoxConstraints(maxWidth: max(1.0, look.width - 8)),
+                child: content,
+              ),
+            ),
           ),
+        );
+        return Semantics(
+          button: true,
+          selected: selected,
+          label: c.label,
+          excludeSemantics: true,
+          // Its name on a long hover, when the name does not show.
+          child: look.labels ? slot : Tooltip(message: c.label, excludeFromSemantics: true, child: slot),
         );
       },
     );

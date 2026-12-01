@@ -17,10 +17,15 @@ packages but Flutter's: the native side is a few Kotlin files.
   icons down** (on by default) puts a category that doesn't fill the screen at the bottom,
   near your thumb. **Stack apps from bottom** (off by default) mirrors the grid: the first row
   is at the bottom and the rows fill upward.
-- **Category bar:** a row of category icons at the bottom (or a column on the left or right,
-  in ⋯ › Settings › Category bar position). Tap one to open it,
-  long press it to rename it, change its icon or remove it. **⋯ › Add category** adds one.
-  Swipe sideways on the grid to move to the next or previous category.
+- **Category bar:** a glass bar of category icons along the bottom (or the left or right
+  side, in ⋯ › Settings › Category bar position). The categories share its length evenly,
+  however many there are, so it never scrolls: with many, their icons get smaller. A short
+  line under the open one (beside it, at a side) slides to the next one you open.
+  **Categories label** puts each name under its icon, cut short when it is long, smaller as
+  the bar fills up, and left out when there is no room for it; the bar stays the same size.
+  Tap a category to open it, long press it to rename it, change its icon or remove it.
+  **⋯ › Add category** adds one. Swipe sideways on the grid to move to the next or previous
+  category.
 - The drawer is drawn over your wallpaper and opens on the last category you used.
 - **Gesture support** (on by default): pull the drawer down to close it. Pull down at the top
   of a category, or on anything that doesn't scroll (the top bar, empty space, the category
