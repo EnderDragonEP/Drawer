@@ -384,38 +384,35 @@ class DrawerStore extends ChangeNotifier {
     final inFolders = {for (final f in folders.values) ...f.apps};
     final firstRun = categories.isEmpty;
     final ids = {for (final c in categories) c.id};
-    final needed = <String>{};
+
+    // Where an app auto sorting puts in [category] goes: there if it is in the bar, else to
+    // the first broader one that is (Social to Communication, Music to Media...). A broad
+    // category ([autoCategories]) is made for it, unless the user removed it before. Else
+    // Utilities, made even if it was removed once: an app always has a category.
+    String place(String category) {
+      for (String? c = category; c != null; c = categoryParents[c]) {
+        if (ids.contains(c)) return c;
+        if (autoCategories.contains(c) && !removedCategories.contains(c)) {
+          _insertBuiltIn(builtInCategory(c)!);
+          ids.add(c);
+          return c;
+        }
+      }
+      if (ids.add(fallbackCategory)) _insertBuiltIn(builtInCategory(fallbackCategory)!);
+      return fallbackCategory;
+    }
 
     for (final app in list) {
       final c = app.component;
       if (inFolders.contains(c)) continue;
       final have = assigned[c];
       if (have != null && ids.contains(have)) continue;
-      final cat = classify(app);
-      assigned[c] = cat;
-      if (!ids.contains(cat)) needed.add(cat);
+      assigned[c] = place(classify(app));
     }
-
-    // Create the categories auto sorting asked for, unless the user removed them before.
-    for (final def in builtInCategories) {
-      if (!needed.contains(def.id) || removedCategories.contains(def.id)) continue;
-      _insertBuiltIn(def);
-      ids.add(def.id);
-    }
-    // Apps whose category was removed go to a broader one that is there (Social to
-    // Communication, Music to Media, ...), else to Utilities, even if that was removed once:
-    // an app always has a category.
+    // Apps whose category is no longer in the bar (removed, or left out of an import).
     for (final e in assigned.entries.toList()) {
       if (ids.contains(e.value) || !apps.containsKey(e.key)) continue;
-      var to = categoryParents[e.value];
-      while (to != null && !ids.contains(to)) {
-        to = categoryParents[to];
-      }
-      if (to == null && !ids.contains(fallbackCategory)) {
-        _insertBuiltIn(builtInCategory(fallbackCategory)!);
-        ids.add(fallbackCategory);
-      }
-      assigned[e.key] = to ?? fallbackCategory;
+      assigned[e.key] = place(e.value);
     }
     if (firstRun && categories.isNotEmpty) justSorted = true;
     loaded = true;

@@ -42,9 +42,14 @@ const builtInCategories = <CategoryDef>[
 /// Where apps go when nothing else fits.
 const fallbackCategory = 'utility';
 
-/// A broader category for each narrow one, for when the narrow one is not in the bar
-/// (an imported bar may have only Communication, Internet, Games, Media, Utilities and
-/// Settings). Anything without one goes to [fallbackCategory].
+/// The broad categories auto sorting makes by itself, when it has apps for them: a short bar
+/// to start with. The narrower ones (Social, Photography, Music...) are there only once they
+/// are added (⋯ › Add category, which offers to move their apps in); until then their apps go
+/// to a broader one ([categoryParents]).
+const autoCategories = {'phone', 'internet', 'games', 'media', fallbackCategory, 'settings'};
+
+/// A broader category for each narrow one, for when the narrow one is not in the bar.
+/// Anything without one goes to [fallbackCategory].
 const categoryParents = <String, String>{
   'social': 'phone',
   'camera': 'media',

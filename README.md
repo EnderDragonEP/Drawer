@@ -37,10 +37,10 @@ packages but Flutter's: the native side is a few Kotlin files.
 
 ## Auto sorting
 
-The first time it runs, every app is put into a category (Communication, Internet, Media,
-Games, Utilities, Settings and so on), and only categories that have apps are created. Smart
-Launcher asks its server where apps go. This app works offline instead
-(`lib/categories.dart`):
+The first time it runs, every app is put into one of six broad categories: Communication,
+Internet, Games, Media, Utilities and Settings, and only those that get apps are made, so the
+bar starts short. Smart Launcher asks its server where apps go. This app works offline
+instead (`lib/categories.dart`):
 
 1. well-known apps, matched by a word of the package name or label (the most specific word
    first, so "YouTube Music" goes to Music, not Media);
@@ -48,9 +48,15 @@ Launcher asks its server where apps go. This app works offline instead
 3. generic words ("camera", "bank", "weather", …);
 4. Utilities for anything left.
 
-New apps are sorted as they are installed. A built-in category you removed is not brought
-back. **⋯ › Reorder apps in categories** sorts everything again.
-**Add category › (a built-in one)** offers to move in the apps that belong there.
+Each app is first given its narrow category (Social, Photography, Music, Finance and so on).
+While that one is not in the bar, the app goes to a broader one that is: Social to
+Communication; Photography, Music, Entertainment and News & Reading to Media; Shopping to
+Internet; Personalization and Wearables to Settings; anything else to Utilities.
+**Add category › (a built-in one)** adds a narrow category and offers to move in the apps that
+belong there; new apps of that kind go there from then on.
+
+New apps are sorted as they are installed. A category you removed is not brought back.
+**⋯ › Reorder apps in categories** sorts everything again, into the categories in the bar.
 
 ## Search by index
 

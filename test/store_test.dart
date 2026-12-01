@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drawer/appearance.dart';
+import 'package:drawer/categories.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:drawer/ui/glass.dart';
@@ -33,21 +34,33 @@ void main() {
     expect(s.justSorted, isTrue);
   });
 
-  test('a new app creates its category, unless the user removed it', () {
-    s.setApps([chrome, firefox, brave, whatsapp, termux, app('com.spotify.music', 'Spotify')]);
-    expect(s.category('music'), isNotNull);
-
-    s.removeCategory('music', moveTo: 'utility');
-    s.setApps([
-      chrome,
-      firefox,
-      brave,
-      whatsapp,
-      termux,
-      app('com.spotify.music', 'Spotify'),
-      app('com.deezer.android', 'Deezer'),
-    ]);
+  test('auto sorting makes only broad categories; narrow ones go to theirs', () {
+    final spotify = app('com.spotify.music', 'Spotify');
+    final instagram = app('com.instagram.android', 'Instagram');
+    s.setApps([chrome, firefox, brave, whatsapp, termux, spotify, instagram]);
+    // Music goes to Media, Social to Communication, which are made for them.
     expect(s.category('music'), isNull);
+    expect(s.category('social'), isNull);
+    expect(labels(s, 'media'), ['Spotify']);
+    expect(labels(s, 'phone'), containsAll(['Instagram', 'WhatsApp']));
+    expect([for (final c in s.categories) c.id], ['phone', 'internet', 'media', 'utility']);
+
+    // Added by hand, a narrow category gets its apps from then on.
+    s.addCategory(def: builtInCategory('music'));
+    expect(s.appsBelongingTo('music').map((a) => a.label), ['Spotify']);
+    s.moveAppsTo([spotify.component], 'music');
+    final deezer = app('com.deezer.android', 'Deezer');
+    s.setApps([chrome, firefox, brave, whatsapp, termux, spotify, instagram, deezer]);
+    expect(labels(s, 'music'), ['Deezer', 'Spotify']);
+  });
+
+  test('a broad category the user removed is not made again', () {
+    final spotify = app('com.spotify.music', 'Spotify');
+    s.setApps([chrome, firefox, brave, whatsapp, termux, spotify]);
+    s.removeCategory('media', moveTo: 'utility');
+    final deezer = app('com.deezer.android', 'Deezer');
+    s.setApps([chrome, firefox, brave, whatsapp, termux, spotify, deezer]);
+    expect(s.category('media'), isNull);
     expect(labels(s, 'utility'), containsAll(['Spotify', 'Deezer']));
   });
 
