@@ -136,7 +136,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
 ## Other
 
 - Long press an app for a small popup next to it, as in Smart Launcher. The header has its name,
-  package and version, with an App info button. Below are Add to folder, Move to category and
+  package and version (each on its own line), with an App info button. Below are Add to folder, Move to category and
   Hide, then Uninstall, set apart. The popup opens while your finger is still down: lift it and
   the popup stays, move it and the popup closes so you can drag the icon. Folders have the same
   kind of popup (Rename, Move to category, Remove folder). **⋮ › Hidden apps** shows hidden
@@ -144,8 +144,9 @@ A private space (Android 15) is not listed: Android shows it only to the default
 - **The ⋮ menu** is compact, so it all sits near the bottom of the screen. It has **Add
   folder** and **Add category** at the top, sorting chips, then Edit categories, Reorder,
   Hidden apps and **Settings**. Settings has the layout options (columns, category bar
-  position, Stack apps from bottom, Move icons down, icon labels, Categories label, Search
-  apps by index and Gesture support), and Import from Smart Launcher.
+  position, Stack apps from bottom, Move icons down, Title bar above the app list, icon
+  labels, Categories label, Search apps by index, Gesture support, Center folders), Theme,
+  Icon pack, and Import from Smart Launcher.
 
 ## Code
 

@@ -933,8 +933,8 @@ Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async
 /// Forgets the versions known for a package (it was updated or removed).
 void forgetAppVersions(String package) => _AppVersionState.forget(package);
 
-/// The package name and version, under an app's name in its menu. The version is asked of
-/// Android when the menu opens.
+/// The package name and, on the next line, the version, under an app's name in its popup. The
+/// version is asked of Android when the popup opens.
 class _AppVersion extends StatefulWidget {
   const _AppVersion(this.app);
   final AppInfo app;
@@ -966,12 +966,19 @@ class _AppVersionState extends State<_AppVersion> {
       initialData: _known[widget.app.component],
       builder: (context, snap) {
         final version = snap.data;
-        // One line, so the popup's height does not change when the version comes in.
-        return Text(
-          version == null ? widget.app.package : '${widget.app.package}  ·  $version',
-          style: style,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        // The package, then the version on its own line. Each is one line, and the version's
+        // is there before the version comes in, so the popup does not change size.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.app.package, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              version == null ? ' ' : 'Version $version',
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         );
       },
     );

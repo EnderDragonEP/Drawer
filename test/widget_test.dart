@@ -252,7 +252,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.longPress(find.text('WhatsApp'));
     await tester.pumpAndSettle();
-    expect(find.text('com.whatsapp  ·  2.24.1 (241)'), findsOneWidget);
+    // The package and the version, each on its own line.
+    final package = tester.getRect(find.text('com.whatsapp'));
+    final version = tester.getRect(find.text('Version 2.24.1 (241)'));
+    expect(version.top, greaterThanOrEqualTo(package.bottom));
     expect(find.text('Move to category'), findsOneWidget);
     expect(find.byTooltip('App info'), findsOneWidget);
 
