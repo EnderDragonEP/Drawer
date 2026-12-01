@@ -91,10 +91,19 @@ class Native {
     return name == null ? '$code' : '$name ($code)';
   }
 
-  /// What Android draws behind the App page: the colour over the wallpaper, and the blur.
-  /// Android keeps it for the next start, so the drawer opens looking right.
-  static Future<void> setWindowLook(int background, bool blur) =>
-      _apps.invokeMethod('setWindowLook', {'background': background, 'blur': blur});
+  /// What Android draws behind the App page: the colour over the wallpaper. Android keeps it
+  /// for the next start, so the drawer opens looking right.
+  static Future<void> setWindowLook(int background) =>
+      _apps.invokeMethod('setWindowLook', {'background': background});
+
+  /// Lets the user pick a picture of their wallpaper (a screenshot of the home screen, or the
+  /// wallpaper image); returns the path of a blurred copy, or null if none was picked.
+  static Future<String?> pickBlurPicture(int amount) =>
+      _apps.invokeMethod<String>('pickBlurPicture', {'amount': amount});
+
+  /// Blurs the picked picture again, by [amount] (0 to 100); returns the new copy's path.
+  static Future<String?> blurPicture(int amount) =>
+      _apps.invokeMethod<String>('blurPicture', {'amount': amount});
 
   static Future<void> appInfo(String component) => _apps.invokeMethod('appInfo', {'component': component});
 

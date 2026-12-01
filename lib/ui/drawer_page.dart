@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -169,7 +170,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     final look = store.look;
     if (look == _sentLook) return;
     _sentLook = look;
-    Native.setWindowLook(look.background, look.blur).catchError((Object e) => debugPrint('$e'));
+    Native.setWindowLook(look.background).catchError((Object e) => debugPrint('$e'));
   }
 
   /// Keeps the same category on screen when categories are added, removed or reordered.
@@ -248,45 +249,73 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
         // there before Flutter draws.
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: true,
-        body: SafeArea(
-          child: _pullToClose(
-            Column(
-              children: [
-                // Category pages have their own title bar, just above their icons.
-                // Category pages and index results have their title bar just above their icons,
-                // unless it is set to stay at the top.
-                if (_searching || !store.titleAboveList) _titleBar(),
-                Expanded(
-                  child: !store.loaded || _pages == null
-                      ? const Center(child: CircularProgressIndicator())
-                      : _searching
-                      ? _searchResults()
-                      : switch (store.barPosition) {
-                          BarPosition.left => Row(
-                            children: [
-                              bar,
-                              Expanded(child: grid),
-                            ],
-                          ),
-                          BarPosition.right => Row(
-                            children: [
-                              Expanded(child: grid),
-                              bar,
-                            ],
-                          ),
-                          BarPosition.bottom => Column(
-                            children: [
-                              Expanded(child: grid),
-                              bar,
-                            ],
-                          ),
-                        },
-                ),
-              ],
+        body: _behind(
+          SafeArea(
+            child: _pullToClose(
+              Column(
+                children: [
+                  // Category pages have their own title bar, just above their icons.
+                  // Category pages and index results have their title bar just above their icons,
+                  // unless it is set to stay at the top.
+                  if (_searching || !store.titleAboveList) _titleBar(),
+                  Expanded(
+                    child: !store.loaded || _pages == null
+                        ? const Center(child: CircularProgressIndicator())
+                        : _searching
+                        ? _searchResults()
+                        : switch (store.barPosition) {
+                            BarPosition.left => Row(
+                              children: [
+                                bar,
+                                Expanded(child: grid),
+                              ],
+                            ),
+                            BarPosition.right => Row(
+                              children: [
+                                Expanded(child: grid),
+                                bar,
+                              ],
+                            ),
+                            BarPosition.bottom => Column(
+                              children: [
+                                Expanded(child: grid),
+                                bar,
+                              ],
+                            ),
+                          },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// What is behind the App page: the window's own colour over the wallpaper, or, with Blur,
+  /// a blurred picture of the wallpaper with the theme's colour over it. The same widgets are
+  /// built either way, so turning it on or off keeps scroll positions.
+  Widget _behind(Widget page) {
+    final look = Look.of(context);
+    final picture = look.backgroundPicture;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: picture == null
+              ? const SizedBox.shrink()
+              : Image.file(
+                  File(picture),
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
+                ),
+        ),
+        Positioned.fill(
+          child: picture == null ? const SizedBox.shrink() : ColoredBox(color: look.backgroundColor),
+        ),
+        Positioned.fill(child: page),
+      ],
     );
   }
 

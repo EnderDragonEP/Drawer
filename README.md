@@ -98,13 +98,17 @@ explains what its tables mean.
 - **Style presets**, after Smart Launcher's App page styles: Classic (the default), Frosted
   glass (light tint, blurred wallpaper), Opaque glass, Acrylic (tinted) and Material (solid).
 - **Accent color**, used in the selected category, chips, switches and buttons.
-- **Background**: the color over the wallpaper and its opacity, and whether the wallpaper is
-  blurred (Android 12+, where the phone supports it).
+- **Background**: the color over the wallpaper and its opacity.
+- **Blur**, done as Smart Launcher does it. Android doesn't let apps read the wallpaper, so
+  take a screenshot of your home screen (or use your wallpaper image) and choose it under
+  **Wallpaper picture**. Android blurs a small copy once, and the drawer shows it behind
+  everything, with the background color over it. **Strength** blurs the saved copy again.
 - **Folder background**: color and opacity.
 - **Text and icons**: light or dark.
 
-Android draws the background and blur itself (`MainActivity.kt`), and keeps them for the next
-start, so the drawer opens looking right before Flutter draws.
+Android draws the background color itself (`MainActivity.kt`) and keeps it for the next start,
+so the drawer opens looking right before Flutter draws. `WallpaperBlur.kt` makes the blurred
+picture.
 
 ## Icon packs
 

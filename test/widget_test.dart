@@ -23,6 +23,7 @@ void main() {
   final iconColors = <String, int>{};
   final windowLooks = <Map<String, Object?>>[];
   final iconPacksAsked = <String?>[];
+  final blurAmounts = <int>[];
 
   setUp(() {
     launched.clear();
@@ -30,6 +31,7 @@ void main() {
     windowLooks.clear();
     iconPacksAsked.clear();
     IconCache.instance.setPack(null);
+    blurAmounts.clear();
     iconColors.clear();
     IconCache.instance.clear();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -45,6 +47,11 @@ void main() {
         case 'launch':
           launched.add((call.arguments as Map)['component'] as String);
           return true;
+        case 'pickBlurPicture':
+          return '/data/drawer/blur_1.png';
+        case 'blurPicture':
+          blurAmounts.add((call.arguments as Map)['amount'] as int);
+          return '/data/drawer/blur_2.png';
         case 'setWindowLook':
           windowLooks.add(Map<String, Object?>.from(call.arguments as Map));
           return null;
@@ -512,7 +519,7 @@ void main() {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));
     await tester.pumpAndSettle();
-    expect(windowLooks.last, {'background': const Look().background, 'blur': false});
+    expect(windowLooks.last, {'background': const Look().background});
 
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
@@ -524,7 +531,7 @@ void main() {
     await tester.pumpAndSettle();
     final frosted = Look.presets['Frosted glass']!;
     expect(store.look.matches(frosted), isTrue);
-    expect(windowLooks.last, {'background': frosted.background, 'blur': true});
+    expect(windowLooks.last, {'background': frosted.background});
 
     await tester.drag(find.text('Accent color'), const Offset(0, -400)); // scroll the sheet
     await tester.pumpAndSettle();
@@ -555,6 +562,46 @@ void main() {
     expect(iconPacksAsked.toSet(), {'ginlemon.iconpackstudio'});
     expect(store.iconPackLabel, 'Icon Pack Studio');
     store.setIconPack(null);
+  });
+
+  testWidgets('Blur: a chosen picture of the wallpaper, blurred, goes behind the drawer', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    Finder picture(String path) => find.byWidgetPredicate(
+      (w) => w is Image && w.image is FileImage && (w.image as FileImage).file.path == path,
+    );
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Theme'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('Accent color'), const Offset(0, -300)); // scroll the sheet
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose'));
+    await tester.pumpAndSettle();
+    expect(store.look.blurImage, '/data/drawer/blur_1.png');
+    expect(store.look.blur, isTrue);
+    expect(picture('/data/drawer/blur_1.png'), findsOneWidget);
+
+    // Stronger: Android blurs the kept picture again, into a new file.
+    final strength = find.descendant(
+      of: find.ancestor(of: find.text('Strength'), matching: find.byType(Row)).first,
+      matching: find.byType(Slider),
+    );
+    await tester.ensureVisible(strength);
+    await tester.pumpAndSettle();
+    await tester.drag(strength, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(blurAmounts, isNotEmpty);
+    expect(store.look.blurImage, '/data/drawer/blur_2.png');
+    expect(picture('/data/drawer/blur_2.png'), findsOneWidget);
+
+    store.setLook(store.look.copyWith(blur: false));
+    await tester.pumpAndSettle();
+    expect(picture('/data/drawer/blur_2.png'), findsNothing);
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

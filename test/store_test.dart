@@ -193,7 +193,14 @@ void main() {
     final file = File('${dir.path}/drawer.json');
     s.createFolder('internet', name: 'Web', apps: [chrome.component]);
     s.renameCategory('utility', 'Tools');
-    s.setLook(Look.presets['Acrylic']!.copyWith(accent: 0xFFFF8A65, darkText: true));
+    s.setLook(
+      Look.presets['Acrylic']!.copyWith(
+        accent: 0xFFFF8A65,
+        darkText: true,
+        blurImage: '/x/blur_1.png',
+        blurAmount: 70,
+      ),
+    );
     s.setSort(SortMode.custom);
     await file.writeAsString(jsonEncode(s.toJson()));
 

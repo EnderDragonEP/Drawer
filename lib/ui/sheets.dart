@@ -1123,13 +1123,37 @@ Future<void> showThemeSettings(BuildContext context, DrawerStore store) {
                 value: alpha(look.background),
                 onChanged: (a) => set(look.copyWith(background: a << 24 | rgb(look.background))),
               ),
+              _section(sheet, 'Blur'),
+              ListTile(
+                leading: const Icon(Icons.wallpaper_outlined),
+                title: const Text('Wallpaper picture'),
+                subtitle: Text(
+                  look.blurImage == null
+                      ? 'Take a screenshot of your home screen (or use your wallpaper image), then choose it'
+                      : 'Choose another picture to change it',
+                ),
+                trailing: FilledButton.tonal(
+                  onPressed: () => _pickBlurPicture(sheet, store),
+                  child: Text(look.blurImage == null ? 'Choose' : 'Change'),
+                ),
+              ),
               SwitchListTile(
                 secondary: const Icon(Icons.blur_on),
-                title: const Text('Blur wallpaper'),
-                subtitle: const Text('Android 12 and later, where the phone supports it'),
-                value: look.blur,
-                onChanged: (v) => set(look.copyWith(blur: v)),
+                title: const Text('Blur'),
+                subtitle: const Text('A blurred picture of your wallpaper behind the drawer'),
+                value: look.blur && look.blurImage != null,
+                onChanged: look.blurImage == null ? null : (v) => set(look.copyWith(blur: v)),
               ),
+              if (look.blurImage != null)
+                _StrengthSlider(
+                  value: look.blurAmount,
+                  onChanged: (v) => set(look.copyWith(blurAmount: v)),
+                  // Blurred again (by Android, from the kept picture) when the finger lifts.
+                  onChangeEnd: (v) async {
+                    final path = await Native.blurPicture(v).catchError((Object _) => null);
+                    if (path != null) store.setLook(store.look.copyWith(blurImage: path));
+                  },
+                ),
               _section(sheet, 'Folder background'),
               _Swatches(
                 colors: [for (final c in _folders) 0xFF000000 | c],
@@ -1159,6 +1183,47 @@ Future<void> showThemeSettings(BuildContext context, DrawerStore store) {
       ),
     ],
   );
+}
+
+/// Lets the user pick a picture of their wallpaper, and blurs it: Android does not let apps
+/// read the wallpaper, so, as Smart Launcher, Drawer works from a screenshot or the image.
+Future<void> _pickBlurPicture(BuildContext context, DrawerStore store) async {
+  final root = _stable(context);
+  try {
+    final path = await Native.pickBlurPicture(store.look.blurAmount);
+    if (path != null) store.setLook(store.look.copyWith(blurImage: path, blur: true));
+  } on PlatformException catch (e) {
+    if (root.mounted) _snack(root, e.message ?? 'Could not use that picture.');
+  }
+}
+
+/// How strong the blur is, 0 to 100.
+class _StrengthSlider extends StatelessWidget {
+  const _StrengthSlider({required this.value, required this.onChanged, required this.onChangeEnd});
+  final int value;
+  final ValueChanged<int> onChanged;
+  final ValueChanged<int> onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          const SizedBox(width: 8),
+          const Text('Strength'),
+          Expanded(
+            child: Slider(
+              value: value / 100,
+              onChanged: (v) => onChanged((v * 100).round()),
+              onChangeEnd: (v) => onChangeEnd((v * 100).round()),
+            ),
+          ),
+          SizedBox(width: 44, child: Text('$value')),
+        ],
+      ),
+    );
+  }
 }
 
 /// A row of colour circles; the selected one has a ring.

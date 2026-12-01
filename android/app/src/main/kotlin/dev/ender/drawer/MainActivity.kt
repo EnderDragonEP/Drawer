@@ -2,7 +2,6 @@ package dev.ender.drawer
 
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -35,15 +34,7 @@ class MainActivity : FlutterActivity() {
         // the one chosen in Drawer's Theme settings), so the wallpaper is dimmed from the
         // moment the drawer opens, before Flutter draws.
         val look = getSharedPreferences("look", MODE_PRIVATE)
-        applyLook(look.getInt("background", getColor(R.color.scrim)), look.getBoolean("blur", false))
-    }
-
-    private fun applyLook(background: Int, blur: Boolean) {
-        window.setBackgroundDrawable(ColorDrawable(background))
-        // Blurs what is behind the window, the wallpaper (Android 12+, where supported).
-        if (Build.VERSION.SDK_INT >= 31) {
-            window.setBackgroundBlurRadius(if (blur) (40 * resources.displayMetrics.density).toInt() else 0)
-        }
+        window.setBackgroundDrawable(ColorDrawable(look.getInt("background", getColor(R.color.scrim))))
     }
 
     // Back on the App page (and swiping it closed) leaves the drawer running in the
@@ -80,11 +71,14 @@ class MainActivity : FlutterActivity() {
                 "iconPacks" -> background(result) { apps.iconPacks() }
                 "setWindowLook" -> {
                     val background = (call.argument<Number>("background") ?: 0).toInt()
-                    val blur = call.argument<Boolean>("blur") ?: false
-                    applyLook(background, blur)
-                    getSharedPreferences("look", MODE_PRIVATE).edit()
-                        .putInt("background", background).putBoolean("blur", blur).apply()
+                    window.setBackgroundDrawable(ColorDrawable(background))
+                    getSharedPreferences("look", MODE_PRIVATE).edit().putInt("background", background).apply()
                     result.success(null)
+                }
+                "pickBlurPicture" -> pickPicture(result, call.argument<Int>("amount") ?: 50)
+                "blurPicture" -> {
+                    val amount = call.argument<Int>("amount") ?: 50
+                    background(result) { WallpaperBlur.blur(this, amount) }
                 }
                 else -> result.notImplemented()
             }
@@ -110,6 +104,23 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    private var pendingPicture: MethodChannel.Result? = null
+    private var pictureAmount = 50
+
+    /** Lets the user pick a picture of their wallpaper; answers with the blurred copy's path. */
+    private fun pickPicture(result: MethodChannel.Result, amount: Int) {
+        pendingPicture?.success(null)
+        pendingPicture = result
+        pictureAmount = amount
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        try {
+            startActivityForResult(pick, PICK_PICTURE)
+        } catch (e: Exception) {
+            pendingPicture = null
+            result.error("failed", "There is no file picker on this phone.", null)
+        }
+    }
+
     /** Lets the user pick a Smart Launcher backup file; answers with its contents, or null. */
     private fun pickBackup(result: MethodChannel.Result) {
         pendingBackup?.success(null)
@@ -126,6 +137,18 @@ class MainActivity : FlutterActivity() {
     // FlutterActivity is a plain Activity, so results come here rather than to an
     // ActivityResultLauncher.
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == PICK_PICTURE) {
+            val result = pendingPicture ?: return
+            pendingPicture = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) {
+                result.success(null)
+            } else {
+                val amount = pictureAmount
+                background(result) { WallpaperBlur.importPicture(this, uri, amount) }
+            }
+            return
+        }
         if (requestCode != PICK_BACKUP) {
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -153,5 +176,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val PICK_BACKUP = 41
+        private const val PICK_PICTURE = 42
     }
 }

@@ -11,13 +11,22 @@ class Look {
     this.accent = 0xFF7FA7FF,
     this.folder = 0xF2202124,
     this.darkText = false,
+    this.blurImage,
+    this.blurAmount = 50,
   });
 
   /// ARGB over the wallpaper; its alpha is how much of the wallpaper shows through.
   final int background;
 
-  /// Blurs the wallpaper behind the App page (Android 12+, where the phone supports it).
+  /// Shows [blurImage], a blurred picture of the wallpaper, behind the App page.
   final bool blur;
+
+  /// The blurred picture of the wallpaper (a file), made from a screenshot or the wallpaper
+  /// image the user chose, as Smart Launcher does: apps may not read the wallpaper itself.
+  final String? blurImage;
+
+  /// How strongly [blurImage] is blurred, 0 to 100.
+  final int blurAmount;
   final int accent;
 
   /// ARGB of an open folder's panel.
@@ -32,8 +41,11 @@ class Look {
   Color get folderColor => Color(folder);
   Color get backgroundColor => Color(background);
 
+  /// The picture to show behind the App page, if any.
+  String? get backgroundPicture => blur ? blurImage : null;
+
   /// Smart Launcher's App page styles, made with what Drawer has: a colour over the
-  /// wallpaper, and the wallpaper blurred or not.
+  /// wallpaper, and a blurred picture of it or not.
   static const presets = <String, Look>{
     'Classic': Look(),
     'Frosted glass': Look(background: 0x47000000, blur: true, folder: 0x99202124),
@@ -49,12 +61,22 @@ class Look {
   bool matches(Look preset) =>
       background == preset.background && blur == preset.blur && folder == preset.folder;
 
-  Look copyWith({int? background, bool? blur, int? accent, int? folder, bool? darkText}) => Look(
+  Look copyWith({
+    int? background,
+    bool? blur,
+    int? accent,
+    int? folder,
+    bool? darkText,
+    String? blurImage,
+    int? blurAmount,
+  }) => Look(
     background: background ?? this.background,
     blur: blur ?? this.blur,
     accent: accent ?? this.accent,
     folder: folder ?? this.folder,
     darkText: darkText ?? this.darkText,
+    blurImage: blurImage ?? this.blurImage,
+    blurAmount: blurAmount ?? this.blurAmount,
   );
 
   Map<String, Object?> toJson() => {
@@ -63,6 +85,8 @@ class Look {
     'accent': accent,
     'folder': folder,
     'darkText': darkText,
+    'blurImage': blurImage,
+    'blurAmount': blurAmount,
   };
 
   factory Look.fromJson(Map<String, Object?> j) {
@@ -73,6 +97,8 @@ class Look {
       accent: (j['accent'] as int?) ?? d.accent,
       folder: (j['folder'] as int?) ?? d.folder,
       darkText: (j['darkText'] as bool?) ?? d.darkText,
+      blurImage: j['blurImage'] as String?,
+      blurAmount: (j['blurAmount'] as int?) ?? d.blurAmount,
     );
   }
 
@@ -86,10 +112,12 @@ class Look {
       other.blur == blur &&
       other.accent == accent &&
       other.folder == folder &&
-      other.darkText == darkText;
+      other.darkText == darkText &&
+      other.blurImage == blurImage &&
+      other.blurAmount == blurAmount;
 
   @override
-  int get hashCode => Object.hash(background, blur, accent, folder, darkText);
+  int get hashCode => Object.hash(background, blur, accent, folder, darkText, blurImage, blurAmount);
 }
 
 /// Gives the widgets below the current [Look].
