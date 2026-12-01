@@ -1,0 +1,668 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import 'categories.dart';
+import 'native.dart';
+
+enum SortMode {
+  name('By name'),
+  install('By install time'),
+  usage('By usage'),
+  color('By icon color'),
+  custom('Custom');
+
+  const SortMode(this.label);
+  final String label;
+}
+
+class Category {
+  Category({required this.id, required this.label, required this.icon});
+  final String id;
+  String label;
+  String icon;
+
+  Map<String, Object?> toJson() => {'id': id, 'label': label, 'icon': icon};
+  factory Category.fromJson(Map<String, Object?> j) =>
+      Category(id: j['id']! as String, label: j['label']! as String, icon: j['icon']! as String);
+}
+
+class Folder {
+  Folder({required this.id, required this.name, required this.category, List<String>? apps})
+    : apps = apps ?? [];
+  final String id;
+  String name;
+  String category;
+
+  /// Components, in the folder's own order.
+  final List<String> apps;
+
+  String get key => 'folder:$id';
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'category': category, 'apps': apps};
+  factory Folder.fromJson(Map<String, Object?> j) => Folder(
+    id: j['id']! as String,
+    name: j['name']! as String,
+    category: j['category']! as String,
+    apps: List<String>.from(j['apps']! as List),
+  );
+}
+
+/// One tile in a category's grid: an app or a folder.
+sealed class DrawerItem {
+  String get key;
+  String get label;
+}
+
+class AppItem extends DrawerItem {
+  AppItem(this.app);
+  final AppInfo app;
+  @override
+  String get key => app.component;
+  @override
+  String get label => app.label;
+}
+
+class FolderItem extends DrawerItem {
+  FolderItem(this.folder, this.apps);
+  final Folder folder;
+  final List<AppInfo> apps;
+  @override
+  String get key => folder.key;
+  @override
+  String get label => folder.name;
+}
+
+/// Everything the drawer knows and remembers. Saved as one JSON file.
+class DrawerStore extends ChangeNotifier {
+  DrawerStore({this.file});
+
+  /// Where the state is saved; null keeps it in memory only (tests).
+  final File? file;
+
+  // ---- Installed apps (from Android, not saved) ----
+  Map<String, AppInfo> apps = {};
+  bool loaded = false;
+
+  /// True once, right after the first automatic sorting; the UI shows a message.
+  bool justSorted = false;
+
+  // ---- Saved state ----
+  List<Category> categories = [];
+
+  /// Built-in categories the user removed; auto sorting does not bring them back.
+  Set<String> removedCategories = {};
+
+  /// Which category each app is in (apps in a folder are in the folder's category).
+  Map<String, String> assigned = {};
+  Map<String, Folder> folders = {};
+
+  /// Custom order: category id -> item keys.
+  Map<String, List<String>> order = {};
+  SortMode sort = SortMode.name;
+  Set<String> hidden = {};
+  Map<String, int> launches = {};
+  String? lastCategory;
+
+  // ---- Settings ----
+  int columns = 4;
+  bool barOnLeft = false;
+  bool stackFromBottom = true;
+  bool showLabels = true;
+
+  // ---- Loading and saving ----
+
+  Future<void> load() async {
+    final f = file;
+    if (f != null && f.existsSync()) {
+      try {
+        _fromJson(jsonDecode(await f.readAsString()) as Map<String, Object?>);
+      } catch (e) {
+        debugPrint('Could not read ${f.path}: $e');
+      }
+    }
+  }
+
+  void _fromJson(Map<String, Object?> j) {
+    categories = [
+      for (final c in (j['categories'] as List? ?? const [])) Category.fromJson((c as Map).cast()),
+    ];
+    removedCategories = {...(j['removed'] as List? ?? const []).cast<String>()};
+    assigned = Map<String, String>.from(j['assigned'] as Map? ?? const {});
+    folders = {
+      for (final f in (j['folders'] as List? ?? const []))
+        (f as Map)['id'] as String: Folder.fromJson(f.cast()),
+    };
+    order = {
+      for (final e in (j['order'] as Map? ?? const {}).entries)
+        e.key as String: List<String>.from(e.value as List),
+    };
+    sort = SortMode.values.asNameMap()[j['sort']] ?? SortMode.name;
+    hidden = {...(j['hidden'] as List? ?? const []).cast<String>()};
+    launches = Map<String, int>.from(j['launches'] as Map? ?? const {});
+    lastCategory = j['last'] as String?;
+    columns = (j['columns'] as int?) ?? 4;
+    barOnLeft = (j['barOnLeft'] as bool?) ?? false;
+    stackFromBottom = (j['stackFromBottom'] as bool?) ?? true;
+    showLabels = (j['showLabels'] as bool?) ?? true;
+  }
+
+  Map<String, Object?> toJson() => {
+    'version': 1,
+    'categories': categories,
+    'removed': removedCategories.toList(),
+    'assigned': assigned,
+    'folders': folders.values.toList(),
+    'order': order,
+    'sort': sort.name,
+    'hidden': hidden.toList(),
+    'launches': launches,
+    'last': lastCategory,
+    'columns': columns,
+    'barOnLeft': barOnLeft,
+    'stackFromBottom': stackFromBottom,
+    'showLabels': showLabels,
+  };
+
+  Timer? _saveTimer;
+
+  /// Saves soon; several changes in a row are written once.
+  void _save() {
+    final f = file;
+    if (f == null) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), () async {
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(jsonEncode(toJson()));
+      await tmp.rename(f.path);
+    });
+  }
+
+  /// Rebuilds the UI and saves.
+  void _changed() {
+    _items.clear();
+    notifyListeners();
+    _save();
+  }
+
+  // ---- Installed apps ----
+
+  /// Takes Android's current app list and sorts any app it has not seen into a category.
+  ///
+  /// Apps that disappear keep their place (category, folder, order), so an app that is
+  /// being updated, or comes back later, is where it was.
+  void setApps(List<AppInfo> list) {
+    apps = {for (final a in list) a.component: a};
+    final inFolders = {for (final f in folders.values) ...f.apps};
+    final firstRun = categories.isEmpty;
+    final ids = {for (final c in categories) c.id};
+    final needed = <String>{};
+
+    for (final app in list) {
+      final c = app.component;
+      if (inFolders.contains(c)) continue;
+      final have = assigned[c];
+      if (have != null && ids.contains(have)) continue;
+      final cat = classify(app);
+      assigned[c] = cat;
+      if (!ids.contains(cat)) needed.add(cat);
+    }
+
+    // Create the categories auto sorting asked for, unless the user removed them before.
+    for (final def in builtInCategories) {
+      if (!needed.contains(def.id) || removedCategories.contains(def.id)) continue;
+      _insertBuiltIn(def);
+      ids.add(def.id);
+    }
+    // Apps whose category could not be created go to Utilities, even if it was removed
+    // once: an app always has a category.
+    for (final e in assigned.entries.toList()) {
+      if (ids.contains(e.value) || !apps.containsKey(e.key)) continue;
+      if (!ids.contains(fallbackCategory)) {
+        _insertBuiltIn(builtInCategory(fallbackCategory)!);
+        ids.add(fallbackCategory);
+      }
+      assigned[e.key] = fallbackCategory;
+    }
+    if (firstRun && categories.isNotEmpty) justSorted = true;
+    loaded = true;
+    _changed();
+  }
+
+  /// Puts a built-in category in the bar where the built-in order says it goes.
+  void _insertBuiltIn(CategoryDef def) {
+    final rank = {for (var i = 0; i < builtInCategories.length; i++) builtInCategories[i].id: i};
+    final mine = rank[def.id]!;
+    var at = categories.length;
+    for (var i = 0; i < categories.length; i++) {
+      final r = rank[categories[i].id];
+      if (r != null && r > mine) {
+        at = i;
+        break;
+      }
+    }
+    categories.insert(at, Category(id: def.id, label: def.label, icon: def.icon));
+  }
+
+  // ---- Reading ----
+
+  Category? category(String id) {
+    for (final c in categories) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  Folder? folderOf(String component) {
+    for (final f in folders.values) {
+      if (f.apps.contains(component)) return f;
+    }
+    return null;
+  }
+
+  String? categoryOf(String component) => folderOf(component)?.category ?? assigned[component];
+
+  bool _visible(String component) => apps.containsKey(component) && !hidden.contains(component);
+
+  /// A folder's apps that are installed and not hidden, in the folder's order.
+  List<AppInfo> folderApps(Folder f) {
+    final list = [
+      for (final c in f.apps)
+        if (_visible(c)) apps[c]!,
+    ];
+    if (sort != SortMode.custom) list.sort(_compareApps);
+    return list;
+  }
+
+  final _items = <String, List<DrawerItem>>{};
+
+  /// What a category's grid shows, in the current sort order.
+  List<DrawerItem> items(String categoryId) => _items[categoryId] ??= _buildItems(categoryId);
+
+  List<DrawerItem> _buildItems(String categoryId) {
+    final inFolders = {for (final f in folders.values) ...f.apps};
+    final appItems = <DrawerItem>[
+      for (final e in assigned.entries)
+        if (e.value == categoryId && _visible(e.key) && !inFolders.contains(e.key)) AppItem(apps[e.key]!),
+    ];
+    final folderItems = <DrawerItem>[
+      for (final f in folders.values)
+        if (f.category == categoryId) FolderItem(f, folderApps(f)),
+    ];
+
+    if (sort == SortMode.custom) {
+      final all = [...folderItems, ...appItems];
+      final index = {for (final (i, k) in (order[categoryId] ?? const <String>[]).indexed) k: i};
+      // Items not placed by hand yet (new apps) go at the end, by name.
+      all.sort((a, b) {
+        final ia = index[a.key], ib = index[b.key];
+        if (ia != null && ib != null) return ia.compareTo(ib);
+        if (ia != null) return -1;
+        if (ib != null) return 1;
+        return _compareLabels(a.label, b.label);
+      });
+      return all;
+    }
+    folderItems.sort((a, b) => _compareLabels(a.label, b.label));
+    appItems.sort((a, b) => _compareApps((a as AppItem).app, (b as AppItem).app));
+    if (sort == SortMode.color) {
+      for (final i in appItems) {
+        IconCache.instance.load(i.key);
+      }
+    }
+    return [...folderItems, ...appItems];
+  }
+
+  static int _compareLabels(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+
+  int _compareApps(AppInfo a, AppInfo b) {
+    final int by = switch (sort) {
+      SortMode.install => b.installed.compareTo(a.installed),
+      SortMode.usage => (launches[b.component] ?? 0).compareTo(launches[a.component] ?? 0),
+      SortMode.color => _colorKey(a.component).compareTo(_colorKey(b.component)),
+      SortMode.name || SortMode.custom => 0,
+    };
+    return by != 0 ? by : _compareLabels(a.label, b.label);
+  }
+
+  /// Colourful icons by hue, then greys from light to dark, then icons not loaded yet.
+  double _colorKey(String component) {
+    final c = IconCache.instance.color(component);
+    if (c == null) return 1000;
+    final hsv = HSVColor.fromColor(c);
+    if (hsv.saturation < 0.2) return 500 + (1 - hsv.value) * 100;
+    return hsv.hue;
+  }
+
+  /// Called as icons load, so colour sorting can place them.
+  void iconColorsChanged() {
+    if (sort != SortMode.color) return;
+    _colorTimer ??= Timer(const Duration(milliseconds: 150), () {
+      _colorTimer = null;
+      _items.clear();
+      notifyListeners();
+    });
+  }
+
+  Timer? _colorTimer;
+
+  /// Installed, visible apps whose name matches, best matches first.
+  List<AppInfo> search(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    final hits = [
+      for (final a in apps.values)
+        if (!hidden.contains(a.component) && a.label.toLowerCase().contains(q)) a,
+    ];
+    int rank(AppInfo a) {
+      final l = a.label.toLowerCase();
+      if (l.startsWith(q)) return 0;
+      if (l.split(' ').any((w) => w.startsWith(q))) return 1;
+      return 2;
+    }
+
+    hits.sort((a, b) {
+      final r = rank(a).compareTo(rank(b));
+      return r != 0 ? r : _compareLabels(a.label, b.label);
+    });
+    return hits;
+  }
+
+  List<AppInfo> get hiddenApps => [
+    for (final c in hidden)
+      if (apps.containsKey(c)) apps[c]!,
+  ]..sort((a, b) => _compareLabels(a.label, b.label));
+
+  /// Visible apps, by name: for pickers.
+  List<AppInfo> get visibleApps => [
+    for (final a in apps.values)
+      if (!hidden.contains(a.component)) a,
+  ]..sort((a, b) => _compareLabels(a.label, b.label));
+
+  int countIn(String categoryId) => items(categoryId).length;
+
+  // ---- Using apps ----
+
+  Future<void> launch(AppInfo app, {Rect? bounds}) async {
+    launches[app.component] = (launches[app.component] ?? 0) + 1;
+    _save();
+    if (sort == SortMode.usage) {
+      _items.clear();
+      // Re-sort after the app has opened, so icons do not jump under the finger.
+      Future.delayed(const Duration(milliseconds: 600), notifyListeners);
+    }
+    await Native.launch(app.component, bounds: bounds);
+  }
+
+  void setLastCategory(String id) {
+    if (lastCategory == id) return;
+    lastCategory = id;
+    _save();
+  }
+
+  // ---- Arranging ----
+
+  void setSort(SortMode mode) {
+    if (mode == sort) return;
+    if (mode == SortMode.custom) {
+      useCustomOrder();
+      return;
+    }
+    sort = mode;
+    _changed();
+  }
+
+  /// Switches to custom order, starting from what is on screen now.
+  void useCustomOrder() {
+    if (sort == SortMode.custom) return;
+    for (final c in categories) {
+      order[c.id] = [for (final i in items(c.id)) i.key];
+    }
+    for (final f in folders.values) {
+      final shown = [for (final a in folderApps(f)) a.component];
+      final rest = [
+        for (final c in f.apps)
+          if (!shown.contains(c)) c,
+      ];
+      f.apps
+        ..clear()
+        ..addAll([...shown, ...rest]);
+    }
+    sort = SortMode.custom;
+    _changed();
+  }
+
+  /// Puts [key] where [targetKey] is, in a category's custom order.
+  void reorder(String categoryId, String key, String targetKey) {
+    if (key == targetKey) return;
+    useCustomOrder();
+    final keys = [for (final i in items(categoryId)) i.key];
+    final to = keys.indexOf(targetKey);
+    if (to < 0) return;
+    keys.remove(key);
+    keys.insert(to.clamp(0, keys.length), key);
+    order[categoryId] = keys;
+    _changed();
+  }
+
+  /// Moves an app or a folder to another category (at the end of it).
+  void moveToCategory(String key, String categoryId) {
+    final from = categoryOfKey(key);
+    if (from == categoryId) return;
+    if (key.startsWith('folder:')) {
+      folders[key.substring(7)]!.category = categoryId;
+    } else {
+      folderOf(key)?.apps.remove(key);
+      assigned[key] = categoryId;
+    }
+    if (from != null) order[from]?.remove(key);
+    if (sort == SortMode.custom) (order[categoryId] ??= []).add(key);
+    _changed();
+  }
+
+  String? categoryOfKey(String key) =>
+      key.startsWith('folder:') ? folders[key.substring(7)]?.category : categoryOf(key);
+
+  void hide(String component) {
+    hidden.add(component);
+    _changed();
+  }
+
+  void unhide(String component) {
+    hidden.remove(component);
+    _changed();
+  }
+
+  // ---- Folders ----
+
+  Folder createFolder(String categoryId, {String name = 'Folder', List<String> apps = const []}) {
+    var n = 1;
+    while (folders.containsKey('f$n')) {
+      n++;
+    }
+    final folder = Folder(id: 'f$n', name: name, category: categoryId);
+    folders[folder.id] = folder;
+    if (sort == SortMode.custom) {
+      final keys = order[categoryId] ??= [for (final i in items(categoryId)) i.key];
+      // In place of its first app, or at the end.
+      final at = apps.isEmpty ? -1 : keys.indexOf(apps.first);
+      at < 0 ? keys.add(folder.key) : keys.insert(at, folder.key);
+    }
+    for (final c in apps) {
+      _putInFolder(folder, c);
+    }
+    _changed();
+    return folder;
+  }
+
+  void addToFolder(String folderId, String component) {
+    _putInFolder(folders[folderId]!, component);
+    _changed();
+  }
+
+  void _putInFolder(Folder folder, String component) {
+    final old = folderOf(component);
+    if (old == folder) return;
+    old?.apps.remove(component);
+    final from = assigned[component];
+    if (from != null) order[from]?.remove(component);
+    assigned[component] = folder.category;
+    folder.apps.add(component);
+  }
+
+  /// Takes an app out of its folder; it goes next to the folder.
+  void removeFromFolder(String component) {
+    final folder = folderOf(component);
+    if (folder == null) return;
+    folder.apps.remove(component);
+    assigned[component] = folder.category;
+    final keys = order[folder.category];
+    if (keys != null) {
+      final at = keys.indexOf(folder.key);
+      at < 0 ? keys.add(component) : keys.insert(at + 1, component);
+    }
+    _changed();
+  }
+
+  void renameFolder(String folderId, String name) {
+    folders[folderId]!.name = name.trim().isEmpty ? 'Folder' : name.trim();
+    _changed();
+  }
+
+  /// Removes a folder; its apps take its place in the category.
+  void ungroup(String folderId) {
+    final folder = folders.remove(folderId);
+    if (folder == null) return;
+    for (final c in folder.apps) {
+      assigned[c] = folder.category;
+    }
+    final keys = order[folder.category];
+    if (keys != null) {
+      final at = keys.indexOf(folder.key);
+      keys.remove(folder.key);
+      keys.insertAll(at < 0 ? keys.length : at, folder.apps);
+    }
+    _changed();
+  }
+
+  void moveInFolder(String folderId, String component, String targetComponent) {
+    if (component == targetComponent) return;
+    useCustomOrder();
+    final f = folders[folderId]!;
+    final to = f.apps.indexOf(targetComponent);
+    if (to < 0) return;
+    f.apps.remove(component);
+    f.apps.insert(to, component);
+    _changed();
+  }
+
+  // ---- Categories ----
+
+  /// Built-in categories not in the bar, for "Add category".
+  List<CategoryDef> get missingBuiltIns => [
+    for (final d in builtInCategories)
+      if (category(d.id) == null) d,
+  ];
+
+  /// Adds a built-in category ([def]) or a custom one ([label]).
+  Category addCategory({CategoryDef? def, String? label, String icon = 'folder'}) {
+    final Category c;
+    if (def != null) {
+      removedCategories.remove(def.id);
+      _insertBuiltIn(def);
+      c = category(def.id)!;
+    } else {
+      var n = 1;
+      while (category('custom$n') != null) {
+        n++;
+      }
+      c = Category(id: 'custom$n', label: (label ?? '').trim().isEmpty ? 'New' : label!.trim(), icon: icon);
+      categories.add(c);
+    }
+    _changed();
+    return c;
+  }
+
+  /// Apps auto sorting would put in [categoryId] that are somewhere else now.
+  List<AppInfo> appsBelongingTo(String categoryId) => [
+    for (final a in apps.values)
+      if (categoryOf(a.component) != categoryId && classify(a) == categoryId) a,
+  ];
+
+  void moveAppsTo(Iterable<String> components, String categoryId) {
+    for (final c in components) {
+      folderOf(c)?.apps.remove(c);
+      final from = assigned[c];
+      if (from != null) order[from]?.remove(c);
+      assigned[c] = categoryId;
+    }
+    _changed();
+  }
+
+  void renameCategory(String id, String label) {
+    if (label.trim().isEmpty) return;
+    category(id)!.label = label.trim();
+    _changed();
+  }
+
+  void setCategoryIcon(String id, String icon) {
+    category(id)!.icon = icon;
+    _changed();
+  }
+
+  /// [to] is the index after [from] has been taken out.
+  void reorderCategories(int from, int to) {
+    categories.insert(to, categories.removeAt(from));
+    _changed();
+  }
+
+  /// Removes a category; its apps and folders go to [moveTo].
+  void removeCategory(String id, {String? moveTo}) {
+    if (categories.length <= 1) return;
+    final dest = moveTo ?? categories.firstWhere((c) => c.id != id).id;
+    for (final e in assigned.entries.toList()) {
+      if (e.value == id) assigned[e.key] = dest;
+    }
+    for (final f in folders.values) {
+      if (f.category == id) f.category = dest;
+    }
+    final moved = order.remove(id);
+    if (moved != null && sort == SortMode.custom) (order[dest] ??= []).addAll(moved);
+    categories.removeWhere((c) => c.id == id);
+    if (builtInCategory(id) != null) removedCategories.add(id);
+    if (lastCategory == id) lastCategory = dest;
+    _changed();
+  }
+
+  /// "Reorder apps in categories": sorts every app outside a folder again.
+  void autoSortAgain() {
+    final inFolders = {for (final f in folders.values) ...f.apps};
+    assigned.removeWhere((c, _) => !inFolders.contains(c));
+    removedCategories.clear();
+    setApps(apps.values.toList());
+  }
+
+  // ---- Settings ----
+
+  void setColumns(int n) {
+    columns = n.clamp(3, 7);
+    _changed();
+  }
+
+  void setBarOnLeft(bool v) {
+    barOnLeft = v;
+    _changed();
+  }
+
+  void setStackFromBottom(bool v) {
+    stackFromBottom = v;
+    _changed();
+  }
+
+  void setShowLabels(bool v) {
+    showLabels = v;
+    _changed();
+  }
+}

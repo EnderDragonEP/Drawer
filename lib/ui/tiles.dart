@@ -1,0 +1,319 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../native.dart';
+import '../store.dart';
+import 'folder_view.dart';
+import 'sheets.dart';
+
+const iconSize = 52.0;
+const _labelStyle = TextStyle(
+  color: Colors.white,
+  fontSize: 12,
+  height: 1.2,
+  shadows: [Shadow(blurRadius: 3, color: Colors.black54)],
+);
+
+/// An app's icon, loaded from Android the first time it is shown.
+class AppIcon extends StatefulWidget {
+  const AppIcon(this.component, {super.key, this.size = iconSize});
+  final String component;
+  final double size;
+
+  @override
+  State<AppIcon> createState() => _AppIconState();
+}
+
+class _AppIconState extends State<AppIcon> {
+  Uint8List? _png;
+
+  @override
+  void initState() {
+    super.initState();
+    _get();
+  }
+
+  @override
+  void didUpdateWidget(AppIcon old) {
+    super.didUpdateWidget(old);
+    if (old.component != widget.component) _get();
+  }
+
+  void _get() {
+    _png = IconCache.instance.peek(widget.component);
+    if (_png != null) return;
+    final wanted = widget.component;
+    IconCache.instance.load(wanted).then((png) {
+      if (mounted && png != null && widget.component == wanted) setState(() => _png = png);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final png = _png;
+    if (png == null) return SizedBox.square(dimension: widget.size);
+    return Image.memory(
+      png,
+      width: widget.size,
+      height: widget.size,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+    );
+  }
+}
+
+/// A folder's icon: a rounded square showing its first four apps.
+class FolderIcon extends StatelessWidget {
+  const FolderIcon(this.apps, {super.key, this.size = iconSize});
+  final List<AppInfo> apps;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final mini = (size - 14) / 2;
+    final shown = apps.take(4).toList();
+    Widget cell(int i) =>
+        i < shown.length ? AppIcon(shown[i].component, size: mini) : SizedBox.square(dimension: mini);
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [cell(0), cell(1)]),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [cell(2), cell(3)]),
+        ],
+      ),
+    );
+  }
+}
+
+/// What is being dragged: an item's key, and the folder it is dragged in, if any.
+class DragPayload {
+  const DragPayload(this.key, {this.folderId});
+  final String key;
+  final String? folderId;
+  bool get isFolder => key.startsWith('folder:');
+}
+
+/// Where the last drag started, to tell a long press (menu) from a drag (move).
+Offset _dragStart = Offset.zero;
+
+/// A tile in a grid: tap to open, long press for its menu, long press and drag to move.
+class ItemTile extends StatelessWidget {
+  const ItemTile({
+    super.key,
+    required this.store,
+    required this.item,
+    required this.width,
+    this.categoryId,
+    this.folderId,
+    this.draggable = true,
+    this.onOpened,
+  });
+
+  final DrawerStore store;
+  final DrawerItem item;
+  final double width;
+
+  /// The category grid the tile is in; null in search results.
+  final String? categoryId;
+
+  /// The folder the tile is in, when it is shown inside an open folder.
+  final String? folderId;
+  final bool draggable;
+
+  /// Called after the tile's app was launched.
+  final VoidCallback? onOpened;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = _TileBody(item: item, width: width, showLabel: store.showLabels);
+    if (!draggable) {
+      return Builder(
+        builder: (ctx) => InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _open(ctx),
+          onLongPress: () => _menu(ctx),
+          child: body,
+        ),
+      );
+    }
+    return DragTarget<DragPayload>(
+      onWillAcceptWithDetails: (d) => _accepts(d.data),
+      onAcceptWithDetails: (d) => _drop(context, d.data),
+      builder: (ctx, candidates, _) {
+        final hovering = candidates.isNotEmpty;
+        final intoFolder = hovering && item is FolderItem && !candidates.first!.isFolder;
+        return LongPressDraggable<DragPayload>(
+          data: DragPayload(item.key, folderId: folderId),
+          hapticFeedbackOnStart: true,
+          feedback: Material(
+            type: MaterialType.transparency,
+            child: Transform.scale(
+              scale: 1.1,
+              child: _TileBody(item: item, width: width, showLabel: false),
+            ),
+          ),
+          childWhenDragging: Opacity(opacity: 0.25, child: body),
+          onDragStarted: () {
+            final box = ctx.findRenderObject() as RenderBox?;
+            _dragStart = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+          },
+          onDragEnd: (d) {
+            if (!d.wasAccepted && (d.offset - _dragStart).distance < 16 && ctx.mounted) _menu(ctx);
+          },
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _open(ctx),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              decoration: BoxDecoration(
+                color: hovering ? Colors.white.withValues(alpha: intoFolder ? 0.25 : 0.1) : null,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 120),
+                scale: intoFolder ? 1.12 : 1,
+                child: body,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  bool _accepts(DragPayload p) {
+    if (p.key == item.key) return false;
+    if (folderId != null) return p.folderId == folderId;
+    return p.folderId == null;
+  }
+
+  Future<void> _drop(BuildContext context, DragPayload p) async {
+    final folder = folderId;
+    final it = item;
+    if (folder != null) {
+      if (await confirmCustomOrder(context, store)) store.moveInFolder(folder, p.key, it.key);
+    } else if (it is FolderItem && !p.isFolder) {
+      store.addToFolder(it.folder.id, p.key);
+    } else if (categoryId != null) {
+      if (await confirmCustomOrder(context, store)) store.reorder(categoryId!, p.key, it.key);
+    }
+  }
+
+  void _open(BuildContext ctx) {
+    switch (item) {
+      case AppItem(:final app):
+        store.launch(app, bounds: _iconRect(ctx));
+        // Coming back to the drawer should not find the folder still open.
+        if (folderId != null) Navigator.of(ctx).maybePop();
+        onOpened?.call();
+      case FolderItem(:final folder):
+        openFolder(ctx, store, folder.id);
+    }
+  }
+
+  void _menu(BuildContext ctx) {
+    switch (item) {
+      case AppItem(:final app):
+        showAppMenu(ctx, store, app);
+      case FolderItem(:final folder):
+        showFolderMenu(ctx, store, folder.id);
+    }
+  }
+
+  /// The icon's rectangle in physical pixels, for Android's opening animation.
+  Rect? _iconRect(BuildContext ctx) {
+    final box = ctx.findRenderObject() as RenderBox?;
+    if (box == null) return null;
+    final ratio = MediaQuery.devicePixelRatioOf(ctx);
+    final topLeft = box.localToGlobal(Offset((box.size.width - iconSize) / 2, 8)) * ratio;
+    return topLeft & Size.square(iconSize * ratio);
+  }
+}
+
+class _TileBody extends StatelessWidget {
+  const _TileBody({required this.item, required this.width, required this.showLabel});
+  final DrawerItem item;
+  final double width;
+  final bool showLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final it = item;
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            switch (it) {
+              AppItem(:final app) => AppIcon(app.component),
+              FolderItem(:final apps) => FolderIcon(apps),
+            },
+            if (showLabel) ...[
+              const SizedBox(height: 6),
+              Text(
+                it.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: _labelStyle,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lays tiles out in rows of [columns]. With [fill], the grid takes the whole height and
+/// scrolls, and [stackFromBottom] keeps short grids at the bottom, near the thumb.
+class ItemGrid extends StatelessWidget {
+  const ItemGrid({
+    super.key,
+    required this.columns,
+    required this.tileBuilder,
+    required this.count,
+    this.fill = true,
+    this.stackFromBottom = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+  });
+
+  final int columns;
+  final int count;
+  final Widget Function(BuildContext, int index, double width) tileBuilder;
+  final bool fill;
+  final bool stackFromBottom;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = ((box.maxWidth - padding.horizontal) / columns).floorToDouble();
+        final wrap = Wrap(children: [for (var i = 0; i < count; i++) tileBuilder(context, i, width)]);
+        if (!fill) return SingleChildScrollView(padding: padding, child: wrap);
+        return SingleChildScrollView(
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight - padding.vertical),
+            child: Column(
+              mainAxisAlignment: stackFromBottom ? MainAxisAlignment.end : MainAxisAlignment.start,
+              children: [wrap],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

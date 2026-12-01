@@ -1,0 +1,569 @@
+import 'package:flutter/material.dart';
+
+import '../categories.dart';
+import '../native.dart';
+import '../store.dart';
+import 'folder_view.dart';
+import 'tiles.dart';
+
+/// A context that outlives the tile or sheet a flow started from.
+BuildContext _stable(BuildContext context) => Navigator.of(context).context;
+
+void _snack(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+Widget _sheetHeader(Widget leading, String title, [String? subtitle]) => ListTile(
+  leading: leading,
+  title: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+  subtitle: subtitle == null ? null : Text(subtitle),
+);
+
+/// A menu row that closes its sheet, then runs [action].
+Widget _action(BuildContext sheet, IconData icon, String label, VoidCallback action) => ListTile(
+  leading: Icon(icon),
+  title: Text(label),
+  onTap: () {
+    Navigator.pop(sheet);
+    action();
+  },
+);
+
+Future<T?> _sheet<T>(BuildContext context, List<Widget> Function(BuildContext) children) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.8),
+      child: SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 8),
+          children: children(sheet),
+        ),
+      ),
+    ),
+  );
+}
+
+// ---- Small dialogs -------------------------------------------------------------------------
+
+Future<String?> textPrompt(BuildContext context, {required String title, String initial = ''}) {
+  final controller = TextEditingController(text: initial)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
+  return showDialog<String>(
+    context: _stable(context),
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        onSubmitted: (v) => Navigator.pop(ctx, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: const Text('OK')),
+      ],
+    ),
+  );
+}
+
+Future<bool> confirm(
+  BuildContext context,
+  String title, {
+  String? body,
+  String yes = 'Yes',
+  String no = 'No',
+}) async {
+  final ok = await showDialog<bool>(
+    context: _stable(context),
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: body == null ? null : Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(no)),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(yes)),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Dragging icons into place only makes sense in custom order: offer to switch to it.
+Future<bool> confirmCustomOrder(BuildContext context, DrawerStore store) async {
+  if (store.sort == SortMode.custom) return true;
+  final ok = await confirm(
+    context,
+    'Do you want to use a custom order for your icons?',
+    body: 'Sorting changes from "${store.sort.label}" to "Custom": icons stay where you drag them.',
+  );
+  if (ok) store.useCustomOrder();
+  return ok;
+}
+
+Future<String?> pickCategory(
+  BuildContext context,
+  DrawerStore store, {
+  String? exclude,
+  String title = 'Move to',
+}) {
+  return _sheet<String>(
+    _stable(context),
+    (sheet) => [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+        child: Text(title, style: Theme.of(sheet).textTheme.titleMedium),
+      ),
+      for (final c in store.categories)
+        if (c.id != exclude)
+          ListTile(
+            leading: Icon(categoryIcon(c.icon)),
+            title: Text(c.label),
+            onTap: () => Navigator.pop(sheet, c.id),
+          ),
+    ],
+  );
+}
+
+/// Lets the user tick apps; returns their components.
+Future<List<String>> pickApps(
+  BuildContext context,
+  DrawerStore store, {
+  required String title,
+  Set<String> exclude = const {},
+}) async {
+  final apps = [
+    for (final a in store.visibleApps)
+      if (!exclude.contains(a.component)) a,
+  ];
+  final picked = <String>{};
+  final ok = await showDialog<bool>(
+    context: _stable(context),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(title),
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: MediaQuery.sizeOf(ctx).height * 0.6,
+          child: ListView.builder(
+            itemCount: apps.length,
+            itemBuilder: (_, i) {
+              final a = apps[i];
+              return CheckboxListTile(
+                secondary: AppIcon(a.component, size: 36),
+                title: Text(a.label),
+                subtitle: Text(store.category(store.categoryOf(a.component) ?? '')?.label ?? ''),
+                value: picked.contains(a.component),
+                onChanged: (v) => setState(() => v! ? picked.add(a.component) : picked.remove(a.component)),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Add ${picked.length}')),
+        ],
+      ),
+    ),
+  );
+  return ok == true ? picked.toList() : const [];
+}
+
+Future<String?> pickIcon(BuildContext context) {
+  return showDialog<String>(
+    context: _stable(context),
+    builder: (ctx) => AlertDialog(
+      title: const Text('Icon'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: GridView.count(
+          crossAxisCount: 5,
+          shrinkWrap: true,
+          children: [
+            for (final e in categoryIcons.entries)
+              IconButton(icon: Icon(e.value), onPressed: () => Navigator.pop(ctx, e.key)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+// ---- Item menus (long press) ---------------------------------------------------------------
+
+Future<void> showAppMenu(BuildContext context, DrawerStore store, AppInfo app) {
+  final root = _stable(context);
+  final folder = store.folderOf(app.component);
+  final category = store.category(store.categoryOf(app.component) ?? '');
+  return _sheet(
+    root,
+    (sheet) => [
+      _sheetHeader(
+        AppIcon(app.component, size: 40),
+        app.label,
+        [category?.label, folder?.name].nonNulls.join('  ›  '),
+      ),
+      const Divider(),
+      if (folder == null)
+        _action(
+          sheet,
+          Icons.create_new_folder_outlined,
+          'Add to folder',
+          () => _addToFolder(root, store, app),
+        )
+      else
+        _action(
+          sheet,
+          Icons.folder_off_outlined,
+          'Remove from folder',
+          () => store.removeFromFolder(app.component),
+        ),
+      _action(sheet, Icons.drive_file_move_outlined, 'Move to category', () async {
+        final id = await pickCategory(root, store, exclude: category?.id);
+        if (id != null) store.moveToCategory(app.component, id);
+      }),
+      _action(sheet, Icons.visibility_off_outlined, 'Hide', () {
+        store.hide(app.component);
+        _snack(root, '${app.label} is hidden. Menu › Hidden apps brings it back.');
+      }),
+      _action(sheet, Icons.info_outline, 'App info', () => Native.appInfo(app.package)),
+      if (!app.system) _action(sheet, Icons.delete_outline, 'Uninstall', () => Native.uninstall(app.package)),
+    ],
+  );
+}
+
+Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) async {
+  final categoryId = store.categoryOf(app.component)!;
+  final existing = [
+    for (final f in store.folders.values)
+      if (f.category == categoryId) f,
+  ];
+  final choice = existing.isEmpty
+      ? ''
+      : await _sheet<String>(
+          root,
+          (sheet) => [
+            ListTile(
+              leading: const Icon(Icons.create_new_folder_outlined),
+              title: const Text('New folder'),
+              onTap: () => Navigator.pop(sheet, ''),
+            ),
+            for (final f in existing)
+              ListTile(
+                leading: FolderIcon(store.folderApps(f), size: 40),
+                title: Text(f.name),
+                onTap: () => Navigator.pop(sheet, f.id),
+              ),
+          ],
+        );
+  if (choice == null) return;
+  if (choice.isNotEmpty) {
+    store.addToFolder(choice, app.component);
+    return;
+  }
+  if (!root.mounted) return;
+  final name = await textPrompt(root, title: 'New folder', initial: 'Folder');
+  if (name == null) return;
+  store.createFolder(categoryId, name: name.trim().isEmpty ? 'Folder' : name.trim(), apps: [app.component]);
+}
+
+Future<void> showFolderMenu(BuildContext context, DrawerStore store, String folderId) {
+  final root = _stable(context);
+  final folder = store.folders[folderId]!;
+  return _sheet(
+    root,
+    (sheet) => [
+      _sheetHeader(
+        FolderIcon(store.folderApps(folder), size: 40),
+        folder.name,
+        '${store.folderApps(folder).length} apps',
+      ),
+      const Divider(),
+      _action(sheet, Icons.edit_outlined, 'Rename', () async {
+        final name = await textPrompt(root, title: 'Folder name', initial: folder.name);
+        if (name != null) store.renameFolder(folderId, name);
+      }),
+      _action(sheet, Icons.drive_file_move_outlined, 'Move to category', () async {
+        final id = await pickCategory(root, store, exclude: folder.category);
+        if (id != null) store.moveToCategory(folder.key, id);
+      }),
+      _action(
+        sheet,
+        Icons.folder_delete_outlined,
+        'Remove folder (keep apps)',
+        () => store.ungroup(folderId),
+      ),
+    ],
+  );
+}
+
+// ---- Categories ----------------------------------------------------------------------------
+
+Future<void> showCategoryMenu(BuildContext context, DrawerStore store, String categoryId) {
+  final root = _stable(context);
+  final c = store.category(categoryId)!;
+  return _sheet(
+    root,
+    (sheet) => [
+      _sheetHeader(Icon(categoryIcon(c.icon)), c.label, '${store.countIn(c.id)} items'),
+      const Divider(),
+      _action(sheet, Icons.edit_outlined, 'Rename', () async {
+        final name = await textPrompt(root, title: 'Category name', initial: c.label);
+        if (name != null) store.renameCategory(c.id, name);
+      }),
+      _action(sheet, Icons.image_outlined, 'Change icon', () async {
+        final icon = await pickIcon(root);
+        if (icon != null) store.setCategoryIcon(c.id, icon);
+      }),
+      _action(
+        sheet,
+        Icons.delete_outline,
+        'Remove "${c.label}" category',
+        () => _removeCategory(root, store, c),
+      ),
+    ],
+  );
+}
+
+Future<void> _removeCategory(BuildContext root, DrawerStore store, Category c) async {
+  if (store.categories.length <= 1) {
+    _snack(root, 'You cannot remove the last category.');
+    return;
+  }
+  final count = store.countIn(c.id);
+  if (count == 0) {
+    if (await confirm(root, 'Remove "${c.label}" category?', yes: 'Remove', no: 'Cancel')) {
+      store.removeCategory(c.id);
+    }
+    return;
+  }
+  // "Before removing this category, you need to move these apps into a different category."
+  final dest = await pickCategory(root, store, exclude: c.id, title: 'Move its $count items to');
+  if (dest != null) store.removeCategory(c.id, moveTo: dest);
+}
+
+/// "Add category": a built-in one (offering to move its apps in) or a custom one.
+/// Returns the new category's id.
+Future<String?> addCategory(BuildContext context, DrawerStore store) async {
+  final root = _stable(context);
+  final choice = await _sheet<Object>(
+    root,
+    (sheet) => [
+      ListTile(
+        leading: const Icon(Icons.add),
+        title: const Text('Custom category'),
+        onTap: () => Navigator.pop(sheet, 'custom'),
+      ),
+      const Divider(),
+      for (final d in store.missingBuiltIns)
+        ListTile(
+          leading: Icon(categoryIcon(d.icon)),
+          title: Text(d.label),
+          onTap: () => Navigator.pop(sheet, d),
+        ),
+    ],
+  );
+  if (choice == null || !root.mounted) return null;
+  if (choice is! CategoryDef) {
+    final name = await textPrompt(root, title: 'New category');
+    if (name == null) return null;
+    final icon = root.mounted ? await pickIcon(root) : null;
+    return store.addCategory(label: name, icon: icon ?? 'folder').id;
+  }
+  final c = store.addCategory(def: choice);
+  final fits = store.appsBelongingTo(c.id);
+  if (fits.isNotEmpty && root.mounted) {
+    final names = fits.take(6).map((a) => a.label).join(', ');
+    final more = fits.length > 6 ? ' and ${fits.length - 6} more' : '';
+    if (await confirm(
+      root,
+      'Do you want to automatically organize apps into the new category?',
+      body: '$names$more would move to "${c.label}".',
+    )) {
+      store.moveAppsTo(fits.map((a) => a.component), c.id);
+    }
+  }
+  return c.id;
+}
+
+class EditCategoriesPage extends StatelessWidget {
+  const EditCategoriesPage({super.key, required this.store});
+  final DrawerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF121212),
+      appBar: AppBar(title: const Text('Edit categories')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => addCategory(context, store),
+        icon: const Icon(Icons.add),
+        label: const Text('Add category'),
+      ),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => ReorderableListView.builder(
+          buildDefaultDragHandles: false,
+          padding: const EdgeInsets.only(bottom: 96),
+          itemCount: store.categories.length,
+          onReorderItem: store.reorderCategories,
+          itemBuilder: (context, i) {
+            final c = store.categories[i];
+            return ListTile(
+              key: ValueKey(c.id),
+              leading: Icon(categoryIcon(c.icon)),
+              title: Text(c.label),
+              subtitle: Text('${store.countIn(c.id)} items'),
+              onTap: () => showCategoryMenu(context, store, c.id),
+              trailing: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle)),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ---- The App page menu ---------------------------------------------------------------------
+
+/// The ⋮ menu: sorting, folders, categories, hidden apps and layout.
+Future<void> showDrawerMenu(BuildContext context, DrawerStore store, {required String? currentCategory}) {
+  final root = _stable(context);
+  return _sheet(
+    root,
+    (sheet) => [
+      ListenableBuilder(
+        listenable: store,
+        builder: (sheet, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _section(sheet, 'Sorting'),
+            for (final m in SortMode.values)
+              ListTile(
+                dense: true,
+                leading: Icon(store.sort == m ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                title: Text(m.label),
+                onTap: () => store.setSort(m),
+              ),
+            const Divider(),
+            if (currentCategory != null)
+              _action(sheet, Icons.create_new_folder_outlined, 'Add folder', () {
+                final f = store.createFolder(currentCategory);
+                openFolder(root, store, f.id);
+              }),
+            _action(sheet, Icons.category_outlined, 'Edit categories', () {
+              Navigator.of(root)
+                  .push(MaterialPageRoute<void>(builder: (_) => EditCategoriesPage(store: store)));
+            }),
+            _action(sheet, Icons.auto_awesome_outlined, 'Reorder apps in categories', () async {
+              if (await confirm(
+                root,
+                'Reorder apps in categories?',
+                body: 'Every app outside a folder is sorted into a category again. Apps you moved by hand go back to where auto sorting puts them.',
+                yes: 'Reorder',
+                no: 'Cancel',
+              )) {
+                store.autoSortAgain();
+                if (root.mounted) _snack(root, 'Done! Your apps are now sorted into categories.');
+              }
+            }),
+            _action(
+              sheet,
+              Icons.visibility_off_outlined,
+              'Hidden apps (${store.hiddenApps.length})',
+              () => showHiddenApps(root, store),
+            ),
+            const Divider(),
+            _section(sheet, 'Layout'),
+            ListTile(
+              leading: const Icon(Icons.grid_view),
+              title: const Text('Columns'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    onPressed: () => store.setColumns(store.columns - 1),
+                    icon: const Icon(Icons.remove),
+                  ),
+                  Text('${store.columns}', style: const TextStyle(fontSize: 16)),
+                  IconButton(
+                    onPressed: () => store.setColumns(store.columns + 1),
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.vertical_split_outlined),
+              title: const Text('Category bar on the left'),
+              value: store.barOnLeft,
+              onChanged: store.setBarOnLeft,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.vertical_align_bottom),
+              title: const Text('Stack apps from bottom'),
+              subtitle: const Text('Keeps icons near your thumb'),
+              value: store.stackFromBottom,
+              onChanged: store.setStackFromBottom,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.label_outline),
+              title: const Text('Icon labels'),
+              value: store.showLabels,
+              onChanged: store.setShowLabels,
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _section(BuildContext context, String title) => Padding(
+  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+  child: Text(
+    title,
+    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+  ),
+);
+
+Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
+  return _sheet(
+    _stable(context),
+    (sheet) => [
+      ListenableBuilder(
+        listenable: store,
+        builder: (sheet, _) {
+          final apps = store.hiddenApps;
+          if (apps.isEmpty) {
+            return const Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Text("You didn't hide any icon yet", style: TextStyle(fontSize: 16)),
+                  SizedBox(height: 8),
+                  Text('To hide an icon, long press it, then select "Hide".', textAlign: TextAlign.center),
+                ],
+              ),
+            );
+          }
+          return Column(
+            children: [
+              for (final a in apps)
+                ListTile(
+                  leading: AppIcon(a.component, size: 40),
+                  title: Text(a.label),
+                  trailing: TextButton(
+                    onPressed: () => store.unhide(a.component),
+                    child: const Text('Make visible'),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
+}

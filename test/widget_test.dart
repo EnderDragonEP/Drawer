@@ -1,0 +1,91 @@
+import 'package:drawer/main.dart';
+import 'package:drawer/store.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Map<String, Object> app(String package, String label) => {
+  'component': '$package/.Main',
+  'package': package,
+  'label': label,
+  'category': -1,
+};
+
+void main() {
+  final launched = <String>[];
+
+  setUp(() {
+    launched.clear();
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel('drawer/apps'), (call) async {
+      switch (call.method) {
+        case 'getApps':
+          return [
+            app('com.android.chrome', 'Chrome'),
+            app('org.mozilla.firefox', 'Firefox'),
+            app('com.whatsapp', 'WhatsApp'),
+            app('com.termux', 'Termux'),
+          ];
+        case 'launch':
+          launched.add((call.arguments as Map)['component'] as String);
+          return true;
+      }
+      return null;
+    });
+    messenger.setMockMethodCallHandler(const MethodChannel('drawer/changes'), (_) async => null);
+  });
+
+  testWidgets('shows a category, switches with the bar, launches, searches', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+
+    // First category, with the first-run message.
+    expect(find.text('Communication'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('Done! Your apps are now sorted into categories.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5)); // let the message go
+    await tester.pumpAndSettle();
+
+    // Category bar.
+    await tester.tap(find.byIcon(Icons.public));
+    await tester.pumpAndSettle();
+    expect(find.text('Internet'), findsOneWidget);
+    expect(find.text('Chrome'), findsOneWidget);
+
+    await tester.tap(find.text('Firefox'));
+    await tester.pump();
+    expect(launched, ['org.mozilla.firefox/.Main']);
+
+    // Swipe to the next category.
+    await tester.fling(find.text('Chrome'), const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Utilities'), findsOneWidget);
+    expect(store.lastCategory, 'utility');
+
+    // Search.
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'chr');
+    await tester.pumpAndSettle();
+    expect(find.text('Chrome'), findsOneWidget);
+    expect(find.text('Termux'), findsNothing);
+  });
+
+  testWidgets('menu changes sorting and opens category editing', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By install time'));
+    await tester.pumpAndSettle();
+    expect(store.sort, SortMode.install);
+
+    await tester.tap(find.text('Edit categories'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add category'), findsOneWidget);
+    expect(find.text('Utilities'), findsOneWidget);
+  });
+}

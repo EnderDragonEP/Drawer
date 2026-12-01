@@ -1,0 +1,133 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drawer/native.dart';
+import 'package:drawer/store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+AppInfo app(String package, String label, {int installed = 0}) =>
+    AppInfo(component: '$package/.Main', package: package, label: label, installed: installed);
+
+final chrome = app('com.android.chrome', 'Chrome', installed: 3);
+final firefox = app('org.mozilla.firefox', 'Firefox', installed: 1);
+final brave = app('com.brave.browser', 'Brave', installed: 2);
+final whatsapp = app('com.whatsapp', 'WhatsApp');
+final termux = app('com.termux', 'Termux');
+
+List<String> labels(DrawerStore s, String category) => [for (final i in s.items(category)) i.label];
+
+void main() {
+  late DrawerStore s;
+  setUp(() {
+    s = DrawerStore();
+    s.setApps([chrome, firefox, brave, whatsapp, termux]);
+  });
+
+  test('first run sorts apps into categories, in the built-in order', () {
+    expect([for (final c in s.categories) c.id], ['phone', 'internet', 'utility']);
+    expect(labels(s, 'internet'), ['Brave', 'Chrome', 'Firefox']);
+    expect(s.justSorted, isTrue);
+  });
+
+  test('a new app creates its category, unless the user removed it', () {
+    s.setApps([chrome, firefox, brave, whatsapp, termux, app('com.spotify.music', 'Spotify')]);
+    expect(s.category('music'), isNotNull);
+
+    s.removeCategory('music', moveTo: 'utility');
+    s.setApps([
+      chrome,
+      firefox,
+      brave,
+      whatsapp,
+      termux,
+      app('com.spotify.music', 'Spotify'),
+      app('com.deezer.android', 'Deezer'),
+    ]);
+    expect(s.category('music'), isNull);
+    expect(labels(s, 'utility'), containsAll(['Spotify', 'Deezer']));
+  });
+
+  test('sort modes', () {
+    s.setSort(SortMode.install);
+    expect(labels(s, 'internet'), ['Chrome', 'Brave', 'Firefox']);
+    s.launches[firefox.component] = 5;
+    s.setSort(SortMode.usage);
+    expect(labels(s, 'internet'), ['Firefox', 'Brave', 'Chrome']);
+  });
+
+  test('dragging switches to custom order, starting from what was shown', () {
+    s.reorder('internet', firefox.component, brave.component);
+    expect(s.sort, SortMode.custom);
+    expect(labels(s, 'internet'), ['Firefox', 'Brave', 'Chrome']);
+    s.reorder('internet', firefox.component, chrome.component);
+    expect(labels(s, 'internet'), ['Brave', 'Chrome', 'Firefox']);
+  });
+
+  test('folders', () {
+    s.useCustomOrder();
+    final f = s.createFolder('internet', name: 'Browsers', apps: [chrome.component]);
+    expect(labels(s, 'internet'), ['Brave', 'Browsers', 'Firefox']);
+    s.addToFolder(f.id, firefox.component);
+    expect(labels(s, 'internet'), ['Brave', 'Browsers']);
+    expect([for (final a in s.folderApps(f)) a.label], ['Chrome', 'Firefox']);
+
+    s.removeFromFolder(chrome.component);
+    expect(labels(s, 'internet'), ['Brave', 'Browsers', 'Chrome']);
+
+    // Moving an app out of its folder's category takes it out of the folder.
+    s.moveToCategory(firefox.component, 'utility');
+    expect(f.apps, isEmpty);
+    expect(labels(s, 'utility'), ['Termux', 'Firefox']);
+
+    s.addToFolder(f.id, brave.component);
+    s.ungroup(f.id);
+    expect(s.folders, isEmpty);
+    expect(labels(s, 'internet'), ['Brave', 'Chrome']);
+  });
+
+  test('in automatic orders, folders come first', () {
+    s.createFolder('internet', name: 'Zzz', apps: [chrome.component]);
+    expect(labels(s, 'internet'), ['Zzz', 'Brave', 'Firefox']);
+  });
+
+  test('removing a category moves its items', () {
+    s.createFolder('phone', apps: [whatsapp.component]);
+    s.removeCategory('phone', moveTo: 'internet');
+    expect(s.category('phone'), isNull);
+    expect(labels(s, 'internet'), ['Folder', 'Brave', 'Chrome', 'Firefox']);
+    expect(s.removedCategories, contains('phone'));
+  });
+
+  test('hidden apps are left out', () {
+    s.hide(brave.component);
+    expect(labels(s, 'internet'), ['Chrome', 'Firefox']);
+    expect(s.search('br'), isEmpty);
+    expect([for (final a in s.search('fi')) a.label], ['Firefox']);
+  });
+
+  test('an app that disappears keeps its place', () {
+    final f = s.createFolder('internet', apps: [chrome.component]);
+    s.setApps([firefox, brave, whatsapp, termux]); // Chrome being updated
+    expect(s.folderApps(f), isEmpty);
+    s.setApps([chrome, firefox, brave, whatsapp, termux]);
+    expect([for (final a in s.folderApps(f)) a.label], ['Chrome']);
+  });
+
+  test('saves and loads', () async {
+    final dir = await Directory.systemTemp.createTemp('drawer_test');
+    final file = File('${dir.path}/drawer.json');
+    s.createFolder('internet', name: 'Web', apps: [chrome.component]);
+    s.renameCategory('utility', 'Tools');
+    s.setSort(SortMode.custom);
+    await file.writeAsString(jsonEncode(s.toJson()));
+
+    final again = DrawerStore(file: file);
+    await again.load();
+    again.setApps([chrome, firefox, brave, whatsapp, termux]);
+    expect(again.category('utility')!.label, 'Tools');
+    expect(again.sort, SortMode.custom);
+    expect(labels(again, 'internet'), labels(s, 'internet'));
+    expect(again.justSorted, isFalse);
+    await dir.delete(recursive: true);
+  });
+}

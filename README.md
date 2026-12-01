@@ -1,0 +1,83 @@
+# Drawer
+
+An app drawer that works like Smart Launcher 6's App page, in Flutter. Android only, no
+plugins: the native side is one Kotlin file.
+
+## Layout and flow
+
+- **Top bar:** the current category's name (long press it to edit the category), search, and
+  the ⋮ menu.
+- **Grid:** the category's apps and folders. Icons stack from the bottom, near your thumb
+  (this can be turned off).
+- **Category bar:** a column of category icons on the right (or left). Tap one to open it,
+  long press it to rename it, change its icon or remove it, and use **+** to add a category.
+  Swipe sideways on the grid to move to the next or previous category.
+- The drawer is drawn over your wallpaper and opens on the last category you used.
+
+## Auto sorting
+
+The first time it runs, every app is put into a category (Communication, Internet, Media,
+Games, Utilities, Settings and so on), and only categories that have apps are created. Smart
+Launcher asks its server where apps go. This app works offline instead
+(`lib/categories.dart`):
+
+1. well-known apps, matched by a word of the package name or label (the most specific word
+   first, so "YouTube Music" goes to Music, not Media);
+2. the category the app declares to Android;
+3. generic words ("camera", "bank", "weather", …);
+4. Utilities for anything left.
+
+New apps are sorted as they are installed. A built-in category you removed is not brought
+back. **⋮ › Reorder apps in categories** sorts everything again.
+**Add category › (a built-in one)** offers to move in the apps that belong there.
+
+## Sorting within a category (⋮ › Sorting)
+
+By name · By install time (newest first) · By usage (launches from this drawer) · By icon
+color · Custom. Long press an icon and drag it onto another to take its place. If the drawer
+is not in Custom order yet, it asks first, then starts the custom order from what is on
+screen.
+
+## Folders
+
+- Long press an app, then **Add to folder** (a new folder or an existing one), or use
+  **⋮ › Add folder** and the folder's **+** button.
+- Drag an app onto a folder to put it in.
+- Tap a folder to open it. Tap its name to rename it, and drag inside it to reorder.
+- Long press a folder to rename it, move it to another category, or remove it (its apps go
+  back into the category).
+
+## Moving between categories
+
+Drag an icon or folder onto a category in the bar, or long press it and choose
+**Move to category**.
+
+## Other
+
+- Long press an app for: Hide, App info and Uninstall. **⋮ › Hidden apps** shows hidden
+  apps again.
+- Layout settings in ⋮: columns, which side the category bar is on, stacking from the
+  bottom, and icon labels.
+
+## Code
+
+| File | What it does |
+| --- | --- |
+| `android/.../MainActivity.kt` | Lists apps, renders icons (cached on disk, with each icon's main color), launches apps, reports installs and removals |
+| `lib/native.dart` | The platform channel, and the in-memory icon cache |
+| `lib/categories.dart` | Built-in categories, category icons, and the auto sorter |
+| `lib/store.dart` | All state: categories, folders, sort modes, custom order, hidden apps. Saved to one JSON file |
+| `lib/ui/drawer_page.dart` | The App page: top bar, category pager, category bar, search |
+| `lib/ui/tiles.dart` | Icons, folder icons, draggable tiles, the grid |
+| `lib/ui/folder_view.dart` | An open folder |
+| `lib/ui/sheets.dart` | Menus, pickers and the category editor |
+
+## Build (on this phone, in Termux)
+
+```
+./build.sh            # release APK, copied to /sdcard/Download/Drawer.apk
+./build.sh --test     # run the tests first
+./build.sh --install  # open Android's installer afterwards
+```
+
+It uses the toolchain that `~/build.sh` sets up (`~/build.sh --setup`).

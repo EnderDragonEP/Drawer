@@ -1,0 +1,46 @@
+import 'package:drawer/categories.dart';
+import 'package:drawer/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+String sort(String package, String label, {int category = -1}) =>
+    classify(AppInfo(component: '$package/.Main', package: package, label: label, androidCategory: category));
+
+void main() {
+  test('well-known apps', () {
+    expect(sort('com.whatsapp', 'WhatsApp'), 'phone');
+    expect(sort('com.google.android.gm', 'Gmail'), 'phone');
+    expect(sort('com.google.android.apps.messaging', 'Messages'), 'phone');
+    expect(sort('com.instagram.android', 'Instagram'), 'social');
+    expect(sort('com.zhiliaoapp.musically', 'TikTok'), 'social');
+    expect(sort('com.twitter.android', 'X'), 'social');
+    expect(sort('com.android.chrome', 'Chrome'), 'internet');
+    expect(sort('com.sec.android.app.sbrowser', 'Samsung Internet'), 'internet');
+    expect(sort('com.google.android.youtube', 'YouTube'), 'media');
+    expect(sort('com.spotify.music', 'Spotify'), 'music');
+    expect(sort('com.google.android.apps.maps', 'Maps'), 'navigation');
+    expect(sort('com.google.android.apps.photos', 'Photos'), 'camera');
+    expect(sort('com.paypal.android.p2pmobile', 'PayPal'), 'finance');
+    expect(sort('com.google.android.apps.walletnfcrel', 'Wallet'), 'finance');
+    expect(sort('com.samsung.android.app.watchmanager', 'Galaxy Wearable'), 'wearable');
+    expect(sort('com.android.settings', 'Settings'), 'settings');
+  });
+
+  test('the most specific word wins', () {
+    expect(sort('com.google.android.apps.youtube.music', 'YouTube Music'), 'music');
+    expect(sort('com.amazon.mp3', 'Amazon Music'), 'music');
+    expect(sort('com.amazon.mShop.android.shopping', 'Amazon Shopping'), 'shopping');
+  });
+
+  test('declared Android category, then generic words', () {
+    expect(sort('com.supercell.clashofclans', 'Clash of Clans', category: 0), 'games');
+    expect(sort('com.example.thing', 'Thing', category: 6), 'navigation');
+    expect(sort('com.sec.android.app.camera', 'Camera'), 'camera');
+    expect(sort('com.example.mybank', 'My Bank'), 'finance');
+    expect(sort('com.example.schedule', 'Schedule'), 'utility'); // not "edu"cation
+  });
+
+  test('anything else goes to Utilities', () {
+    expect(sort('com.termux', 'Termux'), 'utility');
+    expect(sort('com.sec.android.app.popupcalculator', 'Calculator'), 'utility');
+  });
+}

@@ -1,0 +1,117 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+/// A launchable app as Android reports it.
+class AppInfo {
+  const AppInfo({
+    required this.component,
+    required this.package,
+    required this.label,
+    this.androidCategory = -1,
+    this.system = false,
+    this.installed = 0,
+  });
+
+  /// "package/activity": the app's id everywhere in the drawer.
+  final String component;
+  final String package;
+  final String label;
+
+  /// ApplicationInfo.category (-1 when the app does not declare one).
+  final int androidCategory;
+  final bool system;
+
+  /// First install time, ms since epoch.
+  final int installed;
+
+  factory AppInfo.fromMap(Map<Object?, Object?> m) => AppInfo(
+    component: m['component']! as String,
+    package: m['package']! as String,
+    label: m['label']! as String,
+    androidCategory: (m['category'] as int?) ?? -1,
+    system: (m['system'] as bool?) ?? false,
+    installed: (m['installed'] as int?) ?? 0,
+  );
+}
+
+/// The Kotlin side (MainActivity.kt).
+class Native {
+  static const _apps = MethodChannel('drawer/apps');
+  static const _changes = EventChannel('drawer/changes');
+
+  static Future<String> dataDir() async => (await _apps.invokeMethod<String>('dataDir'))!;
+
+  static Future<List<AppInfo>> getApps() async {
+    final list = await _apps.invokeListMethod<Map<Object?, Object?>>('getApps') ?? const [];
+    return list.map(AppInfo.fromMap).toList();
+  }
+
+  /// Fires with a package name whenever an app is installed, removed or updated.
+  static Stream<String?> get packageChanges => _changes.receiveBroadcastStream().cast<String?>();
+
+  /// [bounds] is the icon's rectangle in physical pixels, for the opening animation.
+  static Future<bool> launch(String component, {Rect? bounds}) async =>
+      await _apps.invokeMethod<bool>('launch', {
+        'component': component,
+        if (bounds != null)
+          'bounds': [bounds.left.round(), bounds.top.round(), bounds.width.round(), bounds.height.round()],
+      }) ??
+      false;
+
+  static Future<void> appInfo(String package) => _apps.invokeMethod('appInfo', {'package': package});
+
+  static Future<void> uninstall(String package) => _apps.invokeMethod('uninstall', {'package': package});
+
+  static Future<Uint8List?> _icon(String component, int size) =>
+      _apps.invokeMethod<Uint8List>('getIcon', {'component': component, 'size': size});
+}
+
+/// Icons rendered by Android, kept in memory once loaded. Android also caches them on disk.
+class IconCache {
+  IconCache._();
+  static final instance = IconCache._();
+
+  /// Icon edge in physical pixels; set once from the screen density.
+  int size = 144;
+
+  final _images = <String, Uint8List>{};
+  final _colors = <String, Color>{};
+  final _pending = <String, Future<Uint8List?>>{};
+
+  /// Called when a colour becomes known, so colour sorting can update.
+  VoidCallback? onColor;
+
+  Uint8List? peek(String component) => _images[component];
+  Color? color(String component) => _colors[component];
+
+  Future<Uint8List?> load(String component) {
+    final have = _images[component];
+    if (have != null) return SynchronousFuture(have);
+    return _pending[component] ??= _fetch(component);
+  }
+
+  Future<Uint8List?> _fetch(String component) async {
+    try {
+      final bytes = await Native._icon(component, size);
+      if (bytes == null || bytes.length < 5) return null;
+      final view = ByteData.sublistView(bytes);
+      _colors[component] = Color(view.getUint32(0));
+      final png = Uint8List.sublistView(bytes, 4);
+      _images[component] = png;
+      onColor?.call();
+      return png;
+    } catch (_) {
+      return null;
+    } finally {
+      _pending.remove(component);
+    }
+  }
+
+  /// Drops an app's icon so it is loaded again (after the app was updated).
+  void forget(String package) {
+    _images.removeWhere((k, _) => k.startsWith('$package/'));
+    _colors.removeWhere((k, _) => k.startsWith('$package/'));
+  }
+}

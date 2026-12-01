@@ -1,0 +1,368 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../categories.dart';
+import '../native.dart';
+import '../store.dart';
+import 'sheets.dart';
+import 'tiles.dart';
+
+/// The App page: category title, search and menu on top; the current category's icons;
+/// the category bar on the side. Swipe sideways to change category.
+class DrawerPage extends StatefulWidget {
+  const DrawerPage({super.key, required this.store});
+  final DrawerStore store;
+
+  @override
+  State<DrawerPage> createState() => _DrawerPageState();
+}
+
+class _DrawerPageState extends State<DrawerPage> {
+  DrawerStore get store => widget.store;
+
+  PageController? _pages;
+  String? _current;
+  bool _searching = false;
+  final _query = TextEditingController();
+  StreamSubscription<String?>? _changes;
+  Timer? _reload;
+
+  @override
+  void initState() {
+    super.initState();
+    store.addListener(_onStore);
+    IconCache.instance.onColor = store.iconColorsChanged;
+    _loadApps();
+    _changes = Native.packageChanges.listen((package) {
+      if (package != null) IconCache.instance.forget(package);
+      // Installing sends several broadcasts in a row; reload once.
+      _reload?.cancel();
+      _reload = Timer(const Duration(milliseconds: 500), _loadApps);
+    });
+  }
+
+  @override
+  void dispose() {
+    store.removeListener(_onStore);
+    _changes?.cancel();
+    _reload?.cancel();
+    _pages?.dispose();
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadApps() async {
+    try {
+      store.setApps(await Native.getApps());
+    } catch (e) {
+      debugPrint('Could not list apps: $e');
+    }
+    if (store.justSorted && mounted) {
+      store.justSorted = false;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Done! Your apps are now sorted into categories.')));
+    }
+  }
+
+  int _indexOf(String? id) {
+    final i = store.categories.indexWhere((c) => c.id == id);
+    return i < 0 ? 0 : i;
+  }
+
+  /// Keeps the same category on screen when categories are added, removed or reordered.
+  void _onStore() {
+    final cats = store.categories;
+    if (cats.isEmpty) return;
+    if (store.category(_current ?? '') == null) {
+      _current = store.category(store.lastCategory ?? '') != null ? store.lastCategory : cats.first.id;
+    }
+    final pages = _pages;
+    if (pages == null) {
+      _pages = PageController(initialPage: _indexOf(_current));
+    } else if (pages.hasClients) {
+      final want = _indexOf(_current);
+      if (pages.page?.round() != want) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (pages.hasClients) pages.jumpToPage(want);
+        });
+      }
+    }
+    setState(() {});
+  }
+
+  void _openCategory(String id) {
+    final pages = _pages;
+    if (pages == null || !pages.hasClients) return;
+    final to = _indexOf(id);
+    final from = pages.page?.round() ?? to;
+    if ((to - from).abs() == 1) {
+      pages.animateToPage(to, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+    } else {
+      pages.jumpToPage(to);
+    }
+    _setCurrent(id);
+  }
+
+  void _setCurrent(String id) {
+    if (_current == id) return;
+    setState(() => _current = id);
+    store.setLastCategory(id);
+  }
+
+  void _closeSearch() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _searching = false;
+      _query.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = _CategoryBar(store: store, current: _current, onOpen: _openCategory);
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black.withValues(alpha: 0.55),
+        resizeToAvoidBottomInset: true,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _topBar(),
+              Expanded(
+                child: !store.loaded || _pages == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : _searching
+                    ? _searchResults()
+                    : Row(
+                        children: [
+                          if (store.barOnLeft) bar,
+                          Expanded(child: _pager()),
+                          if (!store.barOnLeft) bar,
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    final title = store.category(_current ?? '')?.label ?? '';
+    return SizedBox(
+      height: 56,
+      child: Row(
+        children: [
+          const SizedBox(width: 20),
+          Expanded(
+            child: _searching
+                ? TextField(
+                    controller: _query,
+                    autofocus: true,
+                    style: const TextStyle(color: Colors.white, fontSize: 18),
+                    cursorColor: Colors.white,
+                    textInputAction: TextInputAction.go,
+                    decoration: const InputDecoration(
+                      hintText: 'Search apps',
+                      hintStyle: TextStyle(color: Colors.white54),
+                      border: InputBorder.none,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (q) {
+                      final hits = store.search(q);
+                      if (hits.isNotEmpty) {
+                        store.launch(hits.first);
+                        _closeSearch();
+                      }
+                    },
+                  )
+                : GestureDetector(
+                    onLongPress: _current == null ? null : () => showCategoryMenu(context, store, _current!),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 150),
+                      layoutBuilder: (current, previous) =>
+                          Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                      child: Text(
+                        title,
+                        key: ValueKey(title),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+          IconButton(
+            color: Colors.white,
+            tooltip: _searching ? 'Close search' : 'Search',
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            onPressed: () => _searching ? _closeSearch() : setState(() => _searching = true),
+          ),
+          IconButton(
+            color: Colors.white,
+            tooltip: 'Menu',
+            icon: const Icon(Icons.more_vert),
+            onPressed: () => showDrawerMenu(context, store, currentCategory: _current),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
+
+  Widget _pager() {
+    final cats = store.categories;
+    return PageView.builder(
+      controller: _pages,
+      itemCount: cats.length,
+      onPageChanged: (i) => _setCurrent(cats[i].id),
+      itemBuilder: (context, i) => _CategoryGrid(store: store, categoryId: cats[i].id),
+    );
+  }
+
+  Widget _searchResults() {
+    final hits = store.search(_query.text);
+    if (_query.text.trim().isEmpty) return const SizedBox.expand();
+    if (hits.isEmpty) {
+      return const Center(
+        child: Text('No apps found', style: TextStyle(color: Colors.white70)),
+      );
+    }
+    return ItemGrid(
+      columns: store.columns + 1,
+      count: hits.length,
+      tileBuilder: (context, i, width) => ItemTile(
+        store: store,
+        item: AppItem(hits[i]),
+        width: width,
+        draggable: false,
+        onOpened: _closeSearch,
+      ),
+    );
+  }
+}
+
+class _CategoryGrid extends StatelessWidget {
+  const _CategoryGrid({required this.store, required this.categoryId});
+  final DrawerStore store;
+  final String categoryId;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = store.items(categoryId);
+    if (items.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('This category is empty', style: TextStyle(color: Colors.white, fontSize: 18)),
+              SizedBox(height: 8),
+              Text(
+                "Drag icons from other categories onto this category's icon to fill it. "
+                "If you don't need it anymore, you can safely remove it.",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ItemGrid(
+      columns: store.columns,
+      count: items.length,
+      stackFromBottom: store.stackFromBottom,
+      tileBuilder: (context, i, width) =>
+          ItemTile(store: store, item: items[i], width: width, categoryId: categoryId),
+    );
+  }
+}
+
+/// The column of category icons. Tap to open, long press to edit, drop an icon on it to
+/// move that icon to the category.
+class _CategoryBar extends StatelessWidget {
+  const _CategoryBar({required this.store, required this.current, required this.onOpen});
+  final DrawerStore store;
+  final String? current;
+  final void Function(String id) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 60,
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight - 16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final c in store.categories) _button(context, c),
+                IconButton(
+                  tooltip: 'Add category',
+                  color: Colors.white54,
+                  icon: const Icon(Icons.add),
+                  onPressed: () async {
+                    final id = await addCategory(context, store);
+                    if (id != null) onOpen(id);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _button(BuildContext context, Category c) {
+    final selected = c.id == current;
+    return DragTarget<DragPayload>(
+      onWillAcceptWithDetails: (d) => d.data.folderId == null && store.categoryOfKey(d.data.key) != c.id,
+      onAcceptWithDetails: (d) => store.moveToCategory(d.data.key, c.id),
+      builder: (context, candidates, _) {
+        final hovering = candidates.isNotEmpty;
+        return Tooltip(
+          message: c.label,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => onOpen(c.id),
+            onLongPress: () => showCategoryMenu(context, store, c.id),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              margin: const EdgeInsets.symmetric(vertical: 3),
+              width: hovering ? 52 : 44,
+              height: hovering ? 52 : 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: hovering
+                    ? Colors.white.withValues(alpha: 0.35)
+                    : selected
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : Colors.transparent,
+              ),
+              child: Icon(
+                categoryIcon(c.icon),
+                size: 24,
+                color: selected || hovering ? Colors.white : Colors.white54,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
