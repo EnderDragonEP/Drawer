@@ -16,9 +16,14 @@ Map<String, Object> app(String package, String label) => {
 void main() {
   final launched = <String>[];
   final iconSizes = <double>{};
+  final iconsAsked = <String>{};
+  final iconColors = <String, int>{};
 
   setUp(() {
     launched.clear();
+    iconsAsked.clear();
+    iconColors.clear();
+    IconCache.instance.clear();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('drawer/apps'), (call) async {
       switch (call.method) {
@@ -35,8 +40,13 @@ void main() {
         case 'appVersion':
           return {'name': '2.24.1', 'code': 241};
         case 'getIcon':
-          iconSizes.add((call.arguments as Map)['dp'] as double);
-          return null;
+          final args = call.arguments as Map;
+          iconSizes.add(args['dp'] as double);
+          iconsAsked.add(args['component'] as String);
+          final color = iconColors[args['component']];
+          if (color == null) return null;
+          // What Android sends: the icon's main colour, then the PNG (not decoded here).
+          return (ByteData(4)..setUint32(0, color)).buffer.asUint8List() + [0x89, 0x50, 0x4e, 0x47];
       }
       return null;
     });
@@ -306,6 +316,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(grid.debugAsymmetricPaintCount, greaterThan(0)); // the scroll view repainted, moving it
     expect(grid.debugSymmetricPaintCount, 0); // the tiles were not painted again
+  });
+
+  testWidgets('a category sorted by colour is in order at once, and stays so as icons load', (tester) async {
+    // Kept from last time; the icons report the same colours when they load.
+    iconColors['com.android.chrome/.Main'] = 0xFF2060FF; // blue
+    iconColors['org.mozilla.firefox/.Main'] = 0xFFFF8000; // orange
+    IconCache.instance.seedColors({for (final e in iconColors.entries) e.key: Color(e.value)});
+    final store = DrawerStore()..sort = SortMode.color;
+    List<String> internet() => [for (final i in store.items('internet')) i.label];
+
+    await tester.pumpWidget(DrawerApp(store: store));
+    expect(internet(), ['Firefox', 'Chrome']); // by colour before any icon has loaded
+    await tester.pumpAndSettle();
+    expect(iconsAsked, containsAll(iconColors.keys)); // every icon is loaded in the background
+    expect(internet(), ['Firefox', 'Chrome']);
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

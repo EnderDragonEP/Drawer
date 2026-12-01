@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 AppInfo app(String package, String label, {int installed = 0}) =>
@@ -162,6 +163,27 @@ void main() {
     expect(labels(next, 'phone'), ['WeChat', 'WhatsApp']);
     final cached = next.apps[work.component]!;
     expect([cached.profile, cached.paused], [10, true]);
+    await dir.delete(recursive: true);
+  });
+
+  test('icon colours are kept, so the next start sorts by colour before icons load', () async {
+    final dir = await Directory.systemTemp.createTemp('drawer_test');
+    final file = File('${dir.path}/drawer.json');
+    final first = DrawerStore(file: file)..setApps([chrome, firefox, brave]);
+    first.iconColor(chrome.component, const Color(0xFFFF0000)); // red
+    first.iconColor(brave.component, const Color(0xFF00C000)); // green
+    first.iconColor(firefox.component, const Color(0xFF0000FF)); // blue
+    await first.saveColors();
+
+    IconCache.instance.clear(); // a new start: no icon loaded yet
+    final next = DrawerStore(file: file);
+    await next.load();
+    await next.loadCachedApps();
+    next
+      ..setApps([chrome, firefox, brave])
+      ..setSort(SortMode.color);
+    expect(labels(next, 'internet'), ['Chrome', 'Brave', 'Firefox']);
+    IconCache.instance.clear();
     await dir.delete(recursive: true);
   });
 

@@ -53,7 +53,8 @@ else, such as digits or Chinese names, goes under #.
 ## Sorting within a category (⋮ › Sorting)
 
 By name · By install time (newest first) · By usage (launches from this drawer) · By icon
-color · Custom. Long press an icon and drag it onto another to take its place. If the drawer
+color · Custom. Icon colors are kept between sessions (`colors.json`), so a category sorted
+by color is in order as soon as it opens, rather than shuffling as its icons load. Long press an icon and drag it onto another to take its place. If the drawer
 is not in Custom order yet, it asks first, then starts the custom order from what is on
 screen.
 

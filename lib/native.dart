@@ -119,8 +119,19 @@ class IconCache {
   final _colors = <String, Color>{};
   final _pending = <String, Future<Uint8List?>>{};
 
-  /// Called when a colour becomes known, so colour sorting can update.
-  VoidCallback? onColor;
+  /// Called when an icon's colour is new or different: colour sorting re-sorts, and the
+  /// colour is kept for next time.
+  void Function(String component, Color color)? onColor;
+
+  /// Colours kept from last time, so colour sorting has them before any icon loads (else it
+  /// re-sorts, and icons move, as they come in).
+  void seedColors(Map<String, Color> colors) => _colors.addAll(colors);
+
+  @visibleForTesting
+  void clear() {
+    _images.clear();
+    _colors.clear();
+  }
 
   Uint8List? peek(String component) => _images[component];
   Color? color(String component) => _colors[component];
@@ -135,11 +146,13 @@ class IconCache {
     try {
       final bytes = await Native._icon(component, size);
       if (bytes == null || bytes.length < 5) return null;
-      final view = ByteData.sublistView(bytes);
-      _colors[component] = Color(view.getUint32(0));
+      final color = Color(ByteData.sublistView(bytes).getUint32(0));
       final png = Uint8List.sublistView(bytes, 4);
       _images[component] = png;
-      onColor?.call();
+      if (_colors[component] != color) {
+        _colors[component] = color;
+        onColor?.call(component, color);
+      }
       return png;
     } catch (_) {
       return null;
@@ -148,9 +161,9 @@ class IconCache {
     }
   }
 
-  /// Drops an app's icon so it is loaded again (after the app was updated).
+  /// Drops an app's icon so it is loaded again (after the app was updated). Its colour stays
+  /// until the new icon says otherwise, so colour sorting does not move it meanwhile.
   void forget(String package) {
     _images.removeWhere((k, _) => k.startsWith('$package/'));
-    _colors.removeWhere((k, _) => k.startsWith('$package/'));
   }
 }

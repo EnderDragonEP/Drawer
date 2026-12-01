@@ -103,7 +103,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     store.addListener(_onStore);
-    IconCache.instance.onColor = store.iconColorsChanged;
+    IconCache.instance.onColor = store.iconColor;
     // Apps from last time are already in the store: show them now, refresh behind.
     _sync();
     _loadApps();
@@ -133,6 +133,11 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
       final apps = await Native.getApps();
       store.setApps(apps);
       store.cacheApps(apps);
+      // Every icon, in the background (Android keeps them on disk): categories then open
+      // with their icons, and colour sorting knows every colour.
+      for (final a in apps) {
+        IconCache.instance.load(a.component);
+      }
     } catch (e) {
       debugPrint('Could not list apps: $e');
     }

@@ -239,8 +239,34 @@ class DrawerStore extends ChangeNotifier {
   File? get _appsFile => file == null ? null : File('${file!.parent.path}/apps.json');
   String? _appsJson;
 
-  /// Shows the apps from last time, if there is a list.
+  /// Icon colours from last time (`colors.json`), for colour sorting: icons are loaded only
+  /// as they are shown, and a category sorted by colour would otherwise shuffle as they do.
+  File? get _colorsFile => file == null ? null : File('${file!.parent.path}/colors.json');
+  final _colors = <String, int>{};
+  Timer? _colorsSave;
+
+  Future<void> saveColors() async {
+    final f = _colorsFile;
+    if (f == null) return;
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsString(jsonEncode(_colors));
+    await tmp.rename(f.path);
+  }
+
+  Future<void> _loadColors() async {
+    final f = _colorsFile;
+    if (f == null || !f.existsSync()) return;
+    try {
+      _colors.addAll(Map<String, int>.from(jsonDecode(await f.readAsString()) as Map));
+      IconCache.instance.seedColors({for (final e in _colors.entries) e.key: Color(e.value)});
+    } catch (e) {
+      debugPrint('Could not read ${f.path}: $e');
+    }
+  }
+
+  /// Shows the apps from last time, if there is a list, with their icon colours.
   Future<void> loadCachedApps() async {
+    await _loadColors();
     final f = _appsFile;
     if (f == null || !f.existsSync()) return;
     try {
@@ -417,8 +443,12 @@ class DrawerStore extends ChangeNotifier {
     return hsv.hue;
   }
 
-  /// Called as icons load, so colour sorting can place them.
-  void iconColorsChanged() {
+  /// Called when an icon's colour is new or different: keeps it for next time, and places the
+  /// icon when sorting by colour.
+  void iconColor(String component, Color color) {
+    _colors[component] = color.toARGB32();
+    _colorsSave?.cancel();
+    _colorsSave = Timer(const Duration(seconds: 2), saveColors);
     if (sort != SortMode.color) return;
     _colorTimer ??= Timer(const Duration(milliseconds: 150), () {
       _colorTimer = null;
