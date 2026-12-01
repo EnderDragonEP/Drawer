@@ -274,19 +274,26 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
           if (didPop) return;
           _searching ? _closeSearch() : _closeLetter();
         },
-        // The glass refracts the picture of the wallpaper drawn behind it (Android draws the
-        // real wallpaper outside Flutter, where glass cannot see it).
-        child: GlassPage(
-          background: _background(brightness),
-          // The glass reads what is behind it from the frame itself (Impeller's backdrop).
-          // Sampling copied the whole picture again, for each glass surface, on every frame
-          // that something moved: more than the rest of the frame cost.
-          enableBackgroundSampling: false,
-          // The page's glass (title bar buttons, index strip, category bar) sits side by
-          // side over the picture, never over each other, so it can share one read of the
-          // backdrop: each glass surface's own read ends the GPU's pass and saves and reloads
-          // the whole screen.
-          child: GlassBackdropGroup(child: _scaffold()),
+        // Pulled down, the whole page fades, the picture behind the glass with it: glass in a
+        // fading layer sees only what is in that layer, so with the picture left out it lost
+        // it and went flat grey. The home screen's wallpaper shows through as the drawer goes.
+        child: ValueListenableBuilder<double>(
+          valueListenable: _pull,
+          builder: (context, pull, page) => Opacity(opacity: (1 - pull / 400).clamp(0.2, 1.0), child: page),
+          // The glass refracts the picture of the wallpaper drawn behind it (Android draws the
+          // real wallpaper outside Flutter, where glass cannot see it).
+          child: GlassPage(
+            background: _background(brightness),
+            // The glass reads what is behind it from the frame itself (Impeller's backdrop).
+            // Sampling copied the whole picture again, for each glass surface, on every frame
+            // that something moved: more than the rest of the frame cost.
+            enableBackgroundSampling: false,
+            // The page's glass (title bar buttons, index strip, category bar) sits side by
+            // side over the picture, never over each other, so it can share one read of the
+            // backdrop: each glass surface's own read ends the GPU's pass and saves and reloads
+            // the whole screen.
+            child: GlassBackdropGroup(child: _scaffold()),
+          ),
         ),
       ),
     );
@@ -367,8 +374,9 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   }
 
   /// Pulling down closes the drawer: overscrolling a grid at its top, or dragging anywhere
-  /// that does not scroll (the top bar, empty space, the category bar). The same widgets are
-  /// built whether it is on or not, so turning it off keeps scroll positions.
+  /// that does not scroll (the top bar, empty space, the category bar). The content follows
+  /// the finger (the page fades in [build]). The same widgets are built whether it is on or
+  /// not, so turning it off keeps scroll positions.
   Widget _pullToClose(Widget child) {
     final on = _gestures;
     return GestureDetector(
@@ -383,10 +391,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
           child: ValueListenableBuilder<double>(
             valueListenable: _pull,
             child: child,
-            builder: (context, pull, child) => Transform.translate(
-              offset: Offset(0, pull),
-              child: Opacity(opacity: (1 - pull / 400).clamp(0.2, 1.0), child: child),
-            ),
+            builder: (context, pull, child) => Transform.translate(offset: Offset(0, pull), child: child),
           ),
         ),
       ),
