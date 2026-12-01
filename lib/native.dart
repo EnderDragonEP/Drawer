@@ -103,6 +103,16 @@ class Native {
     await _apps.invokeMapMethod<String, Object?>('pickWallpaperPicture', {'amount': amount}),
   );
 
+  /// Captures the wallpaper as Smart Launcher does: a screen with nothing but the wallpaper on
+  /// it, and one frame of it, with Android's screen capture permission. Returns the picture
+  /// (with a copy blurred by [amount]), or null if the user said no.
+  static Future<WallpaperPicture?> captureWallpaper(int amount) async => WallpaperPicture._from(
+    await _apps.invokeMapMethod<String, Object?>('captureWallpaper', {'amount': amount}),
+  );
+
+  /// Android's id of the wallpaper: it changes whenever the wallpaper does.
+  static Future<int?> wallpaperId() => _apps.invokeMethod<int>('wallpaperId');
+
   /// Blurs the picked picture again, by [amount] (0 to 100); returns the new copy's path.
   static Future<String?> blurPicture(int amount) =>
       _apps.invokeMethod<String>('blurPicture', {'amount': amount});
@@ -218,12 +228,15 @@ class IconCache {
 
 /// The files of a picture of the wallpaper: as big as the screen, and blurred.
 class WallpaperPicture {
-  const WallpaperPicture(this.wallpaper, this.blurred);
+  const WallpaperPicture(this.wallpaper, this.blurred, [this.id]);
   final String wallpaper;
   final String? blurred;
 
+  /// Android's id of the wallpaper the picture is of, when it was captured.
+  final int? id;
+
   static WallpaperPicture? _from(Map<String, Object?>? m) {
     final wallpaper = m?['wallpaper'] as String?;
-    return wallpaper == null ? null : WallpaperPicture(wallpaper, m!['blurred'] as String?);
+    return wallpaper == null ? null : WallpaperPicture(wallpaper, m!['blurred'] as String?, m['id'] as int?);
   }
 }

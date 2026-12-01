@@ -398,9 +398,19 @@ class AppearancePage extends StatelessWidget {
               header: 'Wallpaper',
               footer:
                   'The glass bends and blurs a picture of your wallpaper: Android does not let '
-                  'apps see the wallpaper itself.',
+                  'apps see the wallpaper itself. To capture it, as Smart Launcher does, Drawer '
+                  'hides everything, Android asks to capture the screen, and one picture of the '
+                  'bare wallpaper is kept.',
               [
                 _WallpaperRow(store: store),
+                GlassListTile(
+                  title: Text(
+                    'Choose a picture instead',
+                    style: TextStyle(color: Palette.of(context).accent),
+                  ),
+                  subtitle: const Text('A screenshot of your home screen, or your wallpaper image'),
+                  onTap: () => _choosePicture(context, store),
+                ),
                 toggle(
                   'Blur',
                   a.blur && a.blurredWallpaper != null,
@@ -550,7 +560,7 @@ class _Preview extends StatelessWidget {
   }
 }
 
-/// The picture of the wallpaper: a thumbnail, and a button to choose (or change) it.
+/// The picture of the wallpaper: a thumbnail, and a button to capture it (again).
 class _WallpaperRow extends StatelessWidget {
   const _WallpaperRow({required this.store});
   final DrawerStore store;
@@ -573,8 +583,8 @@ class _WallpaperRow extends StatelessWidget {
       title: const Text('Wallpaper picture'),
       subtitle: Text(
         path == null
-            ? 'Take a screenshot of your home screen (or use your wallpaper image), then choose it'
-            : 'Choose another picture when your wallpaper changes',
+            ? 'Capture your wallpaper, so the glass can show it'
+            : 'Capture it again when you change your wallpaper',
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -589,12 +599,39 @@ class _WallpaperRow extends StatelessWidget {
           CupertinoButton(
             padding: EdgeInsets.zero,
             minimumSize: const Size(44, 32),
-            onPressed: () => _choosePicture(context, store),
-            child: Text(path == null ? 'Choose' : 'Change', style: TextStyle(color: palette.accent)),
+            onPressed: () => captureWallpaper(context, store),
+            child: Text(
+              'Capture',
+              style: TextStyle(color: palette.accent, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
     );
+  }
+}
+
+/// Whether a capture is under way (Drawer is then away, behind the capture screen).
+bool capturingWallpaper = false;
+
+/// Captures the wallpaper as Smart Launcher does (see [Native.captureWallpaper]) and keeps it,
+/// with a blurred copy and Android's id of the wallpaper.
+Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
+  if (capturingWallpaper) return;
+  final root = Navigator.of(context).context;
+  capturingWallpaper = true;
+  try {
+    final picture = await Native.captureWallpaper(store.appearance.blurAmount);
+    if (picture == null) return; // the user said no
+    final id = picture.id ?? await Native.wallpaperId().catchError((Object _) => null);
+    store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
+    if (root.mounted) toast(root, 'Wallpaper captured', type: GlassToastType.success);
+  } on PlatformException catch (e) {
+    if (root.mounted) {
+      toast(root, e.message ?? 'Couldn’t capture the wallpaper. Try again.', type: GlassToastType.error);
+    }
+  } finally {
+    capturingWallpaper = false;
   }
 }
 
@@ -604,9 +641,9 @@ Future<void> _choosePicture(BuildContext context, DrawerStore store) async {
   try {
     final picture = await Native.pickWallpaperPicture(store.appearance.blurAmount);
     if (picture == null) return;
-    store.setAppearance(
-      store.appearance.copyWith(wallpaper: picture.wallpaper, blurredWallpaper: picture.blurred),
-    );
+    // Taken to be of the wallpaper as it is now, to notice when it changes.
+    final id = await Native.wallpaperId().catchError((Object _) => null);
+    store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
   } on PlatformException catch (e) {
     if (root.mounted) toast(root, e.message ?? 'Could not use that picture.', type: GlassToastType.error);
   }

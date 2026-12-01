@@ -47,6 +47,10 @@ void main() {
   final windowLooks = <Map<String, Object?>>[];
   final iconPacksAsked = <String?>[];
   final blurAmounts = <int>[];
+  // Android's id of the wallpaper now, and what capturing it answers (or throws).
+  int? wallpaperNow;
+  Object? capture;
+  var captures = 0;
 
   setUp(() {
     launched.clear();
@@ -55,6 +59,9 @@ void main() {
     iconPacksAsked.clear();
     IconCache.instance.setPack(null);
     blurAmounts.clear();
+    wallpaperNow = null;
+    capture = null;
+    captures = 0;
     iconColors.clear();
     IconCache.instance.clear();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -72,6 +79,13 @@ void main() {
           return true;
         case 'pickWallpaperPicture':
           return {'wallpaper': '/data/drawer/wallpaper_1.jpg', 'blurred': '/data/drawer/blur_1.png'};
+        case 'wallpaperId':
+          return wallpaperNow;
+        case 'captureWallpaper':
+          captures++;
+          final answer = capture;
+          if (answer is PlatformException) throw answer;
+          return answer;
         case 'blurPicture':
           blurAmounts.add((call.arguments as Map)['amount'] as int);
           return '/data/drawer/blur_2.png';
@@ -620,13 +634,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Choose'));
-    await tester.tap(find.text('Choose'));
+    await reveal(tester, find.text('Choose a picture instead'));
+    await tester.tap(find.text('Choose a picture instead'));
     await tester.pumpAndSettle();
     expect(store.appearance.wallpaper, '/data/drawer/wallpaper_1.jpg');
     expect(store.appearance.blurredWallpaper, '/data/drawer/blur_1.png');
     expect(store.appearance.blur, isFalse);
-    expect(find.text('Change'), findsOneWidget);
+    expect(find.byTooltip('Remove picture'), findsOneWidget);
 
     // Blur on, then stronger: Android blurs the kept picture again, into a new file.
     await reveal(tester, find.text('Blur'));
@@ -798,5 +812,53 @@ void main() {
     expect(store.category(id), isNull);
     expect(store.categories.length, before - 1);
     expect(find.text('Empty'), findsNothing);
+  });
+
+  group('capturing the wallpaper, as Smart Launcher does', () {
+    Future<DrawerStore> appearancePage(WidgetTester tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Capture'));
+      return store;
+    }
+
+    testWidgets('Capture keeps the picture, its blurred copy and the wallpaper id', (tester) async {
+      capture = {'wallpaper': '/data/drawer/wallpaper_2.jpg', 'blurred': '/data/drawer/blur_3.png', 'id': 12};
+      final store = await appearancePage(tester);
+      await tester.tap(find.text('Capture'));
+      await tester.pumpAndSettle();
+      expect(captures, 1);
+      expect(store.appearance.wallpaper, '/data/drawer/wallpaper_2.jpg');
+      expect(store.appearance.blurredWallpaper, '/data/drawer/blur_3.png');
+      expect(store.appearance.wallpaperId, 12);
+      expect(find.text('Wallpaper captured'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('saying no to Android changes nothing; a failure says so', (tester) async {
+      final store = await appearancePage(tester);
+      await tester.tap(find.text('Capture'));
+      await tester.pumpAndSettle();
+      expect(captures, 1);
+      expect(store.appearance.wallpaper, isNull);
+
+      capture = PlatformException(code: 'failed', message: 'Couldn’t capture the wallpaper. Try again.');
+      await tester.tap(find.text('Capture'));
+      await tester.pumpAndSettle();
+      expect(store.appearance.wallpaper, isNull);
+      expect(find.text('Couldn’t capture the wallpaper. Try again.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
   });
 }

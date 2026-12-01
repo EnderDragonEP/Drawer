@@ -133,6 +133,21 @@ class Appearance {
     askOnWallpaperChange: askOnWallpaperChange ?? this.askOnWallpaperChange,
   );
 
+  /// This appearance with a new picture of the wallpaper, of the wallpaper with Android's id
+  /// [id].
+  Appearance withWallpaper(String wallpaper, String? blurred, int? id) => Appearance(
+    mode: mode,
+    glass: glass,
+    level: level,
+    wallpaper: wallpaper,
+    blurredWallpaper: blurred,
+    wallpaperId: id,
+    dimInDark: dimInDark,
+    blur: blur,
+    blurAmount: blurAmount,
+    askOnWallpaperChange: askOnWallpaperChange,
+  );
+
   /// This appearance without a picture of the wallpaper: the real one shows instead.
   Appearance withoutWallpaper() => Appearance(
     mode: mode,

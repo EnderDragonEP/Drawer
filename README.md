@@ -104,17 +104,21 @@ Display & Brightness:
 - **Liquid Glass:** **Clear** (see-through) or **Tinted** (more opaque, for legibility), as
   in iOS 26.1.
 - **Wallpaper:** Android draws the wallpaper outside Flutter, where the glass can't see it,
-  and apps may not read it. So, as Smart Launcher does, Drawer works from a picture of it:
-  take a screenshot of your home screen (or use your wallpaper image) and choose it under
-  **Wallpaper picture**. The drawer draws it behind the glass. **Blur** shows a blurred copy
-  instead (Android blurs a small copy once; the slider blurs it again), and **Dark
-  Appearance Dims Wallpaper** darkens it in dark mode. Without a picture the real wallpaper
-  shows, toned down for light or dark by Android itself (`MainActivity.kt`), which keeps the
-  colour for the next start so the drawer opens looking right before Flutter draws.
+  and apps may not read it. So, as Smart Launcher does, Drawer captures it: **Capture** opens
+  a screen with nothing on it but the wallpaper (not even the status and navigation bars),
+  Android asks to let Drawer capture the screen, and one frame of the bare wallpaper is kept.
+  **Choose a picture instead** takes a screenshot of your home screen or your wallpaper image.
+  The drawer draws the picture behind the glass. **Blur** shows a blurred copy instead
+  (Android blurs a small copy once; the slider blurs it again), and **Dark Appearance Dims
+  Wallpaper** darkens it in dark mode. Without a picture the real wallpaper shows, toned down
+  for light or dark by Android itself (`MainActivity.kt`), which keeps the colour for the
+  next start so the drawer opens looking right before Flutter draws.
 - **Glass quality:** Best (the full glass), Balanced or Fast (lighter glass for slower
   phones).
 
-`WallpaperPicture.kt` keeps the picture (as big as the screen) and its blurred copy.
+`WallpaperCapture.kt` captures the wallpaper (the capture runs in a foreground service, as
+Android 14 requires), and `WallpaperPicture.kt` keeps the picture (as big as the screen) and
+its blurred copy.
 
 ## Icon packs
 
@@ -176,6 +180,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/ui/popup.dart` | The long press popup next to an icon, and the glass of menus and folders |
 | `lib/ui/sheets.dart` | Menus, sheets, dialogs, toasts, pickers and the quick menu |
 | `lib/ui/settings_page.dart` | Settings, Appearance, Icon pack and Edit categories pages |
+| `android/.../WallpaperCapture.kt` | Captures the wallpaper: a bare screen, then one frame of it |
 | `android/.../WallpaperPicture.kt` | Keeps the picture of the wallpaper and blurs a copy |
 
 ## Icon

@@ -76,6 +76,8 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "pickWallpaperPicture" -> pickPicture(result, call.argument<Int>("amount") ?: 50)
+                "captureWallpaper" -> captureWallpaper(result, call.argument<Int>("amount") ?: 50)
+                "wallpaperId" -> result.success(wallpaperId(this))
                 "blurPicture" -> {
                     val amount = call.argument<Int>("amount") ?: 50
                     background(result) { WallpaperPicture.blur(this, amount) }
@@ -121,6 +123,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private var pendingCapture: MethodChannel.Result? = null
+
+    /** Captures the wallpaper (see [WallpaperCaptureActivity]); answers with the picture's paths and the wallpaper's id, or null. */
+    private fun captureWallpaper(result: MethodChannel.Result, amount: Int) {
+        pendingCapture?.success(null)
+        pendingCapture = result
+        val capture = Intent(this, WallpaperCaptureActivity::class.java)
+            .putExtra(WallpaperCaptureActivity.EXTRA_AMOUNT, amount)
+        startActivityForResult(capture, CAPTURE_WALLPAPER)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(android.R.anim.fade_in, 0)
+    }
+
     /** Lets the user pick a Smart Launcher backup file; answers with its contents, or null. */
     private fun pickBackup(result: MethodChannel.Result) {
         pendingBackup?.success(null)
@@ -137,6 +152,24 @@ class MainActivity : FlutterActivity() {
     // FlutterActivity is a plain Activity, so results come here rather than to an
     // ActivityResultLauncher.
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == CAPTURE_WALLPAPER) {
+            val result = pendingCapture ?: return
+            pendingCapture = null
+            val error = data?.getStringExtra(WallpaperCaptureActivity.EXTRA_ERROR)
+            val wallpaper = data?.getStringExtra("wallpaper")
+            when {
+                resultCode == RESULT_OK && wallpaper != null -> result.success(
+                    mapOf(
+                        "wallpaper" to wallpaper,
+                        "blurred" to data.getStringExtra("blurred"),
+                        "id" to data.getIntExtra("id", -1).takeIf { it >= 0 },
+                    )
+                )
+                error != null -> result.error("failed", error, null)
+                else -> result.success(null)
+            }
+            return
+        }
         if (requestCode == PICK_PICTURE) {
             val result = pendingPicture ?: return
             pendingPicture = null
@@ -177,5 +210,6 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val PICK_BACKUP = 41
         private const val PICK_PICTURE = 42
+        private const val CAPTURE_WALLPAPER = 43
     }
 }
