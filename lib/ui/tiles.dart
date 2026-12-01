@@ -314,7 +314,7 @@ class _TileBody extends StatelessWidget {
 
 /// Lays tiles out in rows of [columns]. With [fill], the grid takes the whole height and
 /// scrolls; [moveDown] then puts a grid that does not fill it at the bottom, near the thumb
-/// (else at the top). [stackFromBottom] mirrors the rows, as Smart Launcher does: the first
+/// (else at the top). Without, it is only as tall as its rows, up to the height there is. [stackFromBottom] mirrors the rows, as Smart Launcher does: the first
 /// row is the bottom one, and a long grid starts scrolled to it.
 class ItemGrid extends StatelessWidget {
   const ItemGrid({
@@ -360,7 +360,8 @@ class ItemGrid extends StatelessWidget {
             children: stackFromBottom ? rows.reversed.toList() : rows,
           ),
         );
-        if (!fill) return SingleChildScrollView(padding: padding, child: grid);
+        // Sized to the grid, up to the height there is (a list taller than that scrolls).
+        if (!fill) return SingleChildScrollView(reverse: stackFromBottom, padding: padding, child: grid);
         return SingleChildScrollView(
           // Reversed, a long grid starts at its end: the bottom, where the first row is.
           reverse: stackFromBottom,

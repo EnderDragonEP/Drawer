@@ -235,7 +235,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
           child: _pullToClose(
             Column(
               children: [
-                _topBar(),
+                // Category pages have their own title bar, just above their icons.
+                if (_searching || letter != null) _titleBar(),
                 Expanded(
                   child: !store.loaded || _pages == null
                       ? const Center(child: CircularProgressIndicator())
@@ -297,9 +298,12 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     );
   }
 
-  Widget _topBar() {
+  /// A category page's title bar ([categoryId]), or, while searching, the bar above the
+  /// results: the name (tap for the quick menu), search, and the ⋮ menu.
+  Widget _titleBar([String? categoryId]) {
     final letter = store.searchByIndex ? _letter : null;
-    final title = letter ?? store.category(_current ?? '')?.label ?? '';
+    final page = categoryId ?? _current;
+    final title = letter ?? store.category(page ?? '')?.label ?? '';
     return SizedBox(
       height: 56,
       child: Row(
@@ -329,14 +333,12 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
                   )
                 : QuickMenu(
                     store: store,
-                    currentCategory: _current,
+                    currentCategory: page,
                     openCategory: _openCategory,
                     // Tap: the quick menu; long press: the category's own menu.
                     builder: (open) => GestureDetector(
                       onTap: letter != null ? null : open,
-                      onLongPress: _current == null
-                          ? null
-                          : () => showCategoryMenu(context, store, _current!),
+                      onLongPress: page == null ? null : () => showCategoryMenu(context, store, page),
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 150),
                         layoutBuilder: (current, previous) =>
@@ -375,7 +377,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
             tooltip: 'Menu',
             icon: const Icon(Icons.more_vert),
             onPressed: () =>
-                showDrawerMenu(context, store, currentCategory: _current, openCategory: _openCategory),
+                showDrawerMenu(context, store, currentCategory: page, openCategory: _openCategory),
           ),
           const SizedBox(width: 4),
         ],
@@ -412,7 +414,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
       controller: _pages,
       itemCount: cats.length,
       onPageChanged: (i) => _setCurrent(cats[i].id),
-      itemBuilder: (context, i) => _CategoryGrid(store: store, categoryId: cats[i].id),
+      itemBuilder: (context, i) =>
+          _CategoryGrid(store: store, categoryId: cats[i].id, title: _titleBar(cats[i].id)),
     );
   }
 
@@ -547,41 +550,53 @@ class _IndexStripState extends State<_IndexStrip> {
   }
 }
 
+/// A category's page: its title bar right above its icons, as one block, as in Smart Launcher.
+/// The block sits at the bottom of the page (Move icons down) or at the top, so the title
+/// follows the list as it grows or shrinks; a list taller than the page scrolls under the
+/// title, which then stays at the top.
 class _CategoryGrid extends StatelessWidget {
-  const _CategoryGrid({required this.store, required this.categoryId});
+  const _CategoryGrid({required this.store, required this.categoryId, required this.title});
   final DrawerStore store;
   final String categoryId;
+  final Widget title;
 
   @override
   Widget build(BuildContext context) {
     final items = store.items(categoryId);
-    if (items.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('This category is empty', style: TextStyle(color: Colors.white, fontSize: 18)),
-              SizedBox(height: 8),
-              Text(
-                "Drag icons from other categories onto this category's icon to fill it. "
-                "If you don't need it anymore, you can safely remove it.",
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70),
-              ),
-            ],
+    return Column(
+      mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
+      children: [
+        title,
+        if (items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(32, 16, 32, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('This category is empty', style: TextStyle(color: Colors.white, fontSize: 18)),
+                SizedBox(height: 8),
+                Text(
+                  "Drag icons from other categories onto this category's icon to fill it. "
+                  "If you don't need it anymore, you can safely remove it.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          )
+        else
+          Flexible(
+            child: ItemGrid(
+              columns: store.columns,
+              count: items.length,
+              fill: false,
+              stackFromBottom: store.stackFromBottom,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+              tileBuilder: (context, i, width) =>
+                  ItemTile(store: store, item: items[i], width: width, categoryId: categoryId),
+            ),
           ),
-        ),
-      );
-    }
-    return ItemGrid(
-      columns: store.columns,
-      count: items.length,
-      stackFromBottom: store.stackFromBottom,
-      moveDown: store.moveIconsDown,
-      tileBuilder: (context, i, width) =>
-          ItemTile(store: store, item: items[i], width: width, categoryId: categoryId),
+      ],
     );
   }
 }

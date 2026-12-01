@@ -178,10 +178,11 @@ void main() {
 
     testWidgets('from a grid that fits, or the top bar', (tester) async {
       await open(tester);
+      final rest = tester.getTopLeft(find.text('Communication')).dy;
       await tester.drag(find.text('WhatsApp'), const Offset(0, 40)); // a little: springs back
       await tester.pumpAndSettle();
       expect(closed, 0);
-      expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(40));
+      expect(tester.getTopLeft(find.text('Communication')).dy, rest);
 
       await tester.drag(find.text('WhatsApp'), const Offset(0, 200));
       await tester.pumpAndSettle();
@@ -197,7 +198,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(40));
+      expect(tester.getTopLeft(find.text('Communication')).dy, rest);
 
       await tester.drag(find.text('Communication'), const Offset(0, 200));
       await tester.pumpAndSettle();
@@ -417,6 +418,32 @@ void main() {
     await tester.tap(find.text('Chats'));
     await tester.pumpAndSettle();
     expect((panel().dx - screen.width / 2).abs(), lessThan(2));
+  });
+
+  testWidgets('the title bar sits right above the list and follows its height', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    double gap() =>
+        tester.getTopLeft(find.text('WhatsApp')).dy - tester.getBottomLeft(find.text('Communication')).dy;
+    expect(gap(), lessThan(90)); // directly above the icon (the label is under its 52 dp icon)
+    final short = tester.getTopLeft(find.text('Communication')).dy;
+    expect(short, greaterThan(300));
+
+    // More apps: the list grows and the title moves up with it; a long list pins it at the top.
+    store.setApps([
+      for (var i = 0; i < 80; i++)
+        AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(20));
+
+    // Move icons down off: at the top either way.
+    store.setApps([AppInfo(component: 'com.whatsapp/.Main', package: 'com.whatsapp', label: 'WhatsApp')]);
+    store.setMoveIconsDown(false);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(20));
+    expect(gap(), lessThan(90));
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {
