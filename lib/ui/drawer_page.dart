@@ -253,8 +253,9 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
             Column(
               children: [
                 // Category pages have their own title bar, just above their icons.
-                // Category pages and index results have their title bar just above their icons.
-                if (_searching) _titleBar(),
+                // Category pages and index results have their title bar just above their icons,
+                // unless it is set to stay at the top.
+                if (_searching || !store.titleAboveList) _titleBar(),
                 Expanded(
                   child: !store.loaded || _pages == null
                       ? const Center(child: CircularProgressIndicator())
@@ -408,7 +409,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     return Column(
       mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
-        _titleBar(),
+        if (store.titleAboveList) _titleBar(),
         if (apps.isEmpty)
           Padding(
             padding: const EdgeInsets.all(32),
@@ -441,8 +442,11 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
       controller: _pages,
       itemCount: cats.length,
       onPageChanged: (i) => _setCurrent(cats[i].id),
-      itemBuilder: (context, i) =>
-          _CategoryGrid(store: store, categoryId: cats[i].id, title: _titleBar(cats[i].id)),
+      itemBuilder: (context, i) => _CategoryGrid(
+        store: store,
+        categoryId: cats[i].id,
+        title: store.titleAboveList ? _titleBar(cats[i].id) : null,
+      ),
     );
   }
 
@@ -587,7 +591,9 @@ class _CategoryGrid extends StatelessWidget {
   const _CategoryGrid({required this.store, required this.categoryId, required this.title});
   final DrawerStore store;
   final String categoryId;
-  final Widget title;
+
+  /// Null when the title bar is at the top of the screen instead.
+  final Widget? title;
 
   @override
   Widget build(BuildContext context) {
@@ -596,7 +602,7 @@ class _CategoryGrid extends StatelessWidget {
     return Column(
       mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
-        title,
+        ?title,
         if (items.isEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(32, 16, 32, 32),

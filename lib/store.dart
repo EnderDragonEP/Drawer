@@ -153,6 +153,9 @@ class DrawerStore extends ChangeNotifier {
   /// Folders open in the middle of the screen instead of next to their icon.
   bool centerFolders = false;
 
+  /// The title bar sits right above the app list and moves with it (else at the top).
+  bool titleAboveList = true;
+
   /// Colours, background and blur.
   Look look = const Look();
 
@@ -204,6 +207,7 @@ class DrawerStore extends ChangeNotifier {
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
     gestures = (j['gestures'] as bool?) ?? true;
     centerFolders = (j['centerFolders'] as bool?) ?? false;
+    titleAboveList = (j['titleAboveList'] as bool?) ?? true;
     look = j['look'] is Map ? Look.fromJson((j['look']! as Map).cast()) : const Look();
     iconPack = j['iconPack'] as String?;
     iconPackLabel = j['iconPackLabel'] as String?;
@@ -230,6 +234,7 @@ class DrawerStore extends ChangeNotifier {
     'searchByIndex': searchByIndex,
     'gestures': gestures,
     'centerFolders': centerFolders,
+    'titleAboveList': titleAboveList,
     'look': look.toJson(),
     'iconPack': iconPack,
     'iconPackLabel': iconPackLabel,
@@ -904,6 +909,11 @@ class DrawerStore extends ChangeNotifier {
 
   void setCenterFolders(bool v) {
     centerFolders = v;
+    _changed();
+  }
+
+  void setTitleAboveList(bool v) {
+    titleAboveList = v;
     _changed();
   }
 

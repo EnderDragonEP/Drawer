@@ -743,6 +743,13 @@ Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
               onChanged: store.setMoveIconsDown,
             ),
             SwitchListTile(
+              secondary: const Icon(Icons.title),
+              title: const Text('Title bar above the app list'),
+              subtitle: const Text('The title moves with the list; off, it stays at the top of the screen'),
+              value: store.titleAboveList,
+              onChanged: store.setTitleAboveList,
+            ),
+            SwitchListTile(
               secondary: const Icon(Icons.label_outline),
               title: const Text('Icon labels'),
               value: store.showLabels,
