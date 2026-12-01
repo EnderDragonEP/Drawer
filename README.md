@@ -19,8 +19,11 @@ packages but Flutter's: the native side is a few Kotlin files.
   is at the bottom and the rows fill upward.
 - **Category bar:** a glass bar of category icons along the bottom (or the left or right
   side, in ⋯ › Settings › Category bar position). The categories share its length evenly,
-  however many there are, so it never scrolls: with many, their icons get smaller. A short
-  line under the open one (beside it, at a side) slides to the next one you open.
+  however many there are, so it never scrolls: with many, their icons get smaller. The open
+  one sits on a pill. Opening another lifts the pill off the bar as a lens of glass, carries it
+  there on a spring (stretched as it sets off, squashed as it brakes) and sets it down; drag
+  along the bar to carry it yourself, with a tick at each category, and let go to open the
+  one under it.
   **Categories label** puts each name under its icon, cut short when it is long, smaller as
   the bar fills up, and left out when there is no room for it; the bar stays the same size.
   Tap a category to open it, long press it to rename it, change its icon or remove it.

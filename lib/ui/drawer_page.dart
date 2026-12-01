@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../categories.dart';
@@ -818,10 +820,12 @@ class _Block extends StatelessWidget {
 /// The bar of category icons, along the bottom or a side. Its categories share its length
 /// evenly, however many there are, so it never scrolls: their icons shrink when the slots get
 /// narrow, and their names (with Categories label) go when there is no room left for them.
-/// The open category has a short bar under it (beside it, at a side), which slides to the
-/// next one opened. Tap a category to open it, long press it to edit it, drop an icon on it
-/// to move that icon there.
-class _CategoryBar extends StatelessWidget {
+///
+/// The open category sits on a pill. Opening another lifts the pill off the bar as a lens of
+/// glass, carries it there on a spring (stretched as it speeds up, squashed as it brakes) and
+/// sets it down again; dragging along the bar picks it up and carries it under the finger.
+/// Tap a category to open it, long press it to edit it, drop an icon on it to move it there.
+class _CategoryBar extends StatefulWidget {
   const _CategoryBar({required this.store, required this.current, required this.onOpen});
   final DrawerStore store;
   final String? current;
@@ -831,107 +835,387 @@ class _CategoryBar extends StatelessWidget {
   /// turned on.
   static const thickness = 56.0;
 
+  @override
+  State<_CategoryBar> createState() => _CategoryBarState();
+}
+
+class _CategoryBarState extends State<_CategoryBar> with SingleTickerProviderStateMixin {
+  static const _thickness = _CategoryBar.thickness;
+
   /// The least a slot keeps for a finger while the bar leaves room at its ends.
   static const _finger = 48.0;
 
+  late final _pill = _PillMotion(this, max(0, _open));
+
+  int get _open => widget.store.categories.indexWhere((c) => c.id == widget.current);
+
+  /// A drag along the bar: where it started (in slots), how far it has gone (in pixels), and
+  /// the slot under the finger last, for a tick as it crosses into the next.
+  double _dragFrom = 0, _dragged = 0;
+  int _dragSlot = 0;
+
+  @override
+  void didUpdateWidget(_CategoryBar old) {
+    super.didUpdateWidget(old);
+    final open = _open;
+    if (open >= 0 && open != _pill.index) _pill.moveTo(open);
+  }
+
+  @override
+  void dispose() {
+    _pill.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final store = widget.store;
     final categories = store.categories;
     if (categories.isEmpty) return const SizedBox.shrink();
+    _pill.reduceMotion = MediaQuery.disableAnimationsOf(context);
     final position = store.barPosition;
     final horizontal = position == BarPosition.bottom;
-    final open = categories.indexWhere((c) => c.id == current);
     return Padding(
       padding: horizontal
           ? const EdgeInsets.fromLTRB(12, 4, 12, 10)
           : const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
       child: SizedBox(
-        width: horizontal ? double.infinity : thickness,
-        height: horizontal ? thickness : double.infinity,
-        // A glass capsule, as iOS's tab bar.
-        child: Glass(
-          radius: thickness / 2,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final length = horizontal ? box.maxWidth : box.maxHeight;
-              final n = categories.length;
-              // Room at the ends, clear of the capsule's rounded ends, while every slot keeps
-              // room for a finger; past that the slots take it, a little kept off the ends.
-              final end = (length - 28) / n >= _finger ? 14.0 : 6.0;
-              final slot = (length - 2 * end) / n;
-              Rect slotAt(int i) => horizontal
-                  ? Rect.fromLTWH(end + i * slot, 0, slot, thickness)
-                  : Rect.fromLTWH(0, end + i * slot, thickness, slot);
-              final look = _SlotLook(
-                icon: (slot - 8).clamp(10.0, 24.0),
-                width: horizontal ? slot : thickness,
-                // A name needs a slot wide enough to show some of it, and (at a side) tall
-                // enough for it under the icon; it gets smaller as the slots do.
-                labels: store.categoryLabels && (horizontal ? slot >= 26 : slot >= 44),
-                labelSize: !horizontal || slot >= 44
-                    ? 10
-                    : slot >= 34
-                    ? 9
-                    : 8,
-              );
-              return Stack(
-                children: [
-                  for (final (i, c) in categories.indexed)
-                    Positioned.fromRect(
-                      rect: slotAt(i),
-                      child: _CategorySlot(
-                        store: store,
-                        category: c,
-                        selected: i == open,
-                        look: look,
-                        onOpen: onOpen,
-                      ),
+        width: horizontal ? double.infinity : _thickness,
+        height: horizontal ? _thickness : double.infinity,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final length = horizontal ? box.maxWidth : box.maxHeight;
+            final n = categories.length;
+            // Room at the ends, clear of the capsule's rounded ends, while every slot keeps
+            // room for a finger; past that the slots take it, a little kept off the ends.
+            final end = (length - 28) / n >= _finger ? 14.0 : 6.0;
+            final slot = (length - 2 * end) / n;
+            Rect slotAt(int i) => horizontal
+                ? Rect.fromLTWH(end + i * slot, 0, slot, _thickness)
+                : Rect.fromLTWH(0, end + i * slot, _thickness, slot);
+            final look = _SlotLook(
+              icon: (slot - 8).clamp(10.0, 24.0),
+              width: horizontal ? slot : _thickness,
+              // A name needs a slot wide enough to show some of it, and (at a side) tall
+              // enough for it under the icon; it gets smaller as the slots do.
+              labels: store.categoryLabels && (horizontal ? slot >= 26 : slot >= 44),
+              labelSize: !horizontal || slot >= 44
+                  ? 10
+                  : slot >= 34
+                  ? 9
+                  : 8,
+            );
+            final open = _open;
+            final bar = Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // A glass capsule, as iOS's tab bar. The pill and the icons are drawn over it
+                // rather than in it, so the pill can stand past its edges when it is lifted.
+                Positioned.fill(
+                  child: Glass(radius: _thickness / 2, child: const SizedBox.expand()),
+                ),
+                if (open >= 0)
+                  Positioned.fill(
+                    child: _Pill(motion: _pill, slot: slot, end: end, horizontal: horizontal),
+                  ),
+                for (final (i, c) in categories.indexed)
+                  Positioned.fromRect(
+                    rect: slotAt(i),
+                    child: _CategorySlot(
+                      store: store,
+                      category: c,
+                      selected: i == open,
+                      look: look,
+                      onOpen: widget.onOpen,
                     ),
-                  if (open >= 0) _mark(context, slotAt(open), slot, position),
-                ],
-              );
-            },
-          ),
+                  ),
+              ],
+            );
+            if (open < 0) return bar;
+            // Dragging along the bar carries the pill; letting go opens the category under it.
+            void start() {
+              _dragFrom = _pill.position;
+              _dragged = 0;
+              _dragSlot = open;
+              _pill.pickUp();
+            }
+
+            void update(double delta) {
+              _dragged += delta;
+              var at = _dragFrom + _dragged / slot;
+              // It resists past the first and last.
+              if (at < 0) at *= 0.3;
+              if (at > n - 1) at = n - 1 + (at - (n - 1)) * 0.3;
+              _pill.carryTo(at);
+              final under = at.round().clamp(0, n - 1);
+              if (under != _dragSlot) {
+                _dragSlot = under;
+                HapticFeedback.selectionClick();
+              }
+            }
+
+            void finish() {
+              final to = (_dragFrom + _dragged / slot).round().clamp(0, n - 1);
+              _pill.setDown(to);
+              if (to != open) widget.onOpen(categories[to].id);
+            }
+
+            return horizontal
+                ? GestureDetector(
+                    // From where the finger went down, so the pill keeps under it.
+                    dragStartBehavior: DragStartBehavior.down,
+                    onHorizontalDragStart: (_) => start(),
+                    onHorizontalDragUpdate: (d) => update(d.delta.dx),
+                    onHorizontalDragEnd: (_) => finish(),
+                    onHorizontalDragCancel: finish,
+                    child: bar,
+                  )
+                : GestureDetector(
+                    // From where the finger went down, so the pill keeps under it.
+                    dragStartBehavior: DragStartBehavior.down,
+                    onVerticalDragStart: (_) => start(),
+                    onVerticalDragUpdate: (d) => update(d.delta.dy),
+                    onVerticalDragEnd: (_) => finish(),
+                    onVerticalDragCancel: finish,
+                    child: bar,
+                  );
+          },
         ),
       ),
     );
   }
+}
 
-  /// The short bar that marks the open category: under it in a bottom bar, on the side of a
-  /// side bar that faces the grid.
-  Widget _mark(BuildContext context, Rect at, double slot, BarPosition position) {
-    const inset = 4.0, depth = 3.0;
-    final long = min(slot * 0.75, 40.0);
-    final bar = IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Palette.onGlass(context).accent,
-          borderRadius: BorderRadius.circular(depth / 2),
-        ),
-      ),
+/// How the pill under the open category moves, in slots (0 is the first category). It is
+/// lifted at once when it sets off: it swells past the bar on a bouncy spring and turns to
+/// glass on a quick one. It travels on a spring of its own, and is set down when it is
+/// nearly there, where it dips under its resting size and comes back, and turns flat again.
+/// Its acceleration stretches it along its way as it sets off and squashes it as it brakes.
+class _PillMotion extends ChangeNotifier {
+  _PillMotion(TickerProvider vsync, int index)
+    : _at = index.toDouble(),
+      _to = index.toDouble(),
+      index = index {
+    _ticker = vsync.createTicker(_tick);
+  }
+
+  late final Ticker _ticker;
+
+  /// The category the pill is going to, or is at.
+  int index;
+
+  /// Lands at once, without lifting ("Remove animations").
+  bool reduceMotion = false;
+
+  /// Where the pill is, in slots.
+  double get position => _at;
+  double _at, _speed = 0, _to, _from = 0;
+
+  /// How far it is lifted: 0 at rest, 1 lifted; past both while it bounces.
+  double get lift => _lift;
+  double _lift = 0, _liftSpeed = 0;
+  bool _lifted = false;
+
+  /// How much of it is glass rather than a flat fill, 0 to 1.
+  double get glass => _glass;
+  double _glass = 0, _glassSpeed = 0;
+
+  /// How much it is stretched along its way (more than 0) or squashed (less).
+  double get stretch => _stretch;
+  double _stretch = 0;
+
+  bool _carried = false;
+  double _carryTo = 0;
+  double _lastSpeed = 0;
+  Duration? _last;
+
+  void moveTo(int next) {
+    index = next;
+    if (reduceMotion) return _land(next);
+    _from = _at;
+    _to = next.toDouble();
+    _lifted = true;
+    _run();
+  }
+
+  void pickUp() {
+    if (reduceMotion) return;
+    _carried = true;
+    _carryTo = _at;
+    _lifted = true;
+    _run();
+  }
+
+  void carryTo(double at) {
+    if (reduceMotion) return _land(at.round());
+    _carryTo = at;
+  }
+
+  void setDown(int at) {
+    _carried = false;
+    index = at;
+    if (reduceMotion) return _land(at);
+    _from = _at;
+    _to = at.toDouble();
+    _run();
+  }
+
+  void _land(int at) {
+    _ticker.stop();
+    _last = null;
+    _at = _to = at.toDouble();
+    _speed = _lift = _liftSpeed = _glass = _glassSpeed = _stretch = 0;
+    _lifted = _carried = false;
+    notifyListeners();
+  }
+
+  void _run() {
+    if (!_ticker.isActive) {
+      _last = null;
+      _ticker.start();
+    }
+  }
+
+  /// One step of a damped spring from [x] (moving at [v]) towards [target].
+  static (double, double) _spring(
+    double x,
+    double v,
+    double target,
+    double dt,
+    double stiffness,
+    double damping,
+  ) {
+    final a = -stiffness * (x - target) - damping * v;
+    final nv = v + a * dt;
+    return (x + nv * dt, nv);
+  }
+
+  void _tick(Duration now) {
+    final last = _last ?? now;
+    _last = now;
+    var dt = (now - last).inMicroseconds / 1e6;
+    if (dt <= 0) return notifyListeners();
+    dt = min(dt, 1 / 30);
+    const step = 1 / 240;
+    final steps = max(1, (dt / step).ceil());
+    final h = dt / steps;
+    final before = _at;
+    for (var i = 0; i < steps; i++) {
+      if (_carried) {
+        // Under the finger, a moment behind it.
+        final next = _at + (_carryTo - _at) * (1 - exp(-h / 0.035));
+        _speed = (next - _at) / h;
+        _at = next;
+      } else {
+        final (atNext, speedNext) = _spring(_at, _speed, _to, h, 320, 30);
+        _at = atNext;
+        _speed = speedNext;
+      }
+      // Set down once nearly there.
+      if (!_carried && _lifted) {
+        final span = (_to - _from).abs();
+        final left = (_to - _at).abs();
+        if (left < 0.12 || (span > 0 && left / span < 0.15)) _lifted = false;
+      }
+      final (liftNext, liftSpeedNext) = _spring(_lift, _liftSpeed, _lifted ? 1 : 0, h, 520, 16);
+      _lift = liftNext;
+      _liftSpeed = liftSpeedNext;
+      final (glassNext, glassSpeedNext) = _spring(_glass, _glassSpeed, _lifted ? 1 : 0, h, 900, 60);
+      _glass = glassNext;
+      _glassSpeed = glassSpeedNext;
+    }
+    // Stretch from acceleration along the way: speeding up stretches, braking squashes.
+    final speed = (_at - before) / dt;
+    final accel = (speed - _lastSpeed) / dt;
+    _lastSpeed = speed;
+    final along = speed.abs() > 1e-3 ? speed.sign : 0.0;
+    final wanted = (accel * along * 0.0011).clamp(-0.2, 0.2);
+    _stretch += (wanted - _stretch) * (1 - exp(-dt / 0.045));
+
+    final still =
+        !_carried &&
+        (_at - _to).abs() < 1e-3 &&
+        _speed.abs() < 1e-3 &&
+        _lift.abs() < 1e-3 &&
+        _liftSpeed.abs() < 1e-3 &&
+        _glass < 1e-3;
+    if (still) return _land(_to.round());
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+}
+
+/// The pill under the open category: a flat fill at rest, a lens of glass with a rim and a
+/// shadow while it is lifted, standing past the bar.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.motion, required this.slot, required this.end, required this.horizontal});
+  final _PillMotion motion;
+  final double slot;
+  final double end;
+  final bool horizontal;
+
+  /// How much bigger than at rest the pill is when lifted: across the bar, and along it.
+  static const _growAcross = 10.0, _growAlong = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.onGlass(context);
+    return AnimatedBuilder(
+      animation: motion,
+      builder: (context, _) {
+        const thickness = _CategoryBar.thickness;
+        final restAlong = max(8.0, slot - 6);
+        const restAcross = thickness - 10;
+        final lift = motion.lift;
+        final stretch = motion.stretch;
+        final along = max(4.0, (restAlong + _growAlong * lift) * (1 + stretch));
+        final across = max(4.0, (restAcross + _growAcross * lift) * (1 - stretch * 0.6));
+        final centre = end + (motion.position + 0.5) * slot;
+        final rect = horizontal
+            ? Rect.fromCenter(center: Offset(centre, thickness / 2), width: along, height: across)
+            : Rect.fromCenter(center: Offset(thickness / 2, centre), width: across, height: along);
+        final glass = motion.glass.clamp(0.0, 1.0);
+        final radius = min(rect.width, rect.height) / 2;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fromRect(
+              rect: rect,
+              child: IgnorePointer(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (glass < 1)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette.text.withValues(alpha: 0.16 * (1 - glass)),
+                          borderRadius: BorderRadius.circular(radius),
+                        ),
+                      ),
+                    // The lens draws the picture behind it, not the screen, so it can fade.
+                    if (glass > 0)
+                      Opacity(
+                        opacity: glass,
+                        // Brighter than the bar, and casting a shadow on it: lifted off it.
+                        child: Glass(
+                          radius: radius,
+                          shadowInDark: true,
+                          child: ColoredBox(color: Colors.white.withValues(alpha: palette.dark ? 0.2 : 0.3)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
-    const duration = Duration(milliseconds: 220);
-    const curve = Curves.easeOutCubic;
-    return switch (position) {
-      BarPosition.bottom => AnimatedPositioned(
-        duration: duration,
-        curve: curve,
-        left: at.center.dx - long / 2,
-        top: thickness - inset - depth,
-        width: long,
-        height: depth,
-        child: bar,
-      ),
-      BarPosition.left || BarPosition.right => AnimatedPositioned(
-        duration: duration,
-        curve: curve,
-        left: position == BarPosition.left ? thickness - inset - depth : inset,
-        top: at.center.dy - long / 2,
-        width: depth,
-        height: long,
-        child: bar,
-      ),
-    };
   }
 }
 
@@ -979,7 +1263,11 @@ class _CategorySlot extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedScale(
-              scale: hovering ? 1.2 : 1,
+              scale: hovering
+                  ? 1.2
+                  : selected
+                  ? 1.08
+                  : 1,
               duration: const Duration(milliseconds: 150),
               child: Icon(categoryIcon(c.icon), size: look.icon, color: lit ? palette.accent : palette.text),
             ),

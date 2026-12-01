@@ -755,7 +755,14 @@ void main() {
     void check(BarPosition position) {
       final rects = [for (final e in slots.evaluate()) tester.getRect(find.byWidget(e.widget))];
       expect(rects, hasLength(store.categories.length));
-      final bar = tester.getRect(find.ancestor(of: slots.first, matching: find.byType(Glass)).first);
+      final bar = tester.getRect(
+        find
+            .descendant(
+              of: find.ancestor(of: slots.first, matching: find.byType(Stack)).first,
+              matching: find.byType(Glass),
+            )
+            .first,
+      );
       final horizontal = position == BarPosition.bottom;
       for (final r in rects) {
         expect(bar.contains(r.topLeft) && bar.contains(r.bottomRight - const Offset(0.01, 0.01)), isTrue);
@@ -780,21 +787,37 @@ void main() {
     final icon = tester.widget<Icon>(find.descendant(of: slots.first, matching: find.byType(Icon)));
     expect(icon.size, lessThan(24));
 
-    // The open one is marked; opening another moves the mark under it.
-    Rect mark() => tester.getRect(
-      find.descendant(
-        of: find.ancestor(of: slots.first, matching: find.byType(Stack)).first,
-        matching: find.byType(AnimatedPositioned),
-      ),
+    // The open one sits on a pill; opening another carries the pill under it.
+    Rect pill() => tester.getRect(
+      find
+          .descendant(
+            of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Pill'),
+            matching: find.byType(IgnorePointer),
+          )
+          .first,
     );
     await tester.tap(slots.at(5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 60));
+    // On its way, lifted: taller than the bar's slots.
+    expect(pill().height, greaterThan(tester.getSize(slots.at(5)).height - 10));
     await tester.pumpAndSettle();
-    expect((mark().center.dx - tester.getCenter(slots.at(5)).dx).abs(), lessThan(1));
+    expect((pill().center.dx - tester.getCenter(slots.at(5)).dx).abs(), lessThan(1));
+    expect(store.lastCategory, store.categories[5].id);
+
+    // Dragged along the bar, it opens the category it is let go over.
+    final from = tester.getCenter(slots.at(5));
+    final step = tester.getCenter(slots.at(6)).dx - from.dx;
+    await tester.dragFrom(from, Offset(step * 3, 0));
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, store.categories[8].id);
+    expect((pill().center.dx - tester.getCenter(slots.at(8)).dx).abs(), lessThan(1));
 
     store.setBarPosition(BarPosition.left);
     await tester.pumpAndSettle();
     check(BarPosition.left);
-    expect((mark().center.dy - tester.getCenter(slots.at(5)).dy).abs(), lessThan(1));
+    expect((pill().center.dy - tester.getCenter(slots.at(8)).dy).abs(), lessThan(1));
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

@@ -283,6 +283,7 @@ class Glass extends StatelessWidget {
     required this.radius,
     this.thick = false,
     this.shadow = true,
+    this.shadowInDark = false,
     this.clip = true,
     this.padding,
     this.width,
@@ -296,8 +297,9 @@ class Glass extends StatelessWidget {
   /// [GlassMaterial.of].
   final bool thick;
 
-  /// A soft shadow under it.
+  /// A soft shadow under it; in dark appearance too, with [shadowInDark] (lifted glass).
   final bool shadow;
+  final bool shadowInDark;
 
   /// Keeps what is on it to its shape.
   final bool clip;
@@ -323,7 +325,7 @@ class Glass extends StatelessWidget {
         material: material,
         backdrop: backdrop,
         lens: level == GlassLevel.best,
-        shadow: shadow && !dark,
+        shadow: shadow && (!dark || shadowInDark),
         clip: clip,
         pixel: 1 / MediaQuery.devicePixelRatioOf(context),
         child: content,
