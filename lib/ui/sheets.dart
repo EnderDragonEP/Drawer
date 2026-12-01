@@ -569,6 +569,29 @@ Future<void> showDrawerMenu(
         builder: (sheet, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // The two things made here most often, first and big.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+              child: Row(
+                children: [
+                  _quickAction(
+                    sheet,
+                    Icons.create_new_folder_outlined,
+                    'Add folder',
+                    currentCategory == null
+                        ? null
+                        : () {
+                            final f = store.createFolder(currentCategory);
+                            openFolder(root, store, f.id);
+                          },
+                  ),
+                  _quickAction(sheet, Icons.add_circle_outline, 'Add category', () async {
+                    final id = await addCategory(root, store);
+                    if (id != null) openCategory(id);
+                  }),
+                ],
+              ),
+            ),
             _section(sheet, 'Sorting'),
             for (final m in SortMode.values)
               ListTile(
@@ -578,15 +601,6 @@ Future<void> showDrawerMenu(
                 onTap: () => store.setSort(m),
               ),
             const Divider(),
-            if (currentCategory != null)
-              _action(sheet, Icons.create_new_folder_outlined, 'Add folder', () {
-                final f = store.createFolder(currentCategory);
-                openFolder(root, store, f.id);
-              }),
-            _action(sheet, Icons.add_circle_outline, 'Add category', () async {
-              final id = await addCategory(root, store);
-              if (id != null) openCategory(id);
-            }),
             _action(sheet, Icons.category_outlined, 'Edit categories', () {
               Navigator.of(root)
                   .push(MaterialPageRoute<void>(builder: (_) => EditCategoriesPage(store: store)));
@@ -697,6 +711,30 @@ Future<void> showDrawerMenu(
     ],
   );
 }
+
+/// A big button with its icon above its label, for the top of the menu. It closes the menu,
+/// then runs [action]; without one, it is greyed out.
+Widget _quickAction(BuildContext sheet, IconData icon, String label, VoidCallback? action) => Expanded(
+  child: Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    child: FilledButton.tonal(
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      onPressed: action == null
+          ? null
+          : () {
+              Navigator.pop(sheet);
+              action();
+            },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [Icon(icon), const SizedBox(height: 6), Text(label)],
+      ),
+    ),
+  ),
+);
 
 Widget _section(BuildContext context, String title) => Padding(
   padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),

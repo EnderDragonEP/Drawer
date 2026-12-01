@@ -235,6 +235,18 @@ void main() {
     expect(find.text('App info'), findsOneWidget); // lifted without moving: it stays
   });
 
+  testWidgets('Add folder in the menu opens a new, empty folder', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add folder'));
+    await tester.pumpAndSettle();
+    expect(find.text('This folder is empty'), findsOneWidget);
+    expect(store.folders.values.single.category, 'phone');
+  });
+
   testWidgets('category names show in the bar only when turned on', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));
@@ -253,6 +265,13 @@ void main() {
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
     expect(find.text('Add category'), findsOneWidget);
+    // Add folder and Add category come first, side by side.
+    final sorting = tester.getTopLeft(find.text('Sorting')).dy;
+    final addFolder = tester.getTopLeft(find.text('Add folder'));
+    final addCategory = tester.getTopLeft(find.text('Add category'));
+    expect(addFolder.dy, lessThan(sorting));
+    expect(addFolder.dy, addCategory.dy);
+    expect(addFolder.dx, lessThan(addCategory.dx));
     await tester.tap(find.text('By install time'));
     await tester.pumpAndSettle();
     expect(store.sort, SortMode.install);
