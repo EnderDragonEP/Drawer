@@ -215,6 +215,37 @@ class DrawerStore extends ChangeNotifier {
 
   // ---- Installed apps ----
 
+  /// Android's app list from last time, beside the state file. Listing apps takes Android a
+  /// second or more (it loads every app's label), so the drawer starts with this one.
+  File? get _appsFile => file == null ? null : File('${file!.parent.path}/apps.json');
+  String? _appsJson;
+
+  /// Shows the apps from last time, if there is a list.
+  Future<void> loadCachedApps() async {
+    final f = _appsFile;
+    if (f == null || !f.existsSync()) return;
+    try {
+      final json = await f.readAsString();
+      final list = [for (final m in jsonDecode(json) as List) AppInfo.fromMap(m as Map)];
+      _appsJson = json;
+      setApps(list);
+    } catch (e) {
+      debugPrint('Could not read ${f.path}: $e');
+    }
+  }
+
+  /// Keeps Android's current app list for the next start (written only when it changed).
+  Future<void> cacheApps(List<AppInfo> list) async {
+    final f = _appsFile;
+    if (f == null) return;
+    final json = jsonEncode([for (final a in list) a.toMap()]);
+    if (json == _appsJson) return;
+    _appsJson = json;
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsString(json);
+    await tmp.rename(f.path);
+  }
+
   /// Takes Android's current app list and sorts any app it has not seen into a category.
   ///
   /// Apps that disappear keep their place (category, folder, order), so an app that is

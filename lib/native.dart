@@ -45,6 +45,17 @@ class AppInfo {
     profile: m['profile'] as int?,
     paused: (m['paused'] as bool?) ?? false,
   );
+
+  Map<String, Object?> toMap() => {
+    'component': component,
+    'package': package,
+    'label': label,
+    'category': androidCategory,
+    'system': system,
+    'installed': installed,
+    'profile': profile,
+    'paused': paused,
+  };
 }
 
 /// The Kotlin side (MainActivity.kt, Apps.kt).

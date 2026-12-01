@@ -23,6 +23,7 @@ Future<void> main() async {
 
   final store = DrawerStore(file: File('${await Native.dataDir()}/drawer.json'));
   await store.load();
+  await store.loadCachedApps();
   runApp(DrawerApp(store: store));
 }
 

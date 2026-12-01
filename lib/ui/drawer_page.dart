@@ -38,6 +38,8 @@ class _DrawerPageState extends State<DrawerPage> {
     super.initState();
     store.addListener(_onStore);
     IconCache.instance.onColor = store.iconColorsChanged;
+    // Apps from last time are already in the store: show them now, refresh behind.
+    _sync();
     _loadApps();
     _changes = Native.packageChanges.listen((package) {
       if (package != null) IconCache.instance.forget(package);
@@ -59,7 +61,9 @@ class _DrawerPageState extends State<DrawerPage> {
 
   Future<void> _loadApps() async {
     try {
-      store.setApps(await Native.getApps());
+      final apps = await Native.getApps();
+      store.setApps(apps);
+      store.cacheApps(apps);
     } catch (e) {
       debugPrint('Could not list apps: $e');
     }
@@ -75,8 +79,10 @@ class _DrawerPageState extends State<DrawerPage> {
     return i < 0 ? 0 : i;
   }
 
+  void _onStore() => setState(_sync);
+
   /// Keeps the same category on screen when categories are added, removed or reordered.
-  void _onStore() {
+  void _sync() {
     final cats = store.categories;
     if (cats.isEmpty) return;
     if (store.category(_current ?? '') == null) {
@@ -93,7 +99,6 @@ class _DrawerPageState extends State<DrawerPage> {
         });
       }
     }
-    setState(() {});
   }
 
   void _openCategory(String id) {
@@ -148,7 +153,9 @@ class _DrawerPageState extends State<DrawerPage> {
         _searching ? _closeSearch() : _closeLetter();
       },
       child: Scaffold(
-        backgroundColor: Colors.black.withValues(alpha: 0.55),
+        // The dim over the wallpaper is the window's own background (styles.xml), so it is
+        // there before Flutter draws.
+        backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: true,
         body: SafeArea(
           child: Column(

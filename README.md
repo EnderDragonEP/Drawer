@@ -14,6 +14,9 @@ plugins: the native side is one Kotlin file.
   long press it to rename it, change its icon or remove it. **⋮ › Add category** adds one.
   Swipe sideways on the grid to move to the next or previous category.
 - The drawer is drawn over your wallpaper and opens on the last category you used.
+- Back leaves it running in the background, so it opens again at once. When it does have to
+  start, it shows the app list from last time right away, and refreshes it from Android
+  behind the scenes (`apps.json`, beside `drawer.json`).
 
 ## Auto sorting
 

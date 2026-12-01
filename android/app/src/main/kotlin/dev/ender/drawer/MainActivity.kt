@@ -1,6 +1,8 @@
 package dev.ender.drawer
 
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
@@ -17,7 +19,7 @@ import kotlin.math.ceil
  * Dart.
  */
 class MainActivity : FlutterActivity() {
-    private val io = Executors.newFixedThreadPool(2)
+    private val io = Executors.newFixedThreadPool(4)
     private val main = Handler(Looper.getMainLooper())
     private val apps by lazy { Apps(this) }
     private var stopWatching: (() -> Unit)? = null
@@ -25,6 +27,20 @@ class MainActivity : FlutterActivity() {
 
     // Draw over the wallpaper, like a launcher's app page.
     override fun getBackgroundMode() = BackgroundMode.transparent
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Transparent mode clears the window's background; put the theme's dim back, so the
+        // wallpaper is dimmed from the moment the drawer opens, before Flutter draws.
+        window.setBackgroundDrawable(ColorDrawable(getColor(R.color.scrim)))
+    }
+
+    // Back on the App page (and swiping it closed) leaves the drawer running in the
+    // background rather than closing it, so it opens again at once.
+    override fun popSystemNavigator(): Boolean {
+        moveTaskToBack(true)
+        return true
+    }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)

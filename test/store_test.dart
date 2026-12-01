@@ -141,6 +141,30 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('the next start shows the apps from last time before Android lists them', () async {
+    final dir = await Directory.systemTemp.createTemp('drawer_test');
+    final file = File('${dir.path}/drawer.json');
+    final work = AppInfo(
+      component: 'com.tencent.mm/com.tencent.mm.Main@10',
+      package: 'com.tencent.mm',
+      label: 'WeChat',
+      profile: 10,
+      paused: true,
+    );
+    final first = DrawerStore(file: file)..setApps([chrome, whatsapp, work]);
+    await first.cacheApps(first.apps.values.toList());
+    await file.writeAsString(jsonEncode(first.toJson()));
+
+    final next = DrawerStore(file: file);
+    await next.load();
+    await next.loadCachedApps();
+    expect(next.loaded, isTrue);
+    expect(labels(next, 'phone'), ['WeChat', 'WhatsApp']);
+    final cached = next.apps[work.component]!;
+    expect([cached.profile, cached.paused], [10, true]);
+    await dir.delete(recursive: true);
+  });
+
   test('saves and loads', () async {
     final dir = await Directory.systemTemp.createTemp('drawer_test');
     final file = File('${dir.path}/drawer.json');

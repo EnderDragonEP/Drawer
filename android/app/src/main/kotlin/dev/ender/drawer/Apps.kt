@@ -23,6 +23,7 @@ import android.os.UserManager
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.stream.Collectors
 
 /**
  * Launchable apps in every profile Drawer can see: the one it runs in, and others of the same
@@ -46,7 +47,8 @@ class Apps(private val activity: Activity) {
         } catch (e: SecurityException) {
             emptyList()
         }
-        activities
+        // In parallel: loading each app's label from its resources is the slow part.
+        activities.parallelStream()
             .filter { user != me || it.componentName.packageName != activity.packageName }
             .map { info ->
                 val app = info.applicationInfo
@@ -61,6 +63,7 @@ class Apps(private val activity: Activity) {
                     "paused" to paused,
                 )
             }
+            .collect(Collectors.toList())
     }
 
     /** 4 bytes of the icon's main colour (ARGB), then the PNG. Cached on disk. */
