@@ -118,11 +118,9 @@ void main() {
     expect(find.text('C'), findsNothing);
   });
 
-  testWidgets('Move icons down leaves the top of the grid empty', (tester) async {
+  testWidgets('Move icons down puts a short category at the bottom', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));
-    await tester.pumpAndSettle();
-    store.setStackFromBottom(false); // so the row would otherwise be at the top
     await tester.pumpAndSettle();
     expect(store.moveIconsDown, isTrue);
     final down = tester.getTopLeft(find.text('WhatsApp')).dy;
@@ -130,7 +128,29 @@ void main() {
     await tester.pumpAndSettle();
     final up = tester.getTopLeft(find.text('WhatsApp')).dy;
     // The test screen is 600 high; the grid area is most of it.
-    expect(down - up, greaterThan(100));
+    expect(down - up, greaterThan(200));
+  });
+
+  testWidgets('Stack apps from bottom puts the first row at the bottom', (tester) async {
+    final store = DrawerStore()..columns = 3;
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    store.setApps([
+      for (var i = 0; i < 5; i++)
+        AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+    ]);
+    await tester.pumpAndSettle();
+    double y(String label) => tester.getTopLeft(find.text(label)).dy;
+    double x(String label) => tester.getTopLeft(find.text(label)).dx;
+    expect(store.stackFromBottom, isFalse); // as in Smart Launcher
+    expect(y('Chat 0'), lessThan(y('Chat 3'))); // first row on top
+
+    store.setStackFromBottom(true);
+    await tester.pumpAndSettle();
+    expect(y('Chat 0'), greaterThan(y('Chat 3'))); // first row at the bottom
+    expect(y('Chat 0'), y('Chat 2'));
+    expect(x('Chat 0'), lessThan(x('Chat 1'))); // each row still reads left to right
+    expect(x('Chat 3'), x('Chat 0')); // the short row starts on the left
   });
 
   group('pulling the drawer down closes it', () {
@@ -320,7 +340,7 @@ void main() {
     expect(label.style!.shadows!.every((s) => s.blurRadius == 0), isTrue);
 
     final grid = tester.renderObject<RenderRepaintBoundary>(
-      find.ancestor(of: find.byType(Wrap).first, matching: find.byType(RepaintBoundary)).first,
+      find.ancestor(of: find.text('Chat 1'), matching: find.byType(RepaintBoundary)).first,
     );
     grid.debugResetMetrics();
     await tester.drag(find.text('Chat 1'), const Offset(0, -300));

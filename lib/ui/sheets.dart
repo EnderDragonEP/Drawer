@@ -766,7 +766,7 @@ Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
             SwitchListTile(
               secondary: const Icon(Icons.vertical_align_bottom),
               title: const Text('Stack apps from bottom'),
-              subtitle: const Text('Categories with few apps sit at the bottom'),
+              subtitle: const Text('The first apps are in the bottom row, and the rows fill upwards'),
               value: store.stackFromBottom,
               onChanged: store.setStackFromBottom,
             ),

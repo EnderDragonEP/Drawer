@@ -7,10 +7,10 @@ plugins: the native side is one Kotlin file.
 
 - **Top bar:** the current category's name (long press it to edit the category), search, and
   the ⋮ menu.
-- **Grid:** the category's apps and folders. Two settings bring them closer to your thumb,
-  both on by default. **Move icons down** leaves the top quarter of the grid empty, so even
-  long categories stay within reach. **Stack apps from bottom** puts categories with few apps
-  at the bottom.
+- **Grid:** the category's apps and folders. Two settings work as in Smart Launcher. **Move
+  icons down** (on by default) puts a category that doesn't fill the screen at the bottom,
+  near your thumb. **Stack apps from bottom** (off by default) mirrors the grid: the first row
+  is at the bottom and the rows fill upward.
 - **Category bar:** a row of category icons at the bottom (or a column on the left or right,
   in ⋮ › Settings › Category bar position). Tap one to open it,
   long press it to rename it, change its icon or remove it. **⋮ › Add category** adds one.

@@ -131,9 +131,12 @@ class DrawerStore extends ChangeNotifier {
   // ---- Settings ----
   int columns = 4;
   BarPosition barPosition = BarPosition.bottom;
-  bool stackFromBottom = true;
 
-  /// Leave the top of the grid empty, so icons are closer to the thumb.
+  /// As Smart Launcher: the grid's rows are mirrored, the first one at the bottom.
+  bool stackFromBottom = false;
+
+  /// As Smart Launcher: a category that does not fill the screen sits at the bottom, closer
+  /// to the thumb, instead of at the top.
   bool moveIconsDown = true;
   bool showLabels = true;
 
@@ -182,7 +185,8 @@ class DrawerStore extends ChangeNotifier {
         BarPosition.values.asNameMap()[j['barPosition']] ??
         // Before there was a choice, the bar was on the right, or on the left if asked.
         (j['barOnLeft'] == true ? BarPosition.left : BarPosition.bottom);
-    stackFromBottom = (j['stackFromBottom'] as bool?) ?? true;
+    // A new key: "stackFromBottom" used to mean what Move icons down does now.
+    stackFromBottom = (j['reverseRows'] as bool?) ?? false;
     moveIconsDown = (j['moveIconsDown'] as bool?) ?? true;
     showLabels = (j['showLabels'] as bool?) ?? true;
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
@@ -203,7 +207,7 @@ class DrawerStore extends ChangeNotifier {
     'last': lastCategory,
     'columns': columns,
     'barPosition': barPosition.name,
-    'stackFromBottom': stackFromBottom,
+    'reverseRows': stackFromBottom,
     'moveIconsDown': moveIconsDown,
     'showLabels': showLabels,
     'categoryLabels': categoryLabels,

@@ -307,8 +307,9 @@ class _TileBody extends StatelessWidget {
 }
 
 /// Lays tiles out in rows of [columns]. With [fill], the grid takes the whole height and
-/// scrolls, and [stackFromBottom] keeps short grids at the bottom, near the thumb. With
-/// [moveDown], the top quarter is left empty, so even long grids stay within reach.
+/// scrolls; [moveDown] then puts a grid that does not fill it at the bottom, near the thumb
+/// (else at the top). [stackFromBottom] mirrors the rows, as Smart Launcher does: the first
+/// row is the bottom one, and a long grid starts scrolled to it.
 class ItemGrid extends StatelessWidget {
   const ItemGrid({
     super.key,
@@ -329,32 +330,40 @@ class ItemGrid extends StatelessWidget {
   final bool moveDown;
   final EdgeInsets padding;
 
-  /// How much of the height [moveDown] leaves empty.
-  static const movedDown = 0.25;
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
         final width = ((box.maxWidth - padding.horizontal) / columns).floorToDouble();
+        final rows = [
+          for (var start = 0; start < count; start += columns)
+            SizedBox(
+              width: width * columns,
+              child: Row(
+                children: [
+                  for (var i = start; i < start + columns && i < count; i++) tileBuilder(context, i, width),
+                ],
+              ),
+            ),
+        ];
         // Its own layer: scrolling then moves the painted grid instead of painting every tile
         // again on every frame (a SingleChildScrollView does not do this on its own).
-        final wrap = RepaintBoundary(
-          child: Wrap(children: [for (var i = 0; i < count; i++) tileBuilder(context, i, width)]),
+        final grid = RepaintBoundary(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: stackFromBottom ? rows.reversed.toList() : rows,
+          ),
         );
-        if (!fill) return SingleChildScrollView(padding: padding, child: wrap);
-        // Space that does not scroll, so icons never go up into it.
-        final top = moveDown ? (box.maxHeight * movedDown).floorToDouble() : 0.0;
-        return Padding(
-          padding: EdgeInsets.only(top: top),
-          child: SingleChildScrollView(
-            padding: padding,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight - top - padding.vertical),
-              child: Column(
-                mainAxisAlignment: stackFromBottom ? MainAxisAlignment.end : MainAxisAlignment.start,
-                children: [wrap],
-              ),
+        if (!fill) return SingleChildScrollView(padding: padding, child: grid);
+        return SingleChildScrollView(
+          // Reversed, a long grid starts at its end: the bottom, where the first row is.
+          reverse: stackFromBottom,
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight - padding.vertical),
+            child: Column(
+              mainAxisAlignment: moveDown ? MainAxisAlignment.end : MainAxisAlignment.start,
+              children: [grid],
             ),
           ),
         );
