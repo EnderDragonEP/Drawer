@@ -115,8 +115,11 @@ class DragPayload {
   bool get isFolder => key.startsWith('folder:');
 }
 
-/// Where the last drag started, to tell a long press (menu) from a drag (move).
-Offset _dragStart = Offset.zero;
+/// Where the finger went down on a tile, to tell a finger held still (menu) from a drag.
+Offset _downAt = Offset.zero;
+
+/// The menu a long press opened while the finger is still down; null when none.
+MenuHold? _held;
 
 /// A tile in a grid: tap to open, long press for its menu, long press and drag to move.
 class ItemTile extends StatelessWidget {
@@ -175,26 +178,38 @@ class ItemTile extends StatelessWidget {
             ),
           ),
           childWhenDragging: Opacity(opacity: 0.25, child: body),
+          // The menu opens as soon as the long press is recognised, finger still down. It stays
+          // open when the finger lifts; moving the finger closes it and drags the item.
           onDragStarted: () {
-            final box = ctx.findRenderObject() as RenderBox?;
-            _dragStart = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+            _held = MenuHold();
+            _menu(ctx, hold: _held);
           },
-          onDragEnd: (d) {
-            if (!d.wasAccepted && (d.offset - _dragStart).distance < 16 && ctx.mounted) _menu(ctx);
+          onDragUpdate: (d) {
+            if (_held != null && (d.globalPosition - _downAt).distance > 20) {
+              _held!.cancel();
+              _held = null;
+            }
           },
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _open(ctx),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              decoration: BoxDecoration(
-                color: hovering ? Colors.white.withValues(alpha: intoFolder ? 0.25 : 0.1) : null,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: AnimatedScale(
+          onDragEnd: (_) {
+            _held?.release();
+            _held = null;
+          },
+          child: Listener(
+            onPointerDown: (e) => _downAt = e.position,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _open(ctx),
+              child: AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
-                scale: intoFolder ? 1.12 : 1,
-                child: body,
+                decoration: BoxDecoration(
+                  color: hovering ? Colors.white.withValues(alpha: intoFolder ? 0.25 : 0.1) : null,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: AnimatedScale(
+                  duration: const Duration(milliseconds: 120),
+                  scale: intoFolder ? 1.12 : 1,
+                  child: body,
+                ),
               ),
             ),
           ),
@@ -233,12 +248,12 @@ class ItemTile extends StatelessWidget {
     }
   }
 
-  void _menu(BuildContext ctx) {
+  void _menu(BuildContext ctx, {MenuHold? hold}) {
     switch (item) {
       case AppItem(:final app):
-        showAppMenu(ctx, store, app);
+        showAppMenu(ctx, store, app, hold: hold);
       case FolderItem(:final folder):
-        showFolderMenu(ctx, store, folder.id);
+        showFolderMenu(ctx, store, folder.id, hold: hold);
     }
   }
 

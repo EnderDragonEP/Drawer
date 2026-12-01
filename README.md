@@ -98,7 +98,9 @@ A private space (Android 15) is not listed: Android shows it only to the default
 
 ## Other
 
-- Long press an app for its package name and version, and for: Hide, App info and Uninstall. **⋮ › Hidden apps** shows hidden
+- Long press an app for its package name and version, and for: Hide, App info and Uninstall.
+  The menu opens while your finger is still down. Lift it and the menu stays; move it and
+  the menu closes so you can drag the icon. **⋮ › Hidden apps** shows hidden
   apps again.
 - Layout settings in ⋮: columns, where the category bar is, stacking from the bottom, icon
   labels, and category names in the bar (Categories label, off by default).

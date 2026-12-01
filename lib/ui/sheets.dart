@@ -30,22 +30,130 @@ Widget _action(BuildContext sheet, IconData icon, String label, VoidCallback act
   },
 );
 
-Future<T?> _sheet<T>(BuildContext context, List<Widget> Function(BuildContext) children) {
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (sheet) => ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.8),
-      child: SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: 8),
-          children: children(sheet),
-        ),
-      ),
+/// Opens a bottom sheet. With [hold], it is a long press menu opened while the finger is
+/// still down (see [MenuHold]).
+Future<T?> _sheet<T>(BuildContext context, List<Widget> Function(BuildContext) children, {MenuHold? hold}) {
+  final navigator = Navigator.of(context);
+  Widget content(BuildContext sheet) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.8),
+    child: SafeArea(
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 8), children: children(sheet)),
     ),
   );
+  ModalBottomSheetRoute<T> route([AnimationController? shown]) => ModalBottomSheetRoute<T>(
+    isScrollControlled: true,
+    showDragHandle: true,
+    barrierLabel: MaterialLocalizations.of(context).scrimLabel,
+    capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
+    transitionAnimationController: shown,
+    builder: content,
+  );
+  if (hold == null) return navigator.push(route());
+
+  // Pushing a route cancels every pointer that is down, which would end the drag: until the
+  // finger lifts, the menu is drawn straight on the overlay, and ignores touches.
+  final preview = GlobalKey<_HeldSheetState>();
+  final entry = OverlayEntry(
+    builder: (_) => _HeldSheet(
+      key: preview,
+      child: Builder(builder: content),
+    ),
+  );
+  navigator.overlay!.insert(entry);
+  hold._cancel = () {
+    final state = preview.currentState;
+    state == null ? entry.remove() : state.close().whenComplete(entry.remove);
+  };
+  hold._release = () {
+    // The real menu takes over, already open, in the same frame.
+    final shown = AnimationController(
+      vsync: navigator,
+      duration: const Duration(milliseconds: 250),
+      value: 1,
+    );
+    shown.addStatusListener((s) {
+      if (s == AnimationStatus.dismissed) Future<void>.delayed(Duration.zero, shown.dispose);
+    });
+    navigator.push(route(shown));
+    entry.remove();
+  };
+  return Future.value();
+}
+
+/// A long press menu opened with the finger still down. It shows at once; [cancel] closes it
+/// when the finger moves on to drag the item, and [release] keeps it open when the finger
+/// lifts without moving.
+class MenuHold {
+  VoidCallback? _cancel;
+  VoidCallback? _release;
+  bool _done = false;
+
+  void cancel() {
+    if (_done) return;
+    _done = true;
+    _cancel?.call();
+  }
+
+  void release() {
+    if (_done) return;
+    _done = true;
+    _release?.call();
+  }
+}
+
+/// The menu while the finger is down: looks like the bottom sheet that replaces it.
+class _HeldSheet extends StatefulWidget {
+  const _HeldSheet({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_HeldSheet> createState() => _HeldSheetState();
+}
+
+class _HeldSheetState extends State<_HeldSheet> with SingleTickerProviderStateMixin {
+  late final _shown = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+    reverseDuration: const Duration(milliseconds: 150),
+  )..forward();
+
+  TickerFuture close() => _shown.reverse();
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curve = CurvedAnimation(parent: _shown, curve: Curves.easeOutCubic);
+    final barrier = Theme.of(context).bottomSheetTheme.modalBarrierColor ?? Colors.black54;
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FadeTransition(
+              opacity: _shown,
+              child: ColoredBox(color: barrier),
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(curve),
+              child: BottomSheet(
+                onClosing: () {},
+                enableDrag: false,
+                showDragHandle: true,
+                builder: (_) => widget.child,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ---- Small dialogs -------------------------------------------------------------------------
@@ -195,7 +303,7 @@ Future<String?> pickIcon(BuildContext context) {
 
 // ---- Item menus (long press) ---------------------------------------------------------------
 
-Future<void> showAppMenu(BuildContext context, DrawerStore store, AppInfo app) {
+Future<void> showAppMenu(BuildContext context, DrawerStore store, AppInfo app, {MenuHold? hold}) {
   final root = _stable(context);
   final folder = store.folderOf(app.component);
   final category = store.category(store.categoryOf(app.component) ?? '');
@@ -246,6 +354,7 @@ Future<void> showAppMenu(BuildContext context, DrawerStore store, AppInfo app) {
       if (!app.system)
         _action(sheet, Icons.delete_outline, 'Uninstall', () => Native.uninstall(app.component)),
     ],
+    hold: hold,
   );
 }
 
@@ -284,7 +393,7 @@ Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) asy
   store.createFolder(categoryId, name: name.trim().isEmpty ? 'Folder' : name.trim(), apps: [app.component]);
 }
 
-Future<void> showFolderMenu(BuildContext context, DrawerStore store, String folderId) {
+Future<void> showFolderMenu(BuildContext context, DrawerStore store, String folderId, {MenuHold? hold}) {
   final root = _stable(context);
   final folder = store.folders[folderId]!;
   return _sheet(
@@ -311,6 +420,7 @@ Future<void> showFolderMenu(BuildContext context, DrawerStore store, String fold
         () => store.ungroup(folderId),
       ),
     ],
+    hold: hold,
   );
 }
 

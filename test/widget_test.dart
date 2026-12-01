@@ -203,6 +203,38 @@ void main() {
     expect(find.text('App info'), findsOneWidget);
   });
 
+  testWidgets('the long press menu opens while the finger is down; dragging closes it', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+    const hold = Duration(milliseconds: 600); // longer than a long press
+
+    final drag = await tester.startGesture(tester.getCenter(find.text('WhatsApp')));
+    await tester.pump(hold);
+    await tester.pumpAndSettle();
+    expect(find.text('App info'), findsOneWidget); // finger still down
+    await drag.moveBy(const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(find.text('App info'), findsNothing); // dragging the icon instead
+    await drag.moveTo(tester.getCenter(find.byIcon(Icons.public))); // Internet, in the bar
+    await tester.pumpAndSettle();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(store.categoryOf('com.whatsapp/.Main'), 'internet');
+    await tester.tap(find.byIcon(Icons.call_outlined)); // back to Communication
+    await tester.pumpAndSettle();
+    store.moveToCategory('com.whatsapp/.Main', 'phone');
+    await tester.pumpAndSettle();
+
+    final still = await tester.startGesture(tester.getCenter(find.text('WhatsApp')));
+    await tester.pump(hold);
+    await still.up();
+    await tester.pumpAndSettle();
+    expect(find.text('App info'), findsOneWidget); // lifted without moving: it stays
+  });
+
   testWidgets('category names show in the bar only when turned on', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));
