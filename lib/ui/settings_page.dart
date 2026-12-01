@@ -419,6 +419,12 @@ class AppearancePage extends StatelessWidget {
                 ),
                 if (a.wallpaper != null && a.blur) _BlurStrength(store: store),
                 toggle('Dark Appearance Dims Wallpaper', a.dimInDark, (v) => set(a.copyWith(dimInDark: v))),
+                toggle(
+                  'Ask when the wallpaper changes',
+                  a.askOnWallpaperChange,
+                  (v) => set(a.copyWith(askOnWallpaperChange: v)),
+                  description: 'Offer to capture the new wallpaper whenever a change is detected',
+                ),
               ],
             ),
             section(
@@ -632,6 +638,27 @@ Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
     }
   } finally {
     capturingWallpaper = false;
+  }
+}
+
+/// Asks, as Smart Launcher does, whether to capture the wallpaper again: it changed since
+/// its picture was taken. "Don't ask again" turns off Ask when the wallpaper changes.
+Future<void> offerWallpaperCapture(BuildContext context, DrawerStore store) async {
+  final root = Navigator.of(context).context;
+  final answer = await GlassDialog.show<String>(
+    context: root,
+    title: 'Your wallpaper changed',
+    message: 'Capture the new one, so the glass shows it?',
+    actions: [
+      GlassDialogAction(label: "Don't ask again", onPressed: () => Navigator.pop(root, 'never')),
+      GlassDialogAction(label: 'Not now', onPressed: () => Navigator.pop(root)),
+      GlassDialogAction(label: 'Capture', isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
+    ],
+  );
+  if (answer == 'never') {
+    store.setAppearance(store.appearance.copyWith(askOnWallpaperChange: false));
+  } else if (answer == 'capture' && root.mounted) {
+    await captureWallpaper(root, store);
   }
 }
 

@@ -860,5 +860,77 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     });
+
+    DrawerStore captured() => DrawerStore()
+      ..appearance = const Appearance(
+        wallpaper: '/data/drawer/wallpaper_1.jpg',
+        blurredWallpaper: '/data/drawer/blur_1.png',
+        wallpaperId: 12,
+      );
+
+    Future<void> resume(WidgetTester tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a new wallpaper: asks to capture it, once', (tester) async {
+      wallpaperNow = 12;
+      final store = captured();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      expect(find.text('Your wallpaper changed'), findsNothing); // the same wallpaper
+
+      // Changed while the drawer was away: asked when it comes back.
+      wallpaperNow = 13;
+      await resume(tester);
+      expect(find.text('Your wallpaper changed'), findsOneWidget);
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(captures, 0);
+      await resume(tester);
+      expect(find.text('Your wallpaper changed'), findsNothing); // asked once for this one
+
+      // Another one: asked again; Capture takes the new picture.
+      wallpaperNow = 14;
+      capture = {'wallpaper': '/data/drawer/wallpaper_3.jpg', 'blurred': '/data/drawer/blur_4.png', 'id': 14};
+      await resume(tester);
+      await tester.tap(find.text('Capture'));
+      await tester.pumpAndSettle();
+      expect(captures, 1);
+      expect(store.appearance.wallpaper, '/data/drawer/wallpaper_3.jpg');
+      expect(store.appearance.wallpaperId, 14);
+      await resume(tester);
+      expect(find.text('Your wallpaper changed'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets("asked at start too; Don't ask again turns the question off", (tester) async {
+      wallpaperNow = 13;
+      final store = captured();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      expect(find.text('Your wallpaper changed'), findsOneWidget);
+      await tester.tap(find.text("Don't ask again"));
+      await tester.pumpAndSettle();
+      expect(store.appearance.askOnWallpaperChange, isFalse);
+      wallpaperNow = 14;
+      await resume(tester);
+      expect(find.text('Your wallpaper changed'), findsNothing);
+    });
+
+    testWidgets('never asked without a picture of the wallpaper', (tester) async {
+      wallpaperNow = 13;
+      await tester.pumpWidget(drawer(DrawerStore()));
+      await tester.pumpAndSettle();
+      await resume(tester);
+      expect(find.text('Your wallpaper changed'), findsNothing);
+    });
   });
 }

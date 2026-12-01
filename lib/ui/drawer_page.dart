@@ -11,6 +11,7 @@ import '../categories.dart';
 import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
+import 'settings_page.dart';
 import 'sheets.dart';
 import 'tiles.dart';
 
@@ -99,6 +100,30 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _settle.stop();
       _pull.value = 0;
+    } else if (state == AppLifecycleState.resumed) {
+      _checkWallpaper();
+    }
+  }
+
+  /// The wallpaper already asked about, so each change is asked about once.
+  int? _askedWallpaper;
+  bool _checkingWallpaper = false;
+
+  /// As Smart Launcher: when the wallpaper changed since its picture was taken, offer to
+  /// capture the new one.
+  Future<void> _checkWallpaper() async {
+    final a = store.appearance;
+    if (_checkingWallpaper || capturingWallpaper || !a.askOnWallpaperChange) return;
+    if (a.wallpaper == null || a.wallpaperId == null) return;
+    _checkingWallpaper = true;
+    try {
+      final id = await Native.wallpaperId().catchError((Object _) => null);
+      if (id == null || id == store.appearance.wallpaperId || id == _askedWallpaper) return;
+      if (!mounted || capturingWallpaper) return;
+      _askedWallpaper = id;
+      await offerWallpaperCapture(context, store);
+    } finally {
+      _checkingWallpaper = false;
     }
   }
 
@@ -111,6 +136,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     // Apps from last time are already in the store: show them now, refresh behind.
     _sync();
     _loadApps();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkWallpaper());
     _changes = Native.packageChanges.listen((package) {
       if (package != null) {
         IconCache.instance.forget(package);
