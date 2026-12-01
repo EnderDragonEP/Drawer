@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 Map<String, Object> app(String package, String label) => {
   'component': '$package/.Main',
@@ -20,11 +19,8 @@ Map<String, Object> app(String package, String label) => {
   'category': -1,
 };
 
-/// The app as main() runs it, with Liquid Glass following its light or dark theme.
-Widget drawer(DrawerStore store) => LiquidGlassWidgets.wrap(
-  brightnessResolver: Theme.maybeBrightnessOf,
-  child: DrawerApp(store: store),
-);
+/// The app as main() runs it.
+Widget drawer(DrawerStore store) => drawerRoot(store);
 
 /// Scrolls the Settings page on top until [f] is on screen.
 Future<void> reveal(WidgetTester tester, Finder f) async {
@@ -584,18 +580,21 @@ void main() {
     await tester.drag(slider, const Offset(600, 0));
     await tester.pumpAndSettle();
     expect(store.appearance.tint, tintTinted);
-    expect(GlassTheme.of(tester.element(slider)).data.dark.settings!.glassColor, const Color(0x8C1C1C1E));
-    await tester.drag(slider, const Offset(-900, 0));
+    // The glass the app's widgets get.
+    GlassLookScope look([Finder? at]) =>
+        tester.element(at ?? slider).dependOnInheritedWidgetOfExactType<GlassLookScope>()!;
+    expect(look().tint, tintTinted);
+    // By its thumb, now at the right end: as on iOS, the track itself does not take a drag.
+    final track = tester.getRect(slider);
+    await tester.dragFrom(Offset(track.right - 22, track.center.dy), const Offset(-900, 0));
     await tester.pumpAndSettle();
     expect(store.appearance.tint, tintClear);
-    expect(GlassTheme.of(tester.element(slider)).data.dark.settings!.glassColor!.a, lessThan(0.05));
+    expect(look().tint, tintClear);
     await reveal(tester, find.text('Fast'));
     await tester.tap(find.text('Fast'));
     await tester.pumpAndSettle();
     expect(store.appearance.level, GlassLevel.fast);
-    // The glass theme the app's widgets get.
-    final theme = GlassTheme.of(tester.element(find.text('Fast')));
-    expect(theme.data.dark.quality, GlassQuality.minimal);
+    expect(look(find.text('Fast')).level, GlassLevel.fast);
 
     // Back on the App page: white labels, and Android tones the wallpaper down for dark.
     await back(tester);
@@ -719,7 +718,7 @@ void main() {
     await tester.tap(find.text('Blur'));
     await tester.pumpAndSettle();
     expect(store.appearance.blur, isTrue);
-    final strength = find.byType(GlassSlider);
+    final strength = find.byType(CupertinoSlider).last;
     await reveal(tester, strength);
     await tester.drag(strength, const Offset(60, 0));
     await tester.pumpAndSettle();

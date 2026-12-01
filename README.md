@@ -1,8 +1,8 @@
 # Drawer
 
 An app drawer that works like Smart Launcher 6's App page, in Flutter, with an iOS-style
-Liquid Glass look ([liquid_glass_widgets](https://pub.dev/packages/liquid_glass_widgets)).
-Android only, no plugins: the native side is a few Kotlin files.
+Liquid Glass look of its own (`lib/ui/glass.dart`). Android only, with no plugins and no
+packages but Flutter's: the native side is a few Kotlin files.
 
 ## Layout and flow
 
@@ -95,9 +95,9 @@ explains what its tables mean.
 
 ## Appearance (Liquid Glass)
 
-The bars, buttons, menus, sheets, dialogs and folders are Liquid Glass, as on iOS 26: glass
-that bends and blurs what is behind it, with sheets and dialogs, grouped settings lists,
-switches, sliders and toasts to match. **⋯ › Settings › Appearance** is laid out like iOS's
+The bars, buttons, menus, sheets, dialogs, toasts and folders are Liquid Glass, as on iOS 26:
+glass that bends and blurs what is behind it, and turns light or dark with it. Settings are
+solid pages with grouped lists, switches, sliders and segmented controls, as iOS's. **⋯ › Settings › Appearance** is laid out like iOS's
 Display & Brightness:
 - **Appearance:** Light or Dark (with a small picture of each), or **Automatic**, which
   follows the phone. Text, icons, glass and Settings follow it.
@@ -130,11 +130,9 @@ Display & Brightness:
   with the picture. When the drawer starts or comes back and the wallpaper is a different
   one, it asks, once for each new wallpaper, whether to capture it, as Smart Launcher does.
   **Don't ask again** turns this off.
-- **Glass quality:** Best (the full glass), Balanced or Fast (lighter glass for slower
-  phones). Best needs a picture of the wallpaper: its glass bends what Flutter drew behind it
-  and is opaque where that is nothing, so without a picture it would be a grey slab over the
-  real wallpaper. Without one, Best draws as Balanced, whose glass the real wallpaper shows
-  through.
+- **Glass quality:** Best bends the wallpaper at the edges of the glass, as a lens. Balanced
+  does not. Fast also leaves what is behind menus, sheets and folders unblurred, for slower
+  phones.
 
 `WallpaperCapture.kt` captures the wallpaper (the capture runs in a foreground service, as
 Android 14 requires), and `WallpaperPicture.kt` keeps the picture (as big as the screen) and
@@ -196,7 +194,8 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/ui/drawer_page.dart` | The App page: top bar, category pager, category bar, search |
 | `lib/ui/tiles.dart` | Icons, folder icons, draggable tiles, the grid |
 | `lib/ui/folder_view.dart` | An open folder |
-| `lib/appearance.dart` | The appearance settings, the Liquid Glass theme they make, and the text colours |
+| `lib/appearance.dart` | The appearance settings, the app's themes, and the colours of text and of what is on glass |
+| `lib/ui/glass.dart`, `shaders/glass.frag` | The Liquid Glass: over the wallpaper's picture (a shader), and over anything else (a blur) |
 | `lib/ui/popup.dart` | The long press popup next to an icon, and the glass of menus and folders |
 | `lib/ui/sheets.dart` | Menus, sheets, dialogs, toasts, pickers and the quick menu |
 | `lib/ui/settings_page.dart` | Settings, Appearance, Icon pack and Edit categories pages |
@@ -233,7 +232,7 @@ Each of these was measured (see below); undoing one brings its cost back.
   copy of it is made once, and each glass surface (title bar buttons, index strip, category
   bar, search field) draws its part of the copy through a shader: bent near the edge as a lens
   bends it, under the glass's tint and a rim of light. Reading the screen back instead
-  (Flutter's `BackdropFilter`, which glass packages use) ends the GPU's render pass for every
+  (Flutter's `BackdropFilter`) ends the GPU's render pass for every
   surface and saves and reloads the whole screen. A frame of the App page is one render pass.
 - **Glass over anything else blurs what is behind it** (a popup or folder over the icons, the
   sample in Settings): one `BackdropFilter`, for the one such surface there is at a time.
@@ -244,8 +243,12 @@ Each of these was measured (see below); undoing one brings its cost back.
   `FadeTransition`, `AnimatedOpacity`): in a fading layer it sees only what is in the layer, so
   it goes flat grey and pops back when the fade ends. Fade it with `GlassAppear` (`growGlass`
   in `popup.dart`), which fades the glass itself.
-- **Best glass needs a picture of the wallpaper** (`Appearance.quality`): Best's glass paints
-  its body opaque, so over nothing (the real wallpaper is outside Flutter) it is a grey slab.
+- **Without a picture of the wallpaper, glass is its tint and rim alone**: the real wallpaper
+  is drawn by Android behind Flutter's surface, where nothing in Flutter can blur or bend it,
+  and shows through the glass as it is.
+
+The lens in `shaders/glass.frag` is adapted from [backdrop](https://github.com/Kyant0/backdrop)
+by Kyant (Apache License 2.0).
 
 ## Measuring performance (on a computer, with a phone or emulator over adb)
 

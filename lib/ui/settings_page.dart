@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../appearance.dart';
 import '../categories.dart';
 import '../native.dart';
 import '../store.dart';
+import 'glass.dart';
 import 'sheets.dart';
 
 /// Opens Settings: pages as iOS's Settings app.
@@ -85,9 +85,9 @@ class SettingsScaffold extends StatelessWidget {
               top: media.padding.top + 6,
               child: Row(
                 children: [
-                  GlassIconButton(
+                  PageButton(
                     semanticLabel: 'Back',
-                    icon: Icon(CupertinoIcons.chevron_back, color: palette.text),
+                    icon: CupertinoIcons.chevron_back,
                     onPressed: () => Navigator.maybePop(context),
                   ),
                   const Spacer(),
@@ -96,6 +96,38 @@ class SettingsScaffold extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A round button floating over a Settings page (Back, Add): solid, with a soft shadow, as
+/// the page is solid; glass would have nothing behind it worth blurring.
+class PageButton extends StatelessWidget {
+  const PageButton({super.key, required this.icon, required this.onPressed, required this.semanticLabel});
+  final IconData icon;
+  final VoidCallback onPressed;
+  final String semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPressed,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: palette.dark ? const Color(0xFF2C2C2E) : const Color(0xFFFFFFFF),
+            boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 10, offset: Offset(0, 3))],
+          ),
+          child: Icon(icon, size: 22, color: palette.text),
         ),
       ),
     );
@@ -112,7 +144,7 @@ Widget settingIcon(IconData icon, Color color) => Container(
 
 /// A row that opens another page.
 Widget _link(Widget icon, String title, String? value, VoidCallback onTap) => Builder(
-  builder: (context) => GlassListTile(
+  builder: (context) => ListRow(
     leading: icon,
     title: Text(title),
     trailing: Row(
@@ -129,7 +161,7 @@ Widget _link(Widget icon, String title, String? value, VoidCallback onTap) => Bu
             ),
           ),
         const SizedBox(width: 6),
-        GlassListTile.chevron,
+        ListRow.chevron,
       ],
     ),
     onTap: onTap,
@@ -138,11 +170,11 @@ Widget _link(Widget icon, String title, String? value, VoidCallback onTap) => Bu
 
 /// A setting turned on and off with a switch; tapping the row flips it too.
 Widget toggle(String title, bool value, ValueChanged<bool>? onChanged, {String? description, Widget? icon}) =>
-    GlassListTile(
+    ListRow(
       leading: icon,
       title: Text(title),
       subtitle: description == null ? null : Text(description),
-      trailing: GlassSwitch(value: value, onChanged: onChanged, semanticLabel: title),
+      trailing: CupertinoSwitch(value: value, onChanged: onChanged),
       onTap: onChanged == null ? null : () => onChanged(!value),
     );
 
@@ -167,10 +199,10 @@ Widget _choice<T extends Enum>(
           ],
         ),
         const SizedBox(height: 10),
-        GlassSegmentedControl(
-          segments: [for (final v in values) GlassSegment(label: label(v))],
-          selectedIndex: values.indexOf(selected),
-          onSegmentSelected: (i) => onSelected(values[i]),
+        _Segments(
+          labels: [for (final v in values) label(v)],
+          selected: values.indexOf(selected),
+          onSelected: (i) => onSelected(values[i]),
         ),
       ],
     ),
@@ -210,7 +242,7 @@ class SettingsPage extends StatelessWidget {
             ),
           ]),
           section(header: 'Layout', [
-            GlassListTile(
+            ListRow(
               leading: settingIcon(CupertinoIcons.square_grid_3x2_fill, CupertinoColors.systemIndigo),
               title: const Text('Columns'),
               trailing: Row(
@@ -218,12 +250,7 @@ class SettingsPage extends StatelessWidget {
                 children: [
                   Text('${store.columns}', style: TextStyle(fontSize: 17, color: Palette.of(context).dim)),
                   const SizedBox(width: 12),
-                  GlassStepper(
-                    value: store.columns.toDouble(),
-                    min: 3,
-                    max: 7,
-                    onChanged: (v) => store.setColumns(v.round()),
-                  ),
+                  _Stepper(value: store.columns, min: 3, max: 7, onChanged: store.setColumns),
                 ],
               ),
             ),
@@ -392,7 +419,7 @@ class AppearancePage extends StatelessWidget {
                   'bare wallpaper is kept.',
               [
                 _WallpaperRow(store: store),
-                GlassListTile(
+                ListRow(
                   title: Text(
                     'Choose a picture instead',
                     style: TextStyle(color: Palette.of(context).accent),
@@ -419,16 +446,16 @@ class AppearancePage extends StatelessWidget {
             section(
               header: 'Glass quality',
               footer:
-                  'Best is the full Liquid Glass, with light bending at its edges. It needs a '
-                  'wallpaper picture to bend: without one, the glass is Balanced. Balanced and '
-                  'Fast are lighter glass, for a smoother drawer on slower phones.',
+                  'Best bends the wallpaper at the edges of the glass, as a lens. Balanced does '
+                  'not. Fast also leaves what is behind menus and sheets unblurred, for slower '
+                  'phones.',
               [
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: GlassSegmentedControl(
-                    segments: [for (final l in GlassLevel.values) GlassSegment(label: l.label)],
-                    selectedIndex: a.level.index,
-                    onSegmentSelected: (i) => set(a.copyWith(level: GlassLevel.values[i])),
+                  child: _Segments(
+                    labels: [for (final l in GlassLevel.values) l.label],
+                    selected: a.level.index,
+                    onSelected: (i) => set(a.copyWith(level: GlassLevel.values[i])),
                   ),
                 ),
               ],
@@ -577,7 +604,7 @@ class _WallpaperRow extends StatelessWidget {
     final palette = Palette.of(context);
     final a = store.appearance;
     final path = a.wallpaper;
-    return GlassListTile(
+    return ListRow(
       leading: Container(
         width: 30,
         height: 52,
@@ -686,7 +713,6 @@ class _GlassSample extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
     final dark = brightness == Brightness.dark;
     final picture = appearance.background;
     return Padding(
@@ -713,35 +739,41 @@ class _GlassSample extends StatelessWidget {
                   ),
                 ),
               ColoredBox(color: appearance.pictureOverlay(brightness)),
-              // Glass again, though the card this is on is solid.
-              InheritedGlassSurfaceStyle(
-                surfaceStyle: GlassSurfaceStyle.glass,
+              OnGlass(
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        GlassContainer(
-                          useOwnLayer: true,
-                          shape: const LiquidOval(),
+                        Glass(
+                          radius: 22,
                           width: 44,
                           height: 44,
-                          child: Icon(CupertinoIcons.line_horizontal_3_decrease, color: palette.text),
+                          child: Builder(
+                            builder: (context) => Icon(
+                              CupertinoIcons.line_horizontal_3_decrease,
+                              color: Palette.of(context).text,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: GlassContainer(
-                            useOwnLayer: true,
-                            shape: const LiquidRoundedSuperellipse(borderRadius: 22),
+                          child: Glass(
+                            radius: 22,
                             height: 44,
                             padding: const EdgeInsets.symmetric(horizontal: 14),
-                            child: Row(
-                              children: [
-                                Icon(CupertinoIcons.search, size: 20, color: palette.text),
-                                const SizedBox(width: 8),
-                                Text('Search', style: TextStyle(fontSize: 17, color: palette.dim)),
-                              ],
+                            child: Builder(
+                              builder: (context) {
+                                final ink = Palette.of(context);
+                                return Row(
+                                  children: [
+                                    Icon(CupertinoIcons.search, size: 20, color: ink.text),
+                                    const SizedBox(width: 8),
+                                    Text('Search', style: TextStyle(fontSize: 17, color: ink.dim)),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                         ),
@@ -778,7 +810,7 @@ class _GlassTint extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Semantics(
                 label: 'Glass opacity, from clear to tinted',
-                child: GlassSlider(
+                child: CupertinoSlider(
                   key: const ValueKey('glass tint'),
                   value: tint,
                   onChanged: (v) => onChanged((v - tintRegular).abs() < 0.04 ? tintRegular : v),
@@ -817,7 +849,7 @@ class _BlurStrengthState extends State<_BlurStrength> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: GlassSlider(
+              child: CupertinoSlider(
                 value: _value,
                 max: 100,
                 onChanged: (v) => setState(() => _value = v),
@@ -864,7 +896,7 @@ class _IconPackPageState extends State<IconPackPage> {
         builder: (context, snap) {
           final palette = Palette.of(context);
           final packs = snap.data ?? const <IconPackInfo>[];
-          Widget option(String? package, String label, String? subtitle) => GlassListTile(
+          Widget option(String? package, String label, String? subtitle) => ListRow(
             title: Text(label),
             subtitle: subtitle == null ? null : Text(subtitle),
             trailing: store.iconPack == package
@@ -908,32 +940,116 @@ class EditCategoriesPage extends StatelessWidget {
       listenable: store,
       builder: (context, _) => SettingsScaffold(
         title: 'Edit categories',
-        action: GlassIconButton(
+        action: PageButton(
           semanticLabel: 'Add category',
-          icon: Icon(CupertinoIcons.plus, color: Palette.of(context).text),
+          icon: CupertinoIcons.plus,
           onPressed: () => addCategory(context, store),
         ),
         children: [
-          GlassEditScope(
-            initialMode: GlassEditMode.active,
-            child: GlassReorderableList.grouped(
-              surfaceStyle: GlassSurfaceStyle.solid,
+          section([
+            // In the card, as tall as its rows: the page scrolls, not this list.
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
               itemCount: store.categories.length,
               onReorderItem: store.reorderCategories,
               itemBuilder: (context, i) {
                 final c = store.categories[i];
-                return GlassListTile(
+                return ListRow(
                   key: ValueKey(c.id),
-                  leading: Icon(categoryIcon(c.icon), color: Palette.of(context).accent),
+                  leading: Icon(categoryIcon(c.icon)),
                   title: Text(c.label),
                   subtitle: Text('${store.countIn(c.id)} items'),
-                  canReorder: true,
-                  reorderIndex: i,
+                  // The grabber, as iOS's lists in edit mode: drag a row by it.
+                  trailing: ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(CupertinoIcons.line_horizontal_3, size: 22),
+                    ),
+                  ),
                   onTap: () => showCategoryMenu(context, store, c.id),
                 );
               },
             ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// A few choices side by side, one of them picked, as iOS's segmented control, as wide as
+/// there is room.
+class _Segments extends StatelessWidget {
+  const _Segments({required this.labels, required this.selected, required this.onSelected});
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: CupertinoSlidingSegmentedControl<int>(
+        groupValue: selected,
+        onValueChanged: (i) {
+          if (i != null) onSelected(i);
+        },
+        children: {
+          for (final (i, label) in labels.indexed)
+            i: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Text(label, style: TextStyle(fontSize: 15, color: palette.text)),
+            ),
+        },
+      ),
+    );
+  }
+}
+
+/// A number raised and lowered with − and +, from [min] to [max], as iOS's stepper.
+class _Stepper extends StatelessWidget {
+  const _Stepper({required this.value, required this.min, required this.max, required this.onChanged});
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    Widget button(IconData icon, String label, int to) {
+      final on = to >= min && to <= max;
+      return Semantics(
+        button: true,
+        enabled: on,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: on ? () => onChanged(to) : null,
+          child: SizedBox(
+            width: 46,
+            height: 34,
+            child: Icon(icon, size: 18, color: on ? palette.text : palette.dim.withValues(alpha: 0.3)),
           ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.text.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          button(CupertinoIcons.minus, 'Fewer', value - 1),
+          Container(width: 1, height: 18, color: palette.text.withValues(alpha: 0.14)),
+          button(CupertinoIcons.plus, 'More', value + 1),
         ],
       ),
     );

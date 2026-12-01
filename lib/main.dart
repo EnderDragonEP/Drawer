@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'appearance.dart';
 import 'native.dart';
@@ -31,21 +30,13 @@ Future<DrawerStore> startUp() async {
   final store = DrawerStore(file: File('${await Native.dataDir()}/drawer.json'));
   await store.load();
   await store.loadCachedApps();
-  // Liquid Glass: load its shaders before the first frame.
-  await Future.wait([LiquidGlassWidgets.initialize(), loadGlass()]);
+  // The glass's shader, before the first frame.
+  await loadGlass();
   return store;
 }
 
-/// The app, with Liquid Glass following its light or dark theme.
-Widget drawerRoot(DrawerStore store) => LiquidGlassWidgets.wrap(
-  brightnessResolver: Theme.maybeBrightnessOf,
-  child: DrawerApp(store: store),
-);
-
-/// The Liquid Glass theme of the settings it was last made for: made again only when they
-/// change, so nothing rebuilds because of it otherwise.
-(double, GlassQuality?)? _glassThemeOf;
-late GlassThemeData _glassTheme;
+/// The app.
+Widget drawerRoot(DrawerStore store) => DrawerApp(store: store);
 
 class DrawerApp extends StatelessWidget {
   const DrawerApp({super.key, required this.store});
@@ -53,17 +44,11 @@ class DrawerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuilt when the store changes; the themes are the same objects unless the appearance
-    // changed, so nothing else rebuilds because of them.
+    // Rebuilt when the store changes.
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
         final a = store.appearance;
-        if (_glassThemeOf != (a.tint, a.quality)) {
-          _glassThemeOf = (a.tint, a.quality);
-          _glassTheme = a.glassTheme;
-        }
-        final glass = _glassTheme;
         return MaterialApp(
           title: 'Drawer',
           debugShowCheckedModeBanner: false,
@@ -77,13 +62,10 @@ class DrawerApp extends StatelessWidget {
             // How dark the wallpaper is, for glass anywhere in the app (popups, sheets) to be
             // light or dark as it needs; the App page's own glass looks behind itself.
             wallpaperDark: store.darkWallpaper(Theme.of(context).brightness),
-            // A Material over everything gives the text style to what the glass widgets put
-            // on the navigator's overlay, such as toasts, which otherwise had none (Flutter's
+            // A Material over everything gives the text style to what is put straight on the
+            // navigator's overlay, such as toasts, which otherwise has none (Flutter's
             // yellow-underlined fallback).
-            child: GlassTheme(
-              data: glass,
-              child: Material(type: MaterialType.transparency, child: child),
-            ),
+            child: Material(type: MaterialType.transparency, child: child),
           ),
           home: DrawerPage(store: store),
         );

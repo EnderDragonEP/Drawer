@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:drawer/appearance.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
+import 'package:drawer/ui/glass.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 AppInfo app(String package, String label, {int installed = 0}) =>
     AppInfo(component: '$package/.Main', package: package, label: label, installed: installed);
@@ -193,13 +193,16 @@ void main() {
   test('the glass goes from clear to tinted; the middle is the glass as it comes', () {
     const regular = Appearance();
     expect(regular.tint, tintRegular);
-    expect(regular.glassTheme.light.settings!.glassColor, GlassThemeSettings.ios27Light.glassColor);
-    expect(regular.glassTheme.dark.settings!.frostOpacity, GlassThemeSettings.ios27Dark.frostOpacity);
-    double alpha(double tint) => Appearance(tint: tint).glassTheme.light.settings!.glassColor!.a;
+    double alpha(double tint) => GlassMaterial.of(tint, dark: false, thick: false).tint.a;
     expect(alpha(tintClear), lessThan(alpha(0.25)));
     expect(alpha(0.25), lessThan(alpha(tintRegular)));
     expect(alpha(tintRegular), lessThan(alpha(0.75)));
     expect(alpha(0.75), lessThan(alpha(tintTinted)));
+    // More blur with it, and thick glass (menus, sheets) more of both than thin (bars).
+    double blur(double tint, {bool thick = false}) => GlassMaterial.of(tint, dark: true, thick: thick).blur;
+    expect(blur(tintClear), lessThan(blur(tintTinted)));
+    expect(blur(tintRegular), lessThan(blur(tintRegular, thick: true)));
+    expect(alpha(tintClear), lessThan(GlassMaterial.of(tintClear, dark: false, thick: true).tint.a));
     // From before the slider: Clear was the glass as it comes, Tinted the most opaque.
     expect(Appearance.fromJson({'glass': 'clear'}).tint, tintRegular);
     expect(Appearance.fromJson({'glass': 'tinted'}).tint, tintTinted);
@@ -233,13 +236,6 @@ void main() {
     expect(clear, closeTo(0.35, 0.01));
     // Never lighter than the dim it had.
     expect((await at(tintClear)).dimBehindGlass(regular: const Color(0xCC000000)).a, closeTo(0.8, 0.01));
-  });
-
-  test('Best glass needs a picture of the wallpaper; without one it is Balanced', () {
-    const best = Appearance();
-    expect(best.quality, GlassLevel.balanced.quality);
-    expect(best.withWallpaper('/x/wallpaper_1.jpg', null, null).quality, isNull); // each widget's own
-    expect(const Appearance(level: GlassLevel.fast).quality, GlassLevel.fast.quality);
   });
 
   test('the wallpaper picture is measured once, and the dim in dark appearance counts', () async {

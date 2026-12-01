@@ -6,12 +6,12 @@ version: 0.1.0+1
 environment:
   sdk: ^3.13.7
 
-# No plugins: the Android side is one Kotlin file (MainActivity.kt).
+# No plugins and no packages but Flutter's own: the Android side is a few Kotlin files, and the
+# Liquid Glass is Drawer's (lib/ui/glass.dart).
 dependencies:
   cupertino_icons: ^2.0.0
   flutter:
     sdk: flutter
-  liquid_glass_widgets: ^1.23.0
 
 dev_dependencies:
   flutter_driver:

@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 /// Light, dark, or following the system, as iOS's Appearance setting.
 enum AppearanceMode {
@@ -27,22 +26,15 @@ Color tintBetween(double tint, Color clear, Color regular, Color tinted) => tint
     ? Color.lerp(clear, regular, tint * 2)!
     : Color.lerp(regular, tinted, (tint - tintRegular) * 2)!;
 
-double _between(double tint, double clear, double regular, double tinted) => tint <= tintRegular
-    ? clear + (regular - clear) * tint * 2
-    : regular + (tinted - regular) * (tint - tintRegular) * 2;
-
-/// How much work the glass does: Best is the full Liquid Glass (refraction, highlights),
-/// Balanced a lighter single-pass glass, Fast a plain blur.
+/// How much work the glass does. Best bends the wallpaper near the glass's edge, as a lens;
+/// Balanced does not; Fast, besides, does not blur what is behind menus, sheets and folders.
 enum GlassLevel {
-  best('Best', null),
-  balanced('Balanced', GlassQuality.standard),
-  fast('Fast', GlassQuality.minimal);
+  best('Best'),
+  balanced('Balanced'),
+  fast('Fast');
 
-  const GlassLevel(this.label, this.quality);
+  const GlassLevel(this.label);
   final String label;
-
-  /// Null keeps each glass widget's own default (premium for bars, menus and sheets).
-  final GlassQuality? quality;
 }
 
 /// How the App page looks: Liquid Glass over a picture of the wallpaper, set up like iOS's
@@ -99,43 +91,6 @@ class Appearance {
   /// Over the picture: a dim in dark appearance (when asked for), else nothing.
   Color pictureOverlay(Brightness brightness) =>
       brightness == Brightness.dark && dimInDark ? const Color(0x59000000) : const Color(0x00000000);
-
-  /// How much work the glass does: [level], except that Best needs a picture of the
-  /// wallpaper. Best's glass (menus, sheets, dialogs, toasts) bends what is behind it and
-  /// draws its body opaque; without a picture there is nothing behind it in Flutter (Android
-  /// draws the real wallpaper outside), so it came out a grey slab, with white smears where it
-  /// caught the edges of other glass. Balanced's glass is see-through over nothing, so the
-  /// real wallpaper shows through it.
-  GlassQuality? get quality =>
-      level == GlassLevel.best && wallpaper == null ? GlassLevel.balanced.quality : level.quality;
-
-  /// The Liquid Glass theme: iOS 27 glass, as see-through or as opaque as [tint] says. The
-  /// middle is the glass as it comes; clearer glass has less of its colour and frost over
-  /// what is behind it, tinted glass more.
-  GlassThemeData get glassTheme {
-    final light = GlassThemeSettings.ios27Light.copyWith(
-      glassColor: tintBetween(
-        tint,
-        const Color(0x1FF8F8F8),
-        GlassThemeSettings.ios27Light.glassColor!,
-        const Color(0xD9F8F8F8),
-      ),
-      frostOpacity: _between(tint, 0.1, GlassThemeSettings.ios27Light.frostOpacity!, 0.85),
-    );
-    final dark = GlassThemeSettings.ios27Dark.copyWith(
-      glassColor: tintBetween(
-        tint,
-        const Color(0x08FFFFFF),
-        GlassThemeSettings.ios27Dark.glassColor!,
-        const Color(0x8C1C1C1E),
-      ),
-      frostOpacity: _between(tint, 0.15, GlassThemeSettings.ios27Dark.frostOpacity!, 0.85),
-    );
-    return GlassThemeData(
-      light: GlassThemeVariant.ios27Light.copyWith(settings: light, quality: quality),
-      dark: GlassThemeVariant.ios27Dark.copyWith(settings: dark, quality: quality),
-    );
-  }
 
   Appearance copyWith({
     AppearanceMode? mode,
@@ -255,10 +210,10 @@ final darkTheme = _theme(Brightness.dark, const Color(0xFF0A84FF));
 ThemeData _theme(Brightness brightness, Color tint) => ThemeData(
   brightness: brightness,
   colorSchemeSeed: tint,
-  // The glass widgets take their tint from the Cupertino theme: iOS's blue.
+  // Cupertino's controls (switches, sliders) take their tint from here: iOS's blue.
   cupertinoOverrideTheme: CupertinoThemeData(brightness: brightness, primaryColor: tint),
   pageTransitionsTheme: const PageTransitionsTheme(
-    builders: {TargetPlatform.android: GlassPageTransitionsBuilder()},
+    builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()},
   ),
 );
 

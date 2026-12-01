@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../appearance.dart';
 import '../categories.dart';
@@ -213,32 +212,29 @@ class SheetBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    return InheritedGlassSurfaceStyle(
-      surfaceStyle: GlassSurfaceStyle.solid,
-      child: Material(
-        type: MaterialType.transparency,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: media.size.height * 0.85),
-          child: ListView(
-            shrinkWrap: true,
-            padding: EdgeInsets.fromLTRB(16, title == null ? 10 : 14, 16, 4),
-            children: [
-              if (title != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text(
-                    title!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: Palette.of(context).text,
-                    ),
+    return Material(
+      type: MaterialType.transparency,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: media.size.height * 0.85),
+        child: ListView(
+          shrinkWrap: true,
+          padding: EdgeInsets.fromLTRB(16, title == null ? 10 : 14, 16, 4),
+          children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text(
+                  title!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: Palette.of(context).text,
                   ),
                 ),
-              ...children,
-            ],
-          ),
+              ),
+            ...children,
+          ],
         ),
       ),
     );
@@ -318,13 +314,16 @@ class ListRow extends StatelessWidget {
 /// them, as iOS 26's sheets and menus, rather than on a solid card ([section]), which hid the
 /// glass behind an opaque white or black panel.
 Widget sheetSection(List<Widget> children, {String? header, String? footer}) =>
-    _SheetSection(header: header, footer: footer, children: children);
+    _Section(header: header, footer: footer, children: children);
 
-class _SheetSection extends StatelessWidget {
-  const _SheetSection({required this.children, this.header, this.footer});
+class _Section extends StatelessWidget {
+  const _Section({required this.children, this.header, this.footer, this.card = false});
   final List<Widget> children;
   final String? header;
   final String? footer;
+
+  /// On a solid card (a Settings page), rather than straight on glass (a sheet).
+  final bool card;
 
   @override
   Widget build(BuildContext context) {
@@ -356,13 +355,24 @@ class _SheetSection extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
               child: Text(header!.toUpperCase(), style: note),
             ),
-          // The rows' press highlight keeps to rounded corners, as the card's did.
+          // The rows' press highlight keeps to the rounded corners.
           ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: rows,
+            borderRadius: BorderRadius.circular(card ? 26 : 22),
+            child: ColoredBox(
+              // iOS's grouped list card.
+              color: !card
+                  ? Colors.transparent
+                  : palette.dark
+                  ? const Color(0xFF1C1C1E)
+                  : const Color(0xFFFFFFFF),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: rows,
+                ),
+              ),
             ),
           ),
           if (footer != null)
@@ -377,17 +387,8 @@ class _SheetSection extends StatelessWidget {
 }
 
 /// A group of rows on a card, as iOS's inset grouped lists, for the solid Settings pages.
-Widget section(List<Widget> children, {String? header, String? footer}) => Padding(
-  padding: const EdgeInsets.only(bottom: 14),
-  child: GlassGroupedSection(
-    surfaceStyle: GlassSurfaceStyle.solid,
-    // Lined up with the rest of the sheet or page, which has its own margins.
-    margin: EdgeInsets.zero,
-    header: header == null ? null : Text(header.toUpperCase()),
-    footer: footer == null ? null : Text(footer),
-    children: children,
-  ),
-);
+Widget section(List<Widget> children, {String? header, String? footer}) =>
+    _Section(header: header, footer: footer, card: true, children: children);
 
 /// A row of a sheet's list that closes the sheet, then runs [action].
 Widget _action(
@@ -814,68 +815,65 @@ class _AppPickerState extends State<_AppPicker> {
     final store = widget.store;
     final palette = Palette.of(context);
     final shown = _query.text.trim().isEmpty ? _apps : store.search(_query.text, among: _apps);
-    return InheritedGlassSurfaceStyle(
-      surfaceStyle: GlassSurfaceStyle.solid,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Column(
-            children: [
-              // As iOS's sheets: Cancel, the title, and the action that keeps the choice.
-              Row(
-                children: [
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.pop(context),
-                    child: Text('Cancel', style: TextStyle(color: palette.accent)),
+    return Material(
+      type: MaterialType.transparency,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Column(
+          children: [
+            // As iOS's sheets: Cancel, the title, and the action that keeps the choice.
+            Row(
+              children: [
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('Cancel', style: TextStyle(color: palette.accent)),
+                ),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: palette.text),
                   ),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: palette.text),
+                ),
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => Navigator.pop(context, _picked.toList()),
+                  child: Text(
+                    'Add ${_picked.length}',
+                    style: TextStyle(color: palette.accent, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // A plain field: the sheet is glass already.
+            SearchField(controller: _query, glass: false, onChanged: (_) => setState(() {})),
+            const SizedBox(height: 12),
+            Expanded(
+              child: shown.isEmpty
+                  ? Center(
+                      child: Text('No apps found', style: TextStyle(color: palette.dim)),
+                    )
+                  : ListView.builder(
+                      padding: EdgeInsets.only(bottom: 16 + MediaQuery.paddingOf(context).bottom),
+                      itemCount: shown.length,
+                      itemBuilder: (_, i) {
+                        final a = shown[i];
+                        final on = _picked.contains(a.component);
+                        return _AppChoice(
+                          app: a,
+                          subtitle: store.category(store.categoryOf(a.component) ?? '')?.label ?? '',
+                          picked: on,
+                          onTap: () =>
+                              setState(() => on ? _picked.remove(a.component) : _picked.add(a.component)),
+                        );
+                      },
                     ),
-                  ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.pop(context, _picked.toList()),
-                    child: Text(
-                      'Add ${_picked.length}',
-                      style: TextStyle(color: palette.accent, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              // A plain field: the sheet is glass already.
-              SearchField(controller: _query, glass: false, onChanged: (_) => setState(() {})),
-              const SizedBox(height: 12),
-              Expanded(
-                child: shown.isEmpty
-                    ? Center(
-                        child: Text('No apps found', style: TextStyle(color: palette.dim)),
-                      )
-                    : ListView.builder(
-                        padding: EdgeInsets.only(bottom: 16 + MediaQuery.paddingOf(context).bottom),
-                        itemCount: shown.length,
-                        itemBuilder: (_, i) {
-                          final a = shown[i];
-                          final on = _picked.contains(a.component);
-                          return _AppChoice(
-                            app: a,
-                            subtitle: store.category(store.categoryOf(a.component) ?? '')?.label ?? '',
-                            picked: on,
-                            onTap: () =>
-                                setState(() => on ? _picked.remove(a.component) : _picked.add(a.component)),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1339,7 +1337,7 @@ Future<void> showDrawerMenu(
   );
 }
 
-/// The sorting modes, as glass capsules that light up when chosen.
+/// The sorting modes, as capsules that light up when chosen.
 class _SortPicker extends StatelessWidget {
   const _SortPicker({required this.store});
   final DrawerStore store;
@@ -1355,12 +1353,7 @@ class _SortPicker extends StatelessWidget {
           for (final m in SortMode.values)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: GlassToggle.button(
-                value: store.sort == m,
-                label: m.short,
-                labelStyle: const TextStyle(fontSize: 15),
-                onChanged: (_) => store.setSort(m),
-              ),
+              child: _Capsule(label: m.short, on: store.sort == m, onTap: () => store.setSort(m)),
             ),
         ],
       ),
@@ -1374,29 +1367,73 @@ Widget _label(BuildContext context, String text) => Padding(
   child: Text(text.toUpperCase(), style: TextStyle(fontSize: 13, color: Palette.of(context).dim)),
 );
 
+/// A choice among a few, as iOS's filter capsules: filled with the accent colour when [on].
+class _Capsule extends StatelessWidget {
+  const _Capsule({required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          height: 36,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: on ? palette.accent : palette.text.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 15, color: on ? CupertinoColors.white : palette.text),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A big button with its icon above its label, for the top of the menu. It closes the menu,
 /// then runs [action]; without one, it is greyed out.
 Widget _quickAction(BuildContext sheet, IconData icon, String label, VoidCallback? action) {
   final palette = Palette.of(sheet);
   final color = action == null ? palette.dim : palette.accent;
   return Expanded(
-    child: GlassButton.custom(
-      height: 68,
+    child: Semantics(
+      button: true,
       enabled: action != null,
-      label: label,
-      shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-      onTap: () {
-        if (action == null) return;
-        Navigator.pop(sheet);
-        action();
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 26),
-          const SizedBox(height: 6),
-          Text(label, style: TextStyle(color: action == null ? palette.dim : palette.text, fontSize: 14)),
-        ],
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: action == null
+            ? null
+            : () {
+                Navigator.pop(sheet);
+                action();
+              },
+        child: Ink(
+          height: 68,
+          decoration: BoxDecoration(
+            color: palette.text.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 26),
+              const SizedBox(height: 6),
+              Text(label, style: TextStyle(color: action == null ? palette.dim : palette.text, fontSize: 14)),
+            ],
+          ),
+        ),
       ),
     ),
   );
