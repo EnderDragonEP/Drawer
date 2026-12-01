@@ -741,6 +741,8 @@ void main() {
     final message = find.text('WhatsApp is hidden. Menu › Hidden apps brings it back.');
     expect(message, findsOneWidget);
     expect(tester.getTopLeft(message).dy, lessThan(200));
+    // In the app's text style, not Flutter's yellow-underlined fallback for text without one.
+    expect(DefaultTextStyle.of(tester.element(message)).style.decoration, isNot(TextDecoration.underline));
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(message, findsNothing);

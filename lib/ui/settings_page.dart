@@ -430,7 +430,8 @@ class AppearancePage extends StatelessWidget {
             section(
               header: 'Glass quality',
               footer:
-                  'Best is the full Liquid Glass, with light bending at its edges. Balanced and '
+                  'Best is the full Liquid Glass, with light bending at its edges. It needs a '
+                  'wallpaper picture to bend: without one, the glass is Balanced. Balanced and '
                   'Fast are lighter glass, for a smoother drawer on slower phones.',
               [
                 Padding(

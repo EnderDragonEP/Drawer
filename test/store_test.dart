@@ -188,6 +188,13 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('Best glass needs a picture of the wallpaper; without one it is Balanced', () {
+    const best = Appearance();
+    expect(best.quality, GlassLevel.balanced.quality);
+    expect(best.withWallpaper('/x/wallpaper_1.jpg', null, null).quality, isNull); // each widget's own
+    expect(const Appearance(level: GlassLevel.fast).quality, GlassLevel.fast.quality);
+  });
+
   test('saves and loads', () async {
     final dir = await Directory.systemTemp.createTemp('drawer_test');
     final file = File('${dir.path}/drawer.json');

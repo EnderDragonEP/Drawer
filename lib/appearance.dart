@@ -94,6 +94,15 @@ class Appearance {
   Color pictureOverlay(Brightness brightness) =>
       brightness == Brightness.dark && dimInDark ? const Color(0x59000000) : const Color(0x00000000);
 
+  /// How much work the glass does: [level], except that Best needs a picture of the
+  /// wallpaper. Best's glass (menus, sheets, dialogs, toasts) bends what is behind it and
+  /// draws its body opaque; without a picture there is nothing behind it in Flutter (Android
+  /// draws the real wallpaper outside), so it came out a grey slab, with white smears where it
+  /// caught the edges of other glass. Balanced's glass is see-through over nothing, so the
+  /// real wallpaper shows through it.
+  GlassQuality? get quality =>
+      level == GlassLevel.best && wallpaper == null ? GlassLevel.balanced.quality : level.quality;
+
   /// The Liquid Glass theme: iOS 27 glass, see-through (Clear) or more opaque (Tinted).
   GlassThemeData get glassTheme {
     final tinted = glass == GlassLook.tinted;
@@ -104,8 +113,8 @@ class Appearance {
         ? GlassThemeSettings.ios27Dark.copyWith(glassColor: const Color(0x8C1C1C1E), frostOpacity: 0.85)
         : GlassThemeSettings.ios27Dark;
     return GlassThemeData(
-      light: GlassThemeVariant.ios27Light.copyWith(settings: light, quality: level.quality),
-      dark: GlassThemeVariant.ios27Dark.copyWith(settings: dark, quality: level.quality),
+      light: GlassThemeVariant.ios27Light.copyWith(settings: light, quality: quality),
+      dark: GlassThemeVariant.ios27Dark.copyWith(settings: dark, quality: quality),
     );
   }
 

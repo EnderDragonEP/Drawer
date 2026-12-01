@@ -118,7 +118,10 @@ Display & Brightness:
   one, it asks, once for each new wallpaper, whether to capture it, as Smart Launcher does.
   **Don't ask again** turns this off.
 - **Glass quality:** Best (the full glass), Balanced or Fast (lighter glass for slower
-  phones).
+  phones). Best needs a picture of the wallpaper: its glass bends what Flutter drew behind it
+  and is opaque where that is nothing, so without a picture it would be a grey slab over the
+  real wallpaper. Without one, Best draws as Balanced, whose glass the real wallpaper shows
+  through.
 
 `WallpaperCapture.kt` captures the wallpaper (the capture runs in a foreground service, as
 Android 14 requires), and `WallpaperPicture.kt` keeps the picture (as big as the screen) and
