@@ -105,7 +105,10 @@ Display & Brightness:
   tinted (more opaque, adding contrast to content and controls) at the right, under a sample
   of real glass over your wallpaper. The middle, where the thumb settles, is the glass as it
   comes. It changes the glass itself (`Appearance.tint`); the Blur slider below it is a
-  different thing, and blurs the wallpaper behind the drawer.
+  different thing, and blurs the wallpaper behind the drawer. From the middle toward the
+  clear end, the dim behind sheets, popups and folders deepens, up to the 35% black Apple
+  advises behind clear glass (50% in dark appearance), so their rows stay readable over a
+  busy page.
 - **Wallpaper:** Android draws the wallpaper outside Flutter, where the glass can't see it,
   and apps may not read it. So, as Smart Launcher does, Drawer captures it: **Capture** opens
   a screen with nothing on it but the wallpaper (not even the status and navigation bars),

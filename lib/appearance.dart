@@ -300,6 +300,17 @@ class Palette {
   /// The tint: selection, prominent buttons, switches (iOS systemBlue).
   Color get accent => dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF);
 
+  /// Behind a glass sheet, popup or folder, over the page: a dim, as iOS's, which grows as the
+  /// glass gets clear. Apple's advice for clear glass, which lets the page through so much
+  /// that rows and text on it are hard to read, is a dark layer behind it of about 35%; none
+  /// is needed when the glass is no clearer than as it comes (the middle of the slider), and
+  /// the dim is then [regular], the one the glass has always had there.
+  Color dimBehindGlass({required Color regular}) {
+    final clear = ((tintRegular - tint) / tintRegular).clamp(0.0, 1.0);
+    final most = Color(dark ? 0x80000000 : 0x59000000);
+    return clear == 0 || regular.a >= most.a ? regular : Color.lerp(regular, most, clear)!;
+  }
+
   /// A light wash for highlights (a selected category, a drop target).
   Color get wash => text.withValues(alpha: 0.14);
 

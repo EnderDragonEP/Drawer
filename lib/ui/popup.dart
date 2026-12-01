@@ -20,9 +20,10 @@ Future<void> showPopup(
 }) {
   final navigator = Navigator.of(context);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
+  final barrier = Palette.of(context).dimBehindGlass(regular: _barrier);
   Widget card(BuildContext popup) => _PopupCard(children: children(popup));
   if (hold == null) {
-    return navigator.push(_PopupRoute(anchor: anchor, themes: themes, builder: card));
+    return navigator.push(_PopupRoute(anchor: anchor, themes: themes, barrier: barrier, builder: card));
   }
 
   // Pushing a route cancels every pointer that is down, which would end the drag: until the
@@ -32,6 +33,7 @@ Future<void> showPopup(
     builder: (_) => _HeldPopup(
       key: preview,
       anchor: anchor,
+      barrier: barrier,
       child: Builder(builder: card),
     ),
   );
@@ -42,7 +44,9 @@ Future<void> showPopup(
   };
   hold._release = () {
     // The real popup takes over, already open, in the same frame.
-    navigator.push(_PopupRoute(anchor: anchor, themes: themes, builder: card, instant: true));
+    navigator.push(
+      _PopupRoute(anchor: anchor, themes: themes, barrier: barrier, builder: card, instant: true),
+    );
     entry.remove();
   };
   return Future.value();
@@ -103,6 +107,8 @@ class MenuHold {
   }
 }
 
+/// The dim behind a popup, as the glass is in the middle of the slider (see
+/// [Palette.dimBehindGlass]).
 const _barrier = Color(0x33000000);
 
 /// The popup's width (narrower on a screen that cannot fit it).
@@ -115,8 +121,15 @@ Alignment _origin(Rect anchor, Size screen) => Alignment(
 );
 
 class _PopupRoute extends PopupRoute<void> {
-  _PopupRoute({required this.anchor, required this.themes, required this.builder, this.instant = false});
+  _PopupRoute({
+    required this.anchor,
+    required this.themes,
+    required this.barrier,
+    required this.builder,
+    this.instant = false,
+  });
   final Rect anchor;
+  final Color barrier;
   final CapturedThemes themes;
   final WidgetBuilder builder;
 
@@ -124,7 +137,7 @@ class _PopupRoute extends PopupRoute<void> {
   final bool instant;
 
   @override
-  Color? get barrierColor => _barrier;
+  Color? get barrierColor => barrier;
   @override
   bool get barrierDismissible => true;
   @override
@@ -171,8 +184,9 @@ Widget growGlass(
 
 /// The popup while the finger is down: looks like the route that replaces it.
 class _HeldPopup extends StatefulWidget {
-  const _HeldPopup({super.key, required this.anchor, required this.child});
+  const _HeldPopup({super.key, required this.anchor, required this.barrier, required this.child});
   final Rect anchor;
+  final Color barrier;
   final Widget child;
 
   @override
@@ -203,7 +217,7 @@ class _HeldPopupState extends State<_HeldPopup> with SingleTickerProviderStateMi
           Positioned.fill(
             child: FadeTransition(
               opacity: curve,
-              child: const ColoredBox(color: _barrier),
+              child: ColoredBox(color: widget.barrier),
             ),
           ),
           Positioned.fill(

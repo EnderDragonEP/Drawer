@@ -40,6 +40,13 @@ void toast(BuildContext context, String message, {GlassToastType type = GlassToa
   GlassToast.show(host, message: message, type: type, position: GlassToastPosition.top);
 }
 
+/// The dim behind a glass sheet: the sheet's own (lighter in light appearance), deeper as the
+/// glass gets clear (see [Palette.dimBehindGlass]).
+Color sheetBarrier(BuildContext context) {
+  final palette = Palette.of(context);
+  return palette.dimBehindGlass(regular: Color(palette.dark ? 0x6D000000 : 0x2B000000));
+}
+
 /// Opens a Liquid Glass sheet from the bottom, as tall as what is in it. Its rows sit straight
 /// on its glass ([sheetSection]), and its buttons are plain wells, not glass of their own (no
 /// glass on glass), as in iOS's sheets.
@@ -51,6 +58,7 @@ Future<T?> _sheet<T>(
   return GlassModalSheet.show<T>(
     context: _stable(context),
     detents: const {GlassSheetDetent.fitted},
+    barrierColor: sheetBarrier(context),
     builder: (sheet) => SheetBody(title: title, children: children(sheet)),
   );
 }
@@ -334,6 +342,7 @@ Future<List<String>> pickApps(
 }) async {
   final picked = await GlassModalSheet.show<List<String>>(
     context: _stable(context),
+    barrierColor: sheetBarrier(context),
     detents: const {GlassSheetDetent.large},
     initialState: GlassSheetState.full,
     builder: (_) => _AppPicker(store: store, title: title, exclude: exclude),

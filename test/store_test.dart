@@ -5,9 +5,7 @@ import 'package:drawer/appearance.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 
-import 'dart:ui' show Brightness;
-
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -206,6 +204,35 @@ void main() {
     expect(Appearance.fromJson({'glass': 'clear'}).tint, tintRegular);
     expect(Appearance.fromJson({'glass': 'tinted'}).tint, tintTinted);
     expect(Appearance.fromJson(const Appearance(tint: 0.3).toJson()).tint, 0.3);
+  });
+
+  testWidgets('behind glass, a dim that deepens toward the clear end, as Apple advises', (tester) async {
+    late BuildContext context;
+    Future<Palette> at(double tint) async {
+      await tester.pumpWidget(
+        GlassLookScope(
+          tint: tint,
+          child: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      return Palette.of(context);
+    }
+
+    const regular = Color(0x2B000000);
+    expect((await at(tintRegular)).dimBehindGlass(regular: regular), regular);
+    expect((await at(tintTinted)).dimBehindGlass(regular: regular), regular);
+    final half = (await at(0.25)).dimBehindGlass(regular: regular).a;
+    final clear = (await at(tintClear)).dimBehindGlass(regular: regular).a;
+    expect(half, greaterThan(regular.a));
+    expect(clear, greaterThan(half));
+    expect(clear, closeTo(0.35, 0.01));
+    // Never lighter than the dim it had.
+    expect((await at(tintClear)).dimBehindGlass(regular: const Color(0xCC000000)).a, closeTo(0.8, 0.01));
   });
 
   test('Best glass needs a picture of the wallpaper; without one it is Balanced', () {

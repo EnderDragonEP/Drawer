@@ -26,7 +26,7 @@ Future<void> openFolder(BuildContext context, DrawerStore store, String folderId
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close folder',
-    barrierColor: Colors.black38,
+    barrierColor: Palette.of(context).dimBehindGlass(regular: Colors.black38),
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (_, _, _) => FolderView(store: store, folderId: folderId, alignment: at),
     // The page fills the screen, so [at] is the icon's centre.
