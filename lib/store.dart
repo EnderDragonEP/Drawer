@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -159,6 +160,40 @@ class DrawerStore extends ChangeNotifier {
   /// Light or dark, the Liquid Glass look, and the picture of the wallpaper behind it.
   Appearance appearance = const Appearance();
 
+  /// How light the picture of the wallpaper is, 0 (black) to 1 (white), once measured; kept
+  /// with the picture it is of, so it is there at the next start.
+  double? _wallpaperLight;
+  String? _wallpaperLightOf;
+
+  /// Measures how light a picture is (see [pictureLuminance]); tests replace it.
+  Future<double?> Function(String path) measureLight = pictureLuminance;
+
+  /// Whether text straight on the wallpaper (the title, icon labels) should be light: as on
+  /// iOS's Home Screen, that follows the wallpaper, not the Light or Dark appearance, or
+  /// Light appearance over a dark wallpaper has black text on black. Null when there is no
+  /// picture (Android then tones the real wallpaper down for the appearance, so the
+  /// appearance's own text colour reads), or it is not measured yet.
+  bool? darkWallpaper(Brightness brightness) {
+    final light = _wallpaperLightOf == appearance.wallpaper ? _wallpaperLight : null;
+    if (light == null || appearance.wallpaper == null) return null;
+    // The dim over the picture in dark appearance (Appearance.pictureOverlay) darkens it.
+    final dimmed = brightness == Brightness.dark && appearance.dimInDark ? light * 0.65 : light;
+    return dimmed < 0.35;
+  }
+
+  /// Measures the wallpaper picture if it is new.
+  void _measureWallpaper() {
+    final path = appearance.wallpaper;
+    if (path == null || path == _wallpaperLightOf) return;
+    measureLight(path).then((light) {
+      if (light == null || appearance.wallpaper != path) return;
+      _wallpaperLight = light;
+      _wallpaperLightOf = path;
+      notifyListeners();
+      _save();
+    });
+  }
+
   /// The icon pack's package, or null for the apps' own icons, and its name.
   String? iconPack;
   String? iconPackLabel;
@@ -174,6 +209,7 @@ class DrawerStore extends ChangeNotifier {
         debugPrint('Could not read ${f.path}: $e');
       }
     }
+    _measureWallpaper();
   }
 
   void _fromJson(Map<String, Object?> j) {
@@ -212,6 +248,8 @@ class DrawerStore extends ChangeNotifier {
     appearance = j['appearance'] is Map
         ? Appearance.fromJson((j['appearance']! as Map).cast())
         : const Appearance();
+    _wallpaperLight = (j['wallpaperLight'] as num?)?.toDouble();
+    _wallpaperLightOf = j['wallpaperLightOf'] as String?;
     iconPack = j['iconPack'] as String?;
     iconPackLabel = j['iconPackLabel'] as String?;
     IconCache.instance.setPack(iconPack);
@@ -239,6 +277,8 @@ class DrawerStore extends ChangeNotifier {
     'centerFolders': centerFolders,
     'titleAboveList': titleAboveList,
     'appearance': appearance.toJson(),
+    'wallpaperLight': _wallpaperLight,
+    'wallpaperLightOf': _wallpaperLightOf,
     'iconPack': iconPack,
     'iconPackLabel': iconPackLabel,
   };
@@ -935,6 +975,30 @@ class DrawerStore extends ChangeNotifier {
   void setAppearance(Appearance v) {
     if (v == appearance) return;
     appearance = v;
+    _measureWallpaper();
     _changed();
+  }
+}
+
+/// How light a picture is on average, 0 (black) to 1 (white), as the eye sees it (linear
+/// luminance); null if it cannot be read.
+Future<double?> pictureLuminance(String path) async {
+  try {
+    final file = File(path);
+    if (!file.existsSync()) return null;
+    // A few pixels are enough for an average, and cheap to read back.
+    final codec = await ui.instantiateImageCodec(await file.readAsBytes(), targetWidth: 16);
+    final image = (await codec.getNextFrame()).image;
+    final rgba = (await image.toByteData())!.buffer.asUint8List();
+    image.dispose();
+    codec.dispose();
+    var sum = 0.0;
+    for (var i = 0; i + 3 < rgba.length; i += 4) {
+      sum += Color.fromARGB(255, rgba[i], rgba[i + 1], rgba[i + 2]).computeLuminance();
+    }
+    return sum / (rgba.length ~/ 4);
+  } catch (e) {
+    debugPrint('Could not measure $path: $e');
+    return null;
   }
 }

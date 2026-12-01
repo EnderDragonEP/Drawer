@@ -234,12 +234,32 @@ class GlassLookScope extends InheritedWidget {
   bool updateShouldNotify(GlassLookScope oldWidget) => look != oldWidget.look;
 }
 
+/// Tells the widgets below, which sit straight on the wallpaper, whether it is dark there
+/// ([dark]; null when that is not known, and the appearance decides).
+class WallpaperTone extends InheritedWidget {
+  const WallpaperTone({super.key, required this.dark, required super.child});
+  final bool? dark;
+
+  @override
+  bool updateShouldNotify(WallpaperTone oldWidget) => dark != oldWidget.dark;
+}
+
 /// The colours text and icons take, from the light or dark appearance (iOS's label colours).
 @immutable
 class Palette {
   const Palette._(this.dark, this.tinted);
   final bool dark;
   final bool tinted;
+
+  /// For text and icons straight on the wallpaper (the title, icon labels), not on glass:
+  /// light on a dark wallpaper and dark on a light one, whatever the appearance, as iOS's
+  /// Home Screen labels. As [of] where there is no [WallpaperTone] (in a folder, a popup).
+  /// [tone] is the wallpaper's, for a context that is not under the [WallpaperTone].
+  static Palette onWallpaper(BuildContext context, {bool? tone}) {
+    final palette = of(context);
+    final dark = tone ?? context.dependOnInheritedWidgetOfExactType<WallpaperTone>()?.dark;
+    return dark == null || dark == palette.dark ? palette : Palette._(dark, palette.tinted);
+  }
 
   static Palette of(BuildContext context) => Palette._(
     Theme.of(context).brightness == Brightness.dark,

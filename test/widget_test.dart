@@ -625,6 +625,34 @@ void main() {
     store.setIconPack(null);
   });
 
+  testWidgets('text on the wallpaper is light or dark as its picture needs, as on iOS', (tester) async {
+    final store = DrawerStore()..measureLight = (path) async => path.contains('dark') ? 0.02 : 0.9;
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    Color? label() => tester.widget<Text>(find.text('WhatsApp')).style!.color;
+    Color? title() => tester.widget<Text>(find.text('Communication')).style!.color;
+    // Light appearance, no picture: Android washes the wallpaper light, so dark text.
+    expect(label(), const Color(0xFF000000));
+
+    // A dark picture: white text, though the appearance is light.
+    store.setAppearance(store.appearance.withWallpaper('/x/dark.jpg', null, null));
+    await tester.pumpAndSettle();
+    expect(label(), CupertinoColors.white);
+    expect(title(), CupertinoColors.white);
+    // The glass keeps the appearance's colours.
+    expect(tester.widget<Icon>(find.byIcon(CupertinoIcons.ellipsis)).color, const Color(0xFF000000));
+
+    // A light picture: dark text, in dark appearance too, unless its dim makes it dark.
+    store.setAppearance(
+      store.appearance
+          .withWallpaper('/x/light.jpg', null, null)
+          .copyWith(mode: AppearanceMode.dark, dimInDark: false),
+    );
+    await tester.pumpAndSettle();
+    expect(label(), const Color(0xFF000000));
+    expect(title(), const Color(0xFF000000));
+  });
+
   testWidgets('Wallpaper: a chosen picture goes behind the glass, blurred when asked', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));

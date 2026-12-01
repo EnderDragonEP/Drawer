@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:drawer/appearance.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
+
+import 'dart:ui' show Brightness;
+
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -193,6 +196,32 @@ void main() {
     expect(best.quality, GlassLevel.balanced.quality);
     expect(best.withWallpaper('/x/wallpaper_1.jpg', null, null).quality, isNull); // each widget's own
     expect(const Appearance(level: GlassLevel.fast).quality, GlassLevel.fast.quality);
+  });
+
+  test('the wallpaper picture is measured once, and the dim in dark appearance counts', () async {
+    final dir = await Directory.systemTemp.createTemp('drawer_test');
+    final file = File('${dir.path}/drawer.json');
+    var measured = 0;
+    final store = DrawerStore(file: file)
+      ..measureLight = (_) async {
+        measured++;
+        return 0.5;
+      };
+    expect(store.darkWallpaper(Brightness.light), isNull); // no picture
+    store.setAppearance(const Appearance().withWallpaper('/x/wallpaper_1.jpg', null, null));
+    await Future<void>.delayed(Duration.zero);
+    expect(store.darkWallpaper(Brightness.light), isFalse);
+    expect(store.darkWallpaper(Brightness.dark), isTrue); // 0.5 dimmed
+    store.setAppearance(store.appearance.copyWith(dimInDark: false));
+    expect(store.darkWallpaper(Brightness.dark), isFalse);
+    expect(measured, 1);
+
+    // Kept for the next start.
+    await file.writeAsString(jsonEncode(store.toJson()));
+    final again = DrawerStore(file: file)..measureLight = (_) async => fail('measured again');
+    await again.load();
+    expect(again.darkWallpaper(Brightness.light), isFalse);
+    await dir.delete(recursive: true);
   });
 
   test('saves and loads', () async {

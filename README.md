@@ -113,6 +113,10 @@ Display & Brightness:
   Wallpaper** darkens it in dark mode. Without a picture the real wallpaper shows, toned down
   for light or dark by Android itself (`MainActivity.kt`), which keeps the colour for the
   next start so the drawer opens looking right before Flutter draws.
+- **Text on the wallpaper** (the category title, icon labels) is white over a dark picture
+  and black over a light one, whatever the appearance, as iOS's Home Screen labels: the
+  picture's average lightness is measured once and kept (`DrawerStore.darkWallpaper`). Text
+  on glass, and everything when there is no picture, follows the appearance.
 - **Ask when the wallpaper changes** (on by default): Android gives each wallpaper an id, kept
   with the picture. When the drawer starts or comes back and the wallpaper is a different
   one, it asks, once for each new wallpaper, whether to capture it, as Smart Launcher does.

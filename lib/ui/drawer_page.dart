@@ -261,6 +261,11 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     final brightness = Theme.of(context).brightness;
     _sendWindowColor(brightness);
     final letter = store.searchByIndex ? _letter : null;
+    // What is straight on the wallpaper (the title, icon labels) is light or dark as the
+    // wallpaper needs, when a picture of it tells; else as the appearance. Not the status bar
+    // icons: the picture is measured as a whole, and its top can differ from where the icons
+    // are.
+    final tone = store.darkWallpaper(brightness);
     final dark = brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Status bar icons that read on the light or dark appearance.
@@ -292,14 +297,20 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
             // side over the picture, never over each other, so it can share one read of the
             // backdrop: each glass surface's own read ends the GPU's pass and saves and reloads
             // the whole screen.
-            child: GlassBackdropGroup(child: _scaffold()),
+            child: GlassBackdropGroup(
+              child: WallpaperTone(
+                dark: tone,
+                child: Builder(builder: _scaffold),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _scaffold() {
+  /// [context] is under the [WallpaperTone], for the text colours.
+  Widget _scaffold(BuildContext context) {
     final letter = store.searchByIndex ? _letter : null;
     final bar = _CategoryBar(store: store, current: _current, onOpen: _openCategory);
     final grid = Row(
@@ -398,11 +409,16 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     );
   }
 
+  /// The colours of what is straight on the wallpaper (see [Palette.onWallpaper]).
+  Palette get _onWallpaper =>
+      Palette.onWallpaper(context, tone: store.darkWallpaper(Theme.of(context).brightness));
+
   /// A category page's title bar ([categoryId]), or, while searching, the bar above the
   /// results. As on iOS: a large title (tap it for the quick menu, a glass pull-down; long
   /// press it for the category's own menu) and round glass buttons for search and the ⋮ menu.
   Widget _titleBar([String? categoryId]) {
-    final palette = Palette.of(context);
+    final palette = Palette.of(context); // on the glass buttons
+    final onWallpaper = _onWallpaper; // the title
     final letter = store.searchByIndex ? _letter : null;
     final page = categoryId ?? _current;
     final title = letter ?? store.category(page ?? '')?.label ?? '';
@@ -431,7 +447,12 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
       title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(color: palette.text, fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5),
+      style: TextStyle(
+        color: onWallpaper.text,
+        fontSize: 30,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.5,
+      ),
     );
     return SizedBox(
       height: 64,
@@ -455,7 +476,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
                           children: [
                             Flexible(child: heading),
                             const SizedBox(width: 6),
-                            Icon(CupertinoIcons.chevron_down, size: 16, color: palette.dim),
+                            Icon(CupertinoIcons.chevron_down, size: 16, color: onWallpaper.dim),
                           ],
                         ),
                       ),
@@ -484,7 +505,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   /// The apps under an index letter, from every category.
   /// As a category page: the letter's title bar right above its apps, as one block.
   Widget _letterResults(String letter) {
-    final palette = Palette.of(context);
+    final palette = _onWallpaper;
     final apps = store.appsUnder(letter);
     return Column(
       mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -531,7 +552,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   }
 
   Widget _searchResults() {
-    final palette = Palette.of(context);
+    final palette = _onWallpaper;
     final hits = store.search(_query.text);
     if (_query.text.trim().isEmpty) return const SizedBox.expand();
     if (hits.isEmpty) {
@@ -679,7 +700,7 @@ class _CategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
+    final palette = Palette.onWallpaper(context);
     final items = store.items(categoryId);
     return Column(
       mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,

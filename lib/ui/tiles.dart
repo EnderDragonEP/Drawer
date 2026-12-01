@@ -11,7 +11,7 @@ import 'sheets.dart';
 
 const iconSize = 52.0;
 
-/// Icon labels: in the look's text colour, with a hard shadow under light text (Impeller,
+/// Icon labels: in the text colour for the wallpaper under them, with a hard shadow under light text (Impeller,
 /// Flutter's renderer, has no raster cache, so a blurred one is blurred again for every
 /// label on every frame, which made scrolling lag).
 TextStyle _labelStyle(Palette palette) => TextStyle(
@@ -93,7 +93,7 @@ class FolderIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
+    final palette = Palette.onWallpaper(context);
     final mini = (size - 14) / 2;
     final shown = apps.take(4).toList();
     Widget cell(int i) => i < shown.length
@@ -161,7 +161,7 @@ class ItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
+    final palette = Palette.onWallpaper(context);
     final body = _TileBody(item: item, width: width, showLabel: store.showLabels);
     if (!draggable) {
       return Builder(
@@ -315,7 +315,7 @@ class _TileBody extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: _labelStyle(Palette.of(context)),
+                style: _labelStyle(Palette.onWallpaper(context)),
               ),
             ],
           ],
