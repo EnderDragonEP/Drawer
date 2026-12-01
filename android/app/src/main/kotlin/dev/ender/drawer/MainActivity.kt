@@ -34,6 +34,7 @@ class MainActivity : FlutterActivity() {
     private val io = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
     private var packageReceiver: BroadcastReceiver? = null
+    private var pendingBackup: MethodChannel.Result? = null
 
     // Draw over the wallpaper, like a launcher's app page.
     override fun getBackgroundMode() = BackgroundMode.transparent
@@ -57,6 +58,7 @@ class MainActivity : FlutterActivity() {
                         Uri.fromParts("package", call.argument("package"), null))))
                 "uninstall" -> result.success(startSafely(
                     Intent(Intent.ACTION_DELETE, Uri.fromParts("package", call.argument("package"), null))))
+                "pickSmartLauncherBackup" -> pickBackup(result)
                 else -> result.notImplemented()
             }
         }
@@ -95,6 +97,36 @@ class MainActivity : FlutterActivity() {
         packageReceiver = null
         io.shutdown()
         super.onDestroy()
+    }
+
+    /** Lets the user pick a Smart Launcher backup file; answers with its contents, or null. */
+    private fun pickBackup(result: MethodChannel.Result) {
+        pendingBackup?.success(null)
+        pendingBackup = result
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        try {
+            startActivityForResult(pick, PICK_BACKUP)
+        } catch (e: Exception) {
+            pendingBackup = null
+            result.error("failed", "There is no file picker on this phone.", null)
+        }
+    }
+
+    // FlutterActivity is a plain Activity, so results come here rather than to an
+    // ActivityResultLauncher.
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != PICK_BACKUP) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val result = pendingBackup ?: return
+        pendingBackup = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            result.success(null)
+        } else {
+            background(result) { SmartLauncherBackup.read(this, uri) }
+        }
     }
 
     private fun background(result: MethodChannel.Result, work: () -> Any?) {
@@ -221,5 +253,9 @@ class MainActivity : FlutterActivity() {
         true
     } catch (e: Exception) {
         false
+    }
+
+    companion object {
+        private const val PICK_BACKUP = 41
     }
 }

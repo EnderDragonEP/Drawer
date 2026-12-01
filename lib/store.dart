@@ -41,6 +41,9 @@ class Folder {
 
   String get key => 'folder:$id';
 
+  /// The name to show where a blank one would not do (menus, the open folder).
+  String get title => name.isEmpty ? 'Folder' : name;
+
   Map<String, Object?> toJson() => {'id': id, 'name': name, 'category': category, 'apps': apps};
   factory Folder.fromJson(Map<String, Object?> j) => Folder(
     id: j['id']! as String,
@@ -216,15 +219,20 @@ class DrawerStore extends ChangeNotifier {
       _insertBuiltIn(def);
       ids.add(def.id);
     }
-    // Apps whose category could not be created go to Utilities, even if it was removed
-    // once: an app always has a category.
+    // Apps whose category was removed go to a broader one that is there (Social to
+    // Communication, Music to Media, ...), else to Utilities, even if that was removed once:
+    // an app always has a category.
     for (final e in assigned.entries.toList()) {
       if (ids.contains(e.value) || !apps.containsKey(e.key)) continue;
-      if (!ids.contains(fallbackCategory)) {
+      var to = categoryParents[e.value];
+      while (to != null && !ids.contains(to)) {
+        to = categoryParents[to];
+      }
+      if (to == null && !ids.contains(fallbackCategory)) {
         _insertBuiltIn(builtInCategory(fallbackCategory)!);
         ids.add(fallbackCategory);
       }
-      assigned[e.key] = fallbackCategory;
+      assigned[e.key] = to ?? fallbackCategory;
     }
     if (firstRun && categories.isNotEmpty) justSorted = true;
     loaded = true;
@@ -527,7 +535,8 @@ class DrawerStore extends ChangeNotifier {
   }
 
   void renameFolder(String folderId, String name) {
-    folders[folderId]!.name = name.trim().isEmpty ? 'Folder' : name.trim();
+    // Blank is allowed: the folder then shows without a label.
+    folders[folderId]!.name = name.trim();
     _changed();
   }
 
@@ -641,6 +650,34 @@ class DrawerStore extends ChangeNotifier {
     final inFolders = {for (final f in folders.values) ...f.apps};
     assigned.removeWhere((c, _) => !inFolders.contains(c));
     removedCategories.clear();
+    setApps(apps.values.toList());
+  }
+
+  /// Replaces categories, folders, order and hidden apps at once (an import). Built-in
+  /// categories left out count as removed, so new apps go to a broader category that is
+  /// there instead of bringing them back. Apps the arrangement does not place are sorted
+  /// automatically. Sorting becomes Custom, so the order is kept as given.
+  void replaceArrangement({
+    required List<Category> categories,
+    required Map<String, String> assigned,
+    required Map<String, Folder> folders,
+    required Map<String, List<String>> order,
+    required Set<String> hidden,
+    Map<String, int> launches = const {},
+  }) {
+    final ids = {for (final c in categories) c.id};
+    this.categories = categories;
+    removedCategories = {
+      for (final d in builtInCategories)
+        if (!ids.contains(d.id)) d.id,
+    };
+    this.assigned = assigned;
+    this.folders = folders;
+    this.order = order;
+    this.hidden = hidden;
+    this.launches = {...this.launches, ...launches};
+    sort = SortMode.custom;
+    if (!ids.contains(lastCategory)) lastCategory = categories.first.id;
     setApps(apps.values.toList());
   }
 

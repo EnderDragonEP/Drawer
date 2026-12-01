@@ -47,6 +47,22 @@ screen.
 - Long press a folder to rename it, move it to another category, or remove it (its apps go
   back into the category).
 
+## Importing from Smart Launcher
+
+**⋮ › Import from Smart Launcher**, then pick a Smart Launcher 6 backup (`.slbk`, made in Smart
+Launcher's backup settings). Its categories, folders, icon order and hidden apps replace the
+ones here, and its launch counts are added, so By usage starts out useful. The order is taken
+exactly as Smart Launcher shows it, and sorting becomes Custom. Apps the backup doesn't mention
+are sorted automatically, and only into the backup's categories (Social goes to Communication,
+Music to Media, and so on). Apps that are in the backup but not installed keep their place, in
+case you install them again.
+
+Not imported yet: apps in another Android profile (work profile, Island), pinned shortcuts and
+web apps, and archived apps. Drawer doesn't list those.
+
+`SmartLauncherBackup.kt` reads the database out of the backup, and `lib/smart_launcher.dart`
+explains what its tables mean.
+
 ## Moving between categories
 
 Drag an icon or folder onto a category in the bar, or long press it and choose
@@ -66,6 +82,8 @@ Drag an icon or folder onto a category in the bar, or long press it and choose
 | `android/.../MainActivity.kt` | Lists apps, renders icons (cached on disk, with each icon's main color), launches apps, reports installs and removals |
 | `lib/native.dart` | The platform channel, and the in-memory icon cache |
 | `lib/categories.dart` | Built-in categories, category icons, and the auto sorter |
+| `android/.../SmartLauncherBackup.kt` | Reads a Smart Launcher backup's App page database |
+| `lib/smart_launcher.dart` | Applies a Smart Launcher backup: categories, folders, order, hidden apps |
 | `lib/store.dart` | All state: categories, folders, sort modes, custom order, hidden apps. Saved to one JSON file |
 | `lib/ui/drawer_page.dart` | The App page: top bar, category pager, category bar, search |
 | `lib/ui/tiles.dart` | Icons, folder icons, draggable tiles, the grid |

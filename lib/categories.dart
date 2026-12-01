@@ -42,6 +42,20 @@ const builtInCategories = <CategoryDef>[
 /// Where apps go when nothing else fits.
 const fallbackCategory = 'utility';
 
+/// A broader category for each narrow one, for when the narrow one is not in the bar
+/// (Smart Launcher's default set is Communication, Internet, Games, Media, Utilities and
+/// Settings). Anything without one goes to [fallbackCategory].
+const categoryParents = <String, String>{
+  'social': 'phone',
+  'camera': 'media',
+  'music': 'media',
+  'entertain': 'media',
+  'reading': 'media',
+  'shopping': 'internet',
+  'theming': 'settings',
+  'wearable': 'settings',
+};
+
 CategoryDef? builtInCategory(String id) {
   for (final c in builtInCategories) {
     if (c.id == id) return c;

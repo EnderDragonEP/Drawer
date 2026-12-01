@@ -1,0 +1,146 @@
+import 'categories.dart';
+import 'store.dart';
+
+/// What an import took over, and what it had to leave out.
+class SmartLauncherImport {
+  int categories = 0;
+  int folders = 0;
+  int apps = 0;
+  int hidden = 0;
+
+  /// Apps in another Android profile (a work profile, Island, ...): Drawer lists only the
+  /// main profile's apps.
+  final otherProfile = <String>[];
+
+  /// Shortcuts and web apps pinned in the App page: Drawer has no shortcuts.
+  final shortcuts = <String>[];
+
+  /// Apps in the backup that are not installed on this phone (or are archived). They keep
+  /// their place, so they are back in it if they are installed again.
+  final notInstalled = <String>[];
+}
+
+/// Applies Smart Launcher 6's App page, as read from its backup by SmartLauncherBackup.kt.
+///
+/// The backup's database has a Category table (id, customLabel, enabled), and a DrawerItem
+/// table with one row per app, folder or shortcut in the App page:
+///   - categoryId: its category. Smart Launcher's ids are the built-in ids used here.
+///   - parentId: the folder it is in. Folders are rows with no package and no intent.
+///   - position: its place in its category or folder (rows come ordered by it).
+///   - active: 0 for apps that were uninstalled; hidden; launch counts; userId: its profile.
+///
+/// The order is taken exactly as Smart Launcher shows it, as Custom sorting, whichever sort
+/// mode it used to get there. Installed apps the backup does not mention are sorted
+/// automatically into the backup's categories.
+SmartLauncherImport importSmartLauncher(DrawerStore store, Map<Object?, Object?> backup) {
+  List<Map<Object?, Object?>> table(String name) => [
+    for (final row in (backup[name] as List? ?? const [])) row as Map<Object?, Object?>,
+  ];
+  final result = SmartLauncherImport();
+
+  final categories = <Category>[];
+  for (final row in table('categories')) {
+    if (row['enabled'] == 0) continue;
+    final id = row['id']! as String;
+    final def = builtInCategory(id);
+    final custom = (row['customLabel'] as String?)?.trim() ?? '';
+    categories.add(
+      Category(id: id, label: custom.isNotEmpty ? custom : def?.label ?? id, icon: def?.icon ?? 'folder'),
+    );
+  }
+  if (categories.isEmpty) {
+    throw const FormatException('The backup has no App page categories.');
+  }
+  final ids = {for (final c in categories) c.id};
+  String categoryOf(Map<Object?, Object?> row) {
+    final id = row['categoryId'] as String?;
+    return ids.contains(id) ? id! : categories.first.id;
+  }
+
+  final rows = [
+    for (final row in table('items'))
+      if (row['active'] == 1) row,
+  ];
+  final folders = <Object?, Folder>{};
+  for (final row in rows) {
+    if (row['packageName'] != null || row['intent'] != null || row['deepShortcutId'] != null) continue;
+    final f = Folder(
+      id: 'f${folders.length + 1}',
+      name: (row['label'] as String? ?? '').trim(),
+      category: categoryOf(row),
+    );
+    folders[row['id']] = f;
+  }
+
+  // An app whose launcher activity changed since the backup is found by its package.
+  final byPackage = <String, List<String>>{};
+  for (final a in store.apps.values) {
+    (byPackage[a.package] ??= []).add(a.component);
+  }
+
+  final assigned = <String, String>{};
+  final order = <String, List<String>>{};
+  final hidden = <String>{};
+  final launches = <String, int>{};
+  final placed = <String>{};
+
+  // Rows come by position, so lists fill up in Smart Launcher's order.
+  for (final row in rows) {
+    final label = (row['label'] as String? ?? '').trim();
+    final folder = folders[row['id']];
+    if (folder != null) {
+      (order[folder.category] ??= []).add(folder.key);
+      continue;
+    }
+    final package = row['packageName'] as String?;
+    final activity = row['activityName'] as String?;
+    if (package == null || activity == null || row['deepShortcutId'] != null) {
+      result.shortcuts.add(label);
+      continue;
+    }
+    final user = row['userId'] as int?;
+    if (user != null && user != 0 && user != -1) {
+      result.otherProfile.add(label);
+      continue;
+    }
+    var component = '$package/$activity';
+    if (!store.apps.containsKey(component)) {
+      final same = byPackage[package];
+      if (same != null && same.length == 1) {
+        component = same.single;
+      } else {
+        result.notInstalled.add(label); // placed all the same, below
+      }
+    }
+    if (!placed.add(component)) continue; // listed twice: the first place wins
+
+    final parent = folders[row['parentId']];
+    if (parent != null) {
+      parent.apps.add(component);
+      assigned[component] = parent.category;
+    } else {
+      final category = categoryOf(row);
+      assigned[component] = category;
+      (order[category] ??= []).add(component);
+    }
+    if (row['hidden'] == 1) hidden.add(component);
+    final count = (row['launches'] as int?) ?? 0;
+    if (count > 0) launches[component] = count;
+  }
+
+  // Counted first: the store may add a category for apps the backup does not place.
+  result
+    ..categories = categories.length
+    ..folders = folders.length
+    ..apps = placed.where(store.apps.containsKey).length
+    ..hidden = hidden.where(store.apps.containsKey).length;
+  store.replaceArrangement(
+    categories: categories,
+    assigned: assigned,
+    folders: {for (final f in folders.values) f.id: f},
+    order: order,
+    hidden: hidden,
+    launches: launches,
+  );
+  return result;
+}

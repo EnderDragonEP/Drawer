@@ -66,7 +66,7 @@ class FolderView extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         child: Text(
-                          folder.name,
+                          folder.title,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
@@ -122,7 +122,7 @@ class FolderView extends StatelessWidget {
     final picked = await pickApps(
       context,
       store,
-      title: 'Add to ${folder.name}',
+      title: 'Add to ${folder.title}',
       exclude: folder.apps.toSet(),
     );
     for (final c in picked) {

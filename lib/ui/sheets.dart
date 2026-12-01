@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../categories.dart';
 import '../native.dart';
+import '../smart_launcher.dart';
 import '../store.dart';
 import 'folder_view.dart';
 import 'tiles.dart';
@@ -253,7 +255,7 @@ Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) asy
             for (final f in existing)
               ListTile(
                 leading: FolderIcon(store.folderApps(f), size: 40),
-                title: Text(f.name),
+                title: Text(f.title),
                 onTap: () => Navigator.pop(sheet, f.id),
               ),
           ],
@@ -277,7 +279,7 @@ Future<void> showFolderMenu(BuildContext context, DrawerStore store, String fold
     (sheet) => [
       _sheetHeader(
         FolderIcon(store.folderApps(folder), size: 40),
-        folder.name,
+        folder.title,
         '${store.folderApps(folder).length} apps',
       ),
       const Divider(),
@@ -471,6 +473,12 @@ Future<void> showDrawerMenu(BuildContext context, DrawerStore store, {required S
             }),
             _action(
               sheet,
+              Icons.move_to_inbox_outlined,
+              'Import from Smart Launcher',
+              () => importFromSmartLauncher(root, store),
+            ),
+            _action(
+              sheet,
               Icons.visibility_off_outlined,
               'Hidden apps (${store.hiddenApps.length})',
               () => showHiddenApps(root, store),
@@ -565,5 +573,67 @@ Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
         },
       ),
     ],
+  );
+}
+
+// ---- Import --------------------------------------------------------------------------------
+
+/// "Import from Smart Launcher": takes over the categories, folders, order and hidden apps of
+/// a Smart Launcher 6 backup (.slbk, made in its Backup settings).
+Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async {
+  final go = await confirm(
+    root,
+    'Import from Smart Launcher?',
+    body:
+        'Pick a Smart Launcher backup (.slbk). Its categories, folders, icon order and hidden apps '
+        'replace the ones here.',
+    yes: 'Pick backup',
+    no: 'Cancel',
+  );
+  if (!go) return;
+  final SmartLauncherImport result;
+  try {
+    final backup = await Native.pickSmartLauncherBackup();
+    if (backup == null) return;
+    result = importSmartLauncher(store, backup);
+  } on PlatformException catch (e) {
+    if (root.mounted) _snack(root, e.message ?? 'Could not read the backup.');
+    return;
+  } on FormatException catch (e) {
+    if (root.mounted) _snack(root, e.message);
+    return;
+  }
+  if (!root.mounted) return;
+
+  String list(List<String> labels) {
+    final unique = labels.where((l) => l.isNotEmpty).toSet().toList();
+    final shown = unique.take(8).join(', ');
+    return unique.length > 8 ? '$shown and ${unique.length - 8} more' : shown;
+  }
+
+  await showDialog<void>(
+    context: root,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Imported from Smart Launcher'),
+      content: SingleChildScrollView(
+        child: Text(
+          [
+            '${result.categories} categories, ${result.folders} folders and ${result.apps} apps'
+                '${result.hidden > 0 ? ' (${result.hidden} hidden)' : ''}, in Smart Launcher\'s order. '
+                'Sorting is now Custom.',
+            if (result.otherProfile.isNotEmpty)
+              'Not shown: ${result.otherProfile.toSet().length} apps from your other profile '
+                  '(${list(result.otherProfile)}). Drawer lists only the main profile\'s apps.',
+            if (result.shortcuts.isNotEmpty)
+              'Not shown: ${result.shortcuts.toSet().length} shortcuts (${list(result.shortcuts)}). '
+                  'Drawer has no shortcuts yet.',
+            if (result.notInstalled.isNotEmpty)
+              'Not installed here (or archived): ${list(result.notInstalled)}. They keep their place, '
+                  'in case you install them again.',
+          ].join('\n\n'),
+        ),
+      ),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+    ),
   );
 }

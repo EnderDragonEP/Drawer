@@ -64,6 +64,11 @@ class Native {
 
   static Future<void> uninstall(String package) => _apps.invokeMethod('uninstall', {'package': package});
 
+  /// Opens Android's file picker for a Smart Launcher backup (.slbk) and returns its
+  /// Category and DrawerItem rows, or null if nothing was picked.
+  static Future<Map<Object?, Object?>?> pickSmartLauncherBackup() =>
+      _apps.invokeMapMethod<Object?, Object?>('pickSmartLauncherBackup');
+
   static Future<Uint8List?> _icon(String component, int size) =>
       _apps.invokeMethod<Uint8List>('getIcon', {'component': component, 'size': size});
 }
