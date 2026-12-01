@@ -327,21 +327,30 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
                       }
                     },
                   )
-                : GestureDetector(
-                    onLongPress: _current == null ? null : () => showCategoryMenu(context, store, _current!),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 150),
-                      layoutBuilder: (current, previous) =>
-                          Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                      child: Text(
-                        title,
-                        key: ValueKey(title),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w500,
+                : QuickMenu(
+                    store: store,
+                    currentCategory: _current,
+                    openCategory: _openCategory,
+                    // Tap: the quick menu; long press: the category's own menu.
+                    builder: (open) => GestureDetector(
+                      onTap: letter != null ? null : open,
+                      onLongPress: _current == null
+                          ? null
+                          : () => showCategoryMenu(context, store, _current!),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 150),
+                        layoutBuilder: (current, previous) =>
+                            Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                        child: Text(
+                          title,
+                          key: ValueKey(title),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),

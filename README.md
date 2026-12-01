@@ -5,8 +5,9 @@ plugins: the native side is one Kotlin file.
 
 ## Layout and flow
 
-- **Top bar:** the current category's name (long press it to edit the category), search, and
-  the ⋮ menu.
+- **Top bar:** the current category's name, search, and the ⋮ menu. Tap the name for the
+  quick menu, a text popup as in Smart Launcher: Add (folder, category), Sorting, Category bar,
+  Hidden apps and Settings. Long press the name to edit the category.
 - **Grid:** the category's apps and folders. Two settings work as in Smart Launcher. **Move
   icons down** (on by default) puts a category that doesn't fill the screen at the bottom,
   near your thumb. **Stack apps from bottom** (off by default) mirrors the grid: the first row

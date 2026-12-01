@@ -364,6 +364,31 @@ void main() {
     expect(internet(), ['Firefox', 'Chrome']);
   });
 
+  testWidgets('tapping the title opens the quick menu', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Communication'));
+    await tester.pumpAndSettle();
+    for (final item in ['Add', 'Sorting', 'Category bar', 'Hidden apps', 'Settings']) {
+      expect(find.text(item), findsOneWidget);
+    }
+    await tester.tap(find.text('Sorting'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By usage'));
+    await tester.pumpAndSettle();
+    expect(store.sort, SortMode.usage);
+    expect(find.text('Hidden apps'), findsNothing); // closed
+
+    await tester.tap(find.text('Communication'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Folder'));
+    await tester.pumpAndSettle();
+    expect(find.text('This folder is empty'), findsOneWidget);
+  });
+
   testWidgets('category names show in the bar only when turned on', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));

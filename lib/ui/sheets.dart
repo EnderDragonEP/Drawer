@@ -981,3 +981,80 @@ class _AppVersionState extends State<_AppVersion> {
     );
   }
 }
+
+// ---- Quick menu ----------------------------------------------------------------------------
+
+/// The text popup menu that tapping the category title opens, as in Smart Launcher's App page:
+/// Add (folder, category), Sorting, Category bar, Hidden apps and Settings, with submenus,
+/// next to the title. The ⋮ menu has the rest.
+class QuickMenu extends StatelessWidget {
+  const QuickMenu({
+    super.key,
+    required this.store,
+    required this.currentCategory,
+    required this.openCategory,
+    required this.builder,
+  });
+
+  final DrawerStore store;
+  final String? currentCategory;
+  final void Function(String id) openCategory;
+
+  /// Builds what opens the menu; call `open` to open it.
+  final Widget Function(VoidCallback open) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final root = _stable(context);
+    Widget check(bool on) => SizedBox(width: 24, child: on ? const Icon(Icons.check, size: 20) : null);
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 4),
+      menuChildren: [
+        SubmenuButton(
+          menuChildren: [
+            MenuItemButton(
+              onPressed: currentCategory == null
+                  ? null
+                  : () => openFolder(root, store, store.createFolder(currentCategory!).id),
+              child: const Text('Folder'),
+            ),
+            MenuItemButton(
+              onPressed: () async {
+                final id = await addCategory(root, store);
+                if (id != null) openCategory(id);
+              },
+              child: const Text('Category'),
+            ),
+          ],
+          child: const Text('Add'),
+        ),
+        SubmenuButton(
+          menuChildren: [
+            for (final m in SortMode.values)
+              MenuItemButton(
+                leadingIcon: check(store.sort == m),
+                onPressed: () => store.setSort(m),
+                child: Text(m.label),
+              ),
+          ],
+          child: const Text('Sorting'),
+        ),
+        SubmenuButton(
+          menuChildren: [
+            for (final p in BarPosition.values)
+              MenuItemButton(
+                leadingIcon: check(store.barPosition == p),
+                onPressed: () => store.setBarPosition(p),
+                child: Text(p.label),
+              ),
+          ],
+          child: const Text('Category bar'),
+        ),
+        MenuItemButton(onPressed: () => showHiddenApps(root, store), child: const Text('Hidden apps')),
+        MenuItemButton(onPressed: () => showDrawerSettings(root, store), child: const Text('Settings')),
+      ],
+      builder: (context, controller, _) =>
+          builder(() => controller.isOpen ? controller.close() : controller.open()),
+    );
+  }
+}
