@@ -632,10 +632,10 @@ Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
     if (picture == null) return; // the user said no
     final id = picture.id ?? await Native.wallpaperId().catchError((Object _) => null);
     store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
-    if (root.mounted) toast(root, 'Wallpaper captured', type: GlassToastType.success);
+    if (root.mounted) toast(root, 'Wallpaper captured', type: ToastType.success);
   } on PlatformException catch (e) {
     if (root.mounted) {
-      toast(root, e.message ?? 'Couldn’t capture the wallpaper. Try again.', type: GlassToastType.error);
+      toast(root, e.message ?? 'Couldn’t capture the wallpaper. Try again.', type: ToastType.error);
     }
   } finally {
     capturingWallpaper = false;
@@ -646,14 +646,14 @@ Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
 /// its picture was taken. "Don't ask again" turns off Ask when the wallpaper changes.
 Future<void> offerWallpaperCapture(BuildContext context, DrawerStore store) async {
   final root = Navigator.of(context).context;
-  final answer = await GlassDialog.show<String>(
-    context: root,
+  final answer = await showGlassDialog<String>(
+    root,
     title: 'Your wallpaper changed',
     message: 'Capture the new one, so the glass shows it?',
     actions: [
-      GlassDialogAction(label: "Don't ask again", onPressed: () => Navigator.pop(root, 'never')),
-      GlassDialogAction(label: 'Not now', onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(label: 'Capture', isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
+      DialogAction(label: "Don't ask again", onPressed: () => Navigator.pop(root, 'never')),
+      DialogAction(label: 'Not now', onPressed: () => Navigator.pop(root)),
+      DialogAction(label: 'Capture', primary: true, onPressed: () => Navigator.pop(root, 'capture')),
     ],
   );
   if (answer == 'never') {
@@ -673,7 +673,7 @@ Future<void> _choosePicture(BuildContext context, DrawerStore store) async {
     final id = await Native.wallpaperId().catchError((Object _) => null);
     store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
   } on PlatformException catch (e) {
-    if (root.mounted) toast(root, e.message ?? 'Could not use that picture.', type: GlassToastType.error);
+    if (root.mounted) toast(root, e.message ?? 'Could not use that picture.', type: ToastType.error);
   }
 }
 

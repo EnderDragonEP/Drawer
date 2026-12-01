@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +12,7 @@ import '../native.dart';
 import '../smart_launcher.dart';
 import '../store.dart';
 import 'folder_view.dart';
+import 'glass.dart';
 import 'popup.dart';
 import 'settings_page.dart';
 import 'tiles.dart';
@@ -16,28 +20,118 @@ import 'tiles.dart';
 /// A context that outlives the tile, popup or sheet a flow started from.
 BuildContext _stable(BuildContext context) => Navigator.of(context).context;
 
-/// A short message: a Liquid Glass toast, as iOS's. It shows at the top, clear of the
-/// category bar, the sheets and the thumb.
-void toast(BuildContext context, String message, {GlassToastType type = GlassToastType.neutral}) {
+/// What a toast is about: its icon says so.
+enum ToastType { neutral, success, warning, error }
+
+/// The toast on screen, if any: a new one takes its place.
+OverlayEntry? _toast;
+
+/// A short message on a glass capsule. It shows at the top, clear of the category bar, the
+/// sheets and the thumb, over whatever is open, and goes by itself.
+void toast(BuildContext context, String message, {ToastType type = ToastType.neutral}) {
   final overlay = Navigator.maybeOf(context)?.overlay;
   if (overlay == null || !overlay.mounted) return;
-  // The toast goes on the overlay above the context it is given: find one in the navigator's
-  // overlay (the first element down from it that sees it), which outlives the popup or sheet
-  // that showed the message.
-  BuildContext? inside;
-  void visit(Element e) {
-    if (inside != null) return;
-    if (Overlay.maybeOf(e) != null) {
-      inside = e;
-    } else {
-      e.visitChildren(visit);
-    }
+  if (_toast?.mounted ?? false) _toast!.remove();
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _Toast(
+      message: message,
+      type: type,
+      onDone: () {
+        if (entry.mounted) entry.remove();
+        if (_toast == entry) _toast = null;
+      },
+    ),
+  );
+  _toast = entry;
+  overlay.insert(entry);
+}
+
+class _Toast extends StatefulWidget {
+  const _Toast({required this.message, required this.type, required this.onDone});
+  final String message;
+  final ToastType type;
+  final VoidCallback onDone;
+
+  @override
+  State<_Toast> createState() => _ToastState();
+}
+
+class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
+  /// It fades in, stays (a timer: nothing is drawn again meanwhile), and fades out.
+  late final _shown = AnimationController(vsync: this, duration: const Duration(milliseconds: 250))
+    ..forward();
+  late final _stay = Timer(
+    const Duration(milliseconds: 2900),
+    () => _shown.reverse().whenComplete(widget.onDone),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _stay; // starts it
   }
 
-  overlay.context.visitChildElements(visit);
-  final host = inside;
-  if (host == null) return;
-  GlassToast.show(host, message: message, type: type, position: GlassToastPosition.top);
+  @override
+  void dispose() {
+    _stay.cancel();
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = switch (widget.type) {
+      ToastType.neutral => (CupertinoIcons.info_circle_fill, null),
+      ToastType.success => (CupertinoIcons.checkmark_circle_fill, CupertinoColors.systemGreen),
+      ToastType.warning => (CupertinoIcons.exclamationmark_triangle_fill, CupertinoColors.systemOrange),
+      ToastType.error => (CupertinoIcons.xmark_circle_fill, CupertinoColors.systemRed),
+    };
+    return IgnorePointer(
+      child: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: OnGlass(
+              child: GlassAppear(
+                animation: _shown,
+                alignment: Alignment.topCenter,
+                from: 0.9,
+                child: Glass(
+                  radius: 24,
+                  thick: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Builder(
+                    builder: (context) {
+                      final palette = Palette.of(context);
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 22, color: color ?? palette.dim),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              widget.message,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                                color: palette.text,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The dim behind a glass sheet: the sheet's own (lighter in light appearance), deeper as the
@@ -47,20 +141,67 @@ Color sheetBarrier(BuildContext context) {
   return palette.dimBehindGlass(regular: Color(palette.dark ? 0x6D000000 : 0x2B000000));
 }
 
-/// Opens a Liquid Glass sheet from the bottom, as tall as what is in it. Its rows sit straight
-/// on its glass ([sheetSection]), and its buttons are plain wells, not glass of their own (no
-/// glass on glass), as in iOS's sheets.
+/// Opens a glass sheet from the bottom, as tall as what is in it. Its rows sit straight on its
+/// glass ([sheetSection]), and its buttons are plain wells, not glass of their own (no glass
+/// on glass), as in iOS's sheets.
 Future<T?> _sheet<T>(
   BuildContext context,
   List<Widget> Function(BuildContext sheet) children, {
   String? title,
-}) {
-  return GlassModalSheet.show<T>(
+}) => showGlassSheet<T>(context, (sheet) => SheetBody(title: title, children: children(sheet)));
+
+/// Opens a glass sheet from the bottom: a floating panel of thick glass, with a grabber, that
+/// slides up over the page and is dragged or tapped away. [tall] sheets take most of the
+/// screen (a list to pick from); others are as tall as what [builder] makes.
+Future<T?> showGlassSheet<T>(BuildContext context, WidgetBuilder builder, {bool tall = false}) {
+  return showModalBottomSheet<T>(
     context: _stable(context),
-    detents: const {GlassSheetDetent.fitted},
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     barrierColor: sheetBarrier(context),
-    builder: (sheet) => SheetBody(title: title, children: children(sheet)),
+    builder: (_) => OnGlass(
+      child: _SheetPanel(
+        tall: tall,
+        child: Builder(builder: builder),
+      ),
+    ),
   );
+}
+
+class _SheetPanel extends StatelessWidget {
+  const _SheetPanel({required this.tall, required this.child});
+  final bool tall;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    // Clear of the navigation bar, or of the keyboard when it is up.
+    final below = 8.0 + max(media.padding.bottom, media.viewInsets.bottom);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(8, 0, 8, below),
+      child: Glass(
+        radius: 34,
+        thick: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 5,
+              margin: const EdgeInsets.only(top: 6),
+              decoration: BoxDecoration(
+                color: Palette.of(context).text.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            if (tall) SizedBox(height: media.size.height * 0.86 - below, child: child) else child,
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// What is in a sheet: an optional title, then [children], scrolling when they do not fit.
@@ -80,7 +221,7 @@ class SheetBody extends StatelessWidget {
           constraints: BoxConstraints(maxHeight: media.size.height * 0.85),
           child: ListView(
             shrinkWrap: true,
-            padding: EdgeInsets.fromLTRB(16, title == null ? 14 : 20, 16, 8 + media.padding.bottom),
+            padding: EdgeInsets.fromLTRB(16, title == null ? 10 : 14, 16, 4),
             children: [
               if (title != null)
                 Padding(
@@ -96,6 +237,75 @@ class SheetBody extends StatelessWidget {
                   ),
                 ),
               ...children,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of a list, as iOS's: an icon, a title (with a line under it), and something at the
+/// end. In the colours of where it is: on see-through glass, those the wallpaper needs.
+class ListRow extends StatelessWidget {
+  const ListRow({super.key, this.leading, required this.title, this.subtitle, this.trailing, this.onTap});
+  final Widget? leading;
+  final Widget title;
+  final Widget? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// At the end of a row that opens something.
+  static const chevron = Icon(CupertinoIcons.chevron_forward, size: 16);
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 50),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              if (leading != null) ...[
+                SizedBox(
+                  width: 28,
+                  child: IconTheme.merge(
+                    data: IconThemeData(size: 24, color: palette.accent),
+                    child: leading!,
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DefaultTextStyle.merge(
+                      style: TextStyle(fontSize: 17, color: palette.text),
+                      child: title,
+                    ),
+                    if (subtitle != null)
+                      DefaultTextStyle.merge(
+                        style: TextStyle(fontSize: 13, height: 1.25, color: palette.dim),
+                        child: subtitle!,
+                      ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                IconTheme.merge(
+                  data: IconThemeData(color: palette.dim),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(fontSize: 17, color: palette.dim),
+                    child: trailing!,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -126,7 +336,7 @@ class _SheetSection extends StatelessWidget {
       rows.add(row);
       if (i < children.length - 1) {
         // Under the text, past the icon, as in iOS's lists.
-        final indent = row is GlassListTile && row.leading != null ? 56.0 : 16.0;
+        final indent = row is ListRow && row.leading != null ? 56.0 : 16.0;
         rows.add(
           Padding(
             padding: EdgeInsets.only(left: indent),
@@ -189,7 +399,7 @@ Widget _action(
   Widget? trailing,
 }) {
   final color = destructive ? CupertinoColors.systemRed : Palette.of(sheet).accent;
-  return GlassListTile(
+  return ListRow(
     leading: Icon(icon, color: color),
     title: Text(label, style: destructive ? const TextStyle(color: CupertinoColors.systemRed) : null),
     trailing: trailing,
@@ -202,13 +412,222 @@ Widget _action(
 
 // ---- Small dialogs -------------------------------------------------------------------------
 
+/// A button of a dialog: [primary] is the one to press (filled with the accent colour),
+/// [destructive] one that removes something (red).
+class DialogAction {
+  const DialogAction({
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+    this.destructive = false,
+  });
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+  final bool destructive;
+}
+
+/// Shows a glass dialog in the middle of the screen, as iOS's alerts: a title, a message or
+/// [content], and capsule buttons. With [dismissible], a tap outside closes it.
+Future<T?> showGlassDialog<T>(
+  BuildContext context, {
+  required String title,
+  String? message,
+  Widget? content,
+  required List<DialogAction> actions,
+  bool dismissible = false,
+}) {
+  return showGeneralDialog<T>(
+    context: _stable(context),
+    barrierDismissible: dismissible,
+    barrierLabel: 'Close',
+    barrierColor: sheetBarrier(context),
+    transitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (_, _, _) => OnGlass(
+      child: DialogPanel(title: title, message: message, content: content, actions: actions),
+    ),
+    transitionBuilder: (_, animation, _, child) =>
+        growGlass(animation, alignment: Alignment.center, from: 0.92, child: child),
+  );
+}
+
+/// A dialog's panel (see [showGlassDialog]).
+class DialogPanel extends StatelessWidget {
+  const DialogPanel({super.key, required this.title, this.message, this.content, required this.actions});
+  final String title;
+  final String? message;
+  final Widget? content;
+  final List<DialogAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    Widget button(DialogAction a) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: a.onPressed,
+      child: Container(
+        height: 46,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: a.primary ? palette.accent : palette.text.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(23),
+        ),
+        child: Text(
+          a.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: a.primary ? FontWeight.w600 : FontWeight.w400,
+            color: a.primary
+                ? CupertinoColors.white
+                : a.destructive
+                ? CupertinoColors.systemRed
+                : palette.text,
+          ),
+        ),
+      ),
+    );
+    return AnimatedPadding(
+      // Above the keyboard, when the dialog has a field.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      duration: const Duration(milliseconds: 150),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Glass(
+              radius: 30,
+              thick: true,
+              child: Material(
+                type: MaterialType.transparency,
+                textStyle: TextStyle(fontSize: 14, color: palette.text),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 22, 18, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: palette.text),
+                      ),
+                      if (message != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          message!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 14, color: palette.dim),
+                        ),
+                      ],
+                      ?content,
+                      const SizedBox(height: 18),
+                      // Two side by side, as iOS's; more, one under the other.
+                      if (actions.length == 2)
+                        Row(
+                          children: [
+                            Expanded(child: button(actions[0])),
+                            const SizedBox(width: 10),
+                            Expanded(child: button(actions[1])),
+                          ],
+                        )
+                      else
+                        for (final (i, a) in actions.indexed)
+                          Padding(
+                            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                            child: button(a),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A search field: a magnifier, the text, and a button to clear it. On the wallpaper it is a
+/// glass capsule ([glass]); on glass (a sheet), a plain well, as there is no glass on glass.
+class SearchField extends StatelessWidget {
+  const SearchField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    this.onSubmitted,
+    this.autofocus = false,
+    this.glass = true,
+  });
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final bool autofocus;
+  final bool glass;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = glass ? Palette.onGlass(context) : Palette.of(context);
+    final field = Row(
+      children: [
+        Icon(CupertinoIcons.search, size: 20, color: ink.dim),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: controller,
+            autofocus: autofocus,
+            textInputAction: TextInputAction.search,
+            cursorColor: ink.accent,
+            style: TextStyle(fontSize: 17, color: ink.text),
+            decoration: InputDecoration.collapsed(
+              hintText: 'Search apps',
+              hintStyle: TextStyle(fontSize: 17, color: ink.dim),
+            ),
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+          ),
+        ),
+        if (controller.text.isNotEmpty)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              controller.clear();
+              onChanged('');
+            },
+            child: Semantics(
+              button: true,
+              label: 'Clear',
+              child: Icon(CupertinoIcons.clear_circled_solid, size: 20, color: ink.dim),
+            ),
+          ),
+      ],
+    );
+    if (glass) {
+      return Glass(radius: 22, height: 44, padding: const EdgeInsets.symmetric(horizontal: 12), child: field);
+    }
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: ink.text.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: field,
+    );
+  }
+}
+
 /// Shows the report of Drawer's last crash (its stack trace), to copy and send on.
 Future<void> showLastCrash(BuildContext context, String report) {
   final root = _stable(context);
   final lines = report.split('\n');
   final shown = lines.take(14).join('\n') + (lines.length > 14 ? '\n…' : '');
-  return GlassDialog.show<void>(
-    context: root,
+  return showGlassDialog<void>(
+    root,
     title: 'Drawer stopped last time',
     content: ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.45),
@@ -217,14 +636,14 @@ Future<void> showLastCrash(BuildContext context, String report) {
       ),
     ),
     actions: [
-      GlassDialogAction(label: 'OK', onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(
+      DialogAction(label: 'OK', onPressed: () => Navigator.pop(root)),
+      DialogAction(
         label: 'Copy',
-        isPrimary: true,
+        primary: true,
         onPressed: () {
           Clipboard.setData(ClipboardData(text: report));
           Navigator.pop(root);
-          toast(root, 'Copied the crash report', type: GlassToastType.success);
+          toast(root, 'Copied the crash report', type: ToastType.success);
         },
       ),
     ],
@@ -235,23 +654,39 @@ Future<String?> textPrompt(BuildContext context, {required String title, String 
   final root = _stable(context);
   final controller = TextEditingController(text: initial)
     ..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
-  return GlassDialog.show<String>(
-    context: root,
+  return showGlassDialog<String>(
+    root,
     title: title,
-    barrierDismissible: true,
+    dismissible: true,
     content: Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: GlassTextField(
-        controller: controller,
-        autofocus: true,
-        surfaceStyle: GlassSurfaceStyle.solid,
-        textCapitalization: TextCapitalization.sentences,
-        onSubmitted: (v) => Navigator.pop(root, v),
+      child: Builder(
+        builder: (context) {
+          final palette = Palette.of(context);
+          return TextField(
+            controller: controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            cursorColor: palette.accent,
+            style: TextStyle(fontSize: 17, color: palette.text),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: palette.text.withValues(alpha: 0.08),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            onSubmitted: (v) => Navigator.pop(root, v),
+          );
+        },
       ),
     ),
     actions: [
-      GlassDialogAction(label: 'Cancel', onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(label: 'OK', isPrimary: true, onPressed: () => Navigator.pop(root, controller.text)),
+      DialogAction(label: 'Cancel', onPressed: () => Navigator.pop(root)),
+      DialogAction(label: 'OK', primary: true, onPressed: () => Navigator.pop(root, controller.text)),
     ],
   );
 }
@@ -265,17 +700,17 @@ Future<bool> confirm(
   bool destructive = false,
 }) async {
   final root = _stable(context);
-  final ok = await GlassDialog.show<bool>(
-    context: root,
+  final ok = await showGlassDialog<bool>(
+    root,
     title: title,
     message: body,
-    barrierDismissible: true,
+    dismissible: true,
     actions: [
-      GlassDialogAction(label: no, onPressed: () => Navigator.pop(root, false)),
-      GlassDialogAction(
+      DialogAction(label: no, onPressed: () => Navigator.pop(root, false)),
+      DialogAction(
         label: yes,
-        isPrimary: !destructive,
-        isDestructive: destructive,
+        primary: !destructive,
+        destructive: destructive,
         onPressed: () => Navigator.pop(root, true),
       ),
     ],
@@ -286,14 +721,14 @@ Future<bool> confirm(
 /// A message with an OK button.
 Future<void> inform(BuildContext context, String title, String message) {
   final root = _stable(context);
-  return GlassDialog.show<void>(
-    context: root,
+  return showGlassDialog<void>(
+    root,
     title: title,
     content: ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.5),
       child: SingleChildScrollView(child: Text(message, textAlign: TextAlign.center)),
     ),
-    actions: [GlassDialogAction(label: 'OK', isPrimary: true, onPressed: () => Navigator.pop(root))],
+    actions: [DialogAction(label: 'OK', primary: true, onPressed: () => Navigator.pop(root))],
   );
 }
 
@@ -322,7 +757,7 @@ Future<String?> pickCategory(
       sheetSection([
         for (final c in store.categories)
           if (c.id != exclude)
-            GlassListTile(
+            ListRow(
               leading: Icon(categoryIcon(c.icon), color: Palette.of(sheet).accent),
               title: Text(c.label),
               trailing: Text('${store.countIn(c.id)}', style: TextStyle(color: Palette.of(sheet).dim)),
@@ -340,12 +775,10 @@ Future<List<String>> pickApps(
   required String title,
   Set<String> exclude = const {},
 }) async {
-  final picked = await GlassModalSheet.show<List<String>>(
-    context: _stable(context),
-    barrierColor: sheetBarrier(context),
-    detents: const {GlassSheetDetent.large},
-    initialState: GlassSheetState.full,
-    builder: (_) => _AppPicker(store: store, title: title, exclude: exclude),
+  final picked = await showGlassSheet<List<String>>(
+    context,
+    (_) => _AppPicker(store: store, title: title, exclude: exclude),
+    tall: true,
   );
   return picked ?? const [];
 }
@@ -386,7 +819,7 @@ class _AppPickerState extends State<_AppPicker> {
       child: Material(
         type: MaterialType.transparency,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Column(
             children: [
               // As iOS's sheets: Cancel, the title, and the action that keeps the choice.
@@ -417,11 +850,8 @@ class _AppPickerState extends State<_AppPicker> {
                 ],
               ),
               const SizedBox(height: 8),
-              GlassSearchBar(
-                controller: _query,
-                placeholder: 'Search apps',
-                onChanged: (_) => setState(() {}),
-              ),
+              // A plain field: the sheet is glass already.
+              SearchField(controller: _query, glass: false, onChanged: (_) => setState(() {})),
               const SizedBox(height: 12),
               Expanded(
                 child: shown.isEmpty
@@ -631,13 +1061,13 @@ Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) asy
           title: 'Add to folder',
           (sheet) => [
             sheetSection([
-              GlassListTile(
+              ListRow(
                 leading: Icon(CupertinoIcons.folder_badge_plus, color: Palette.of(sheet).accent),
                 title: const Text('New folder'),
                 onTap: () => Navigator.pop(sheet, ''),
               ),
               for (final f in existing)
-                GlassListTile(
+                ListRow(
                   leading: FolderIcon(store.folderApps(f), size: 36),
                   title: Text(f.title),
                   onTap: () => Navigator.pop(sheet, f.id),
@@ -751,7 +1181,7 @@ Future<void> showCategoryMenu(BuildContext context, DrawerStore store, String ca
 
 Future<void> _removeCategory(BuildContext root, DrawerStore store, Category c) async {
   if (store.categories.length <= 1) {
-    toast(root, 'You cannot remove the last category.', type: GlassToastType.warning);
+    toast(root, 'You cannot remove the last category.', type: ToastType.warning);
     return;
   }
   final count = store.countIn(c.id);
@@ -782,17 +1212,17 @@ Future<String?> addCategory(BuildContext context, DrawerStore store) async {
     title: 'Add category',
     (sheet) => [
       sheetSection([
-        GlassListTile(
+        ListRow(
           leading: Icon(CupertinoIcons.plus_circle, color: Palette.of(sheet).accent),
           title: const Text('Custom category'),
-          trailing: GlassListTile.chevron,
+          trailing: ListRow.chevron,
           onTap: () => Navigator.pop(sheet, 'custom'),
         ),
       ]),
       if (missing.isNotEmpty)
         sheetSection(header: 'Suggested', [
           for (final d in missing)
-            GlassListTile(
+            ListRow(
               leading: Icon(categoryIcon(d.icon), color: Palette.of(sheet).accent),
               title: Text(d.label),
               onTap: () => Navigator.pop(sheet, d),
@@ -872,7 +1302,7 @@ Future<void> showDrawerMenu(
               _action(sheet, CupertinoIcons.square_list, 'Edit categories', () {
                 Navigator.of(root)
                     .push(MaterialPageRoute<void>(builder: (_) => EditCategoriesPage(store: store)));
-              }, trailing: GlassListTile.chevron),
+              }, trailing: ListRow.chevron),
               _action(sheet, CupertinoIcons.wand_stars, 'Reorder apps in categories', () async {
                 if (await confirm(
                   root,
@@ -883,11 +1313,7 @@ Future<void> showDrawerMenu(
                 )) {
                   store.autoSortAgain();
                   if (root.mounted) {
-                    toast(
-                      root,
-                      'Done! Your apps are now sorted into categories.',
-                      type: GlassToastType.success,
-                    );
+                    toast(root, 'Done! Your apps are now sorted into categories.', type: ToastType.success);
                   }
                 }
               }),
@@ -903,7 +1329,7 @@ Future<void> showDrawerMenu(
                 CupertinoIcons.gear,
                 'Settings',
                 () => openSettings(root, store),
-                trailing: GlassListTile.chevron,
+                trailing: ListRow.chevron,
               ),
             ]),
           ],
@@ -1009,7 +1435,7 @@ Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
           }
           return sheetSection([
             for (final a in apps)
-              GlassListTile(
+              ListRow(
                 leading: AppIcon(a.component, size: 36),
                 title: Text(a.label),
                 trailing: CupertinoButton(
@@ -1047,10 +1473,10 @@ Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async
     if (backup == null) return;
     result = importSmartLauncher(store, backup);
   } on PlatformException catch (e) {
-    if (root.mounted) toast(root, e.message ?? 'Could not read the backup.', type: GlassToastType.error);
+    if (root.mounted) toast(root, e.message ?? 'Could not read the backup.', type: ToastType.error);
     return;
   } on FormatException catch (e) {
-    if (root.mounted) toast(root, e.message, type: GlassToastType.error);
+    if (root.mounted) toast(root, e.message, type: ToastType.error);
     return;
   }
   if (!root.mounted) return;
@@ -1138,9 +1564,9 @@ class _AppVersionState extends State<_AppVersion> {
 
 // ---- Quick menu ----------------------------------------------------------------------------
 
-/// The text popup menu that tapping the category title opens:
-/// Add (folder, category), Sorting, Category bar, Hidden apps and Settings. It is a Liquid
-/// Glass menu that grows out of the title, with iOS's submenus.
+/// The popup menu that tapping the category title opens: Add (folder, category), Sorting,
+/// Category bar, Hidden apps and Settings. It is a glass popup next to the title; a row with
+/// more under it (Add, Sorting, Category bar) shows those in its place, as iOS's submenus.
 class QuickMenu extends StatelessWidget {
   const QuickMenu({
     super.key,
@@ -1159,74 +1585,150 @@ class QuickMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final root = _stable(context);
-    Widget? check(bool on) => on ? const Icon(CupertinoIcons.checkmark, size: 18) : null;
-    return GlassMenu(
-      trigger: trigger,
-      semanticLabel: 'Quick menu',
-      menuWidth: 240,
-      items: [
-        GlassMenuItem(
-          title: 'Add',
-          icon: const Icon(CupertinoIcons.plus),
-          onTap: () {},
-          submenu: [
-            GlassMenuItem(
-              title: 'Folder',
-              icon: const Icon(CupertinoIcons.folder_badge_plus),
-              enabled: currentCategory != null,
-              onTap: () => openFolder(root, store, store.createFolder(currentCategory!).id),
-            ),
-            GlassMenuItem(
-              title: 'Category',
-              icon: const Icon(CupertinoIcons.square_grid_2x2),
-              onTap: () async {
-                final id = await addCategory(root, store);
-                if (id != null) openCategory(id);
-              },
-            ),
-          ],
-        ),
-        GlassMenuItem(
-          title: 'Sorting',
-          icon: const Icon(CupertinoIcons.arrow_up_arrow_down),
-          onTap: () {},
-          submenu: [
-            for (final m in SortMode.values)
-              GlassMenuItem(
-                title: m.label,
-                trailing: check(store.sort == m),
-                isSelected: store.sort == m,
-                onTap: () => store.setSort(m),
+    return Semantics(
+      button: true,
+      label: 'Quick menu',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          final box = context.findRenderObject() as RenderBox?;
+          showPopup(
+            context,
+            anchor: box == null ? Rect.zero : box.localToGlobal(Offset.zero) & box.size,
+            children: (popup) => [
+              _QuickMenuRows(
+                store: store,
+                popup: popup,
+                root: _stable(context),
+                currentCategory: currentCategory,
+                openCategory: openCategory,
               ),
-          ],
-        ),
-        GlassMenuItem(
-          title: 'Category bar',
-          icon: const Icon(CupertinoIcons.sidebar_left),
-          onTap: () {},
-          submenu: [
-            for (final p in BarPosition.values)
-              GlassMenuItem(
-                title: p.label,
-                trailing: check(store.barPosition == p),
-                isSelected: store.barPosition == p,
-                onTap: () => store.setBarPosition(p),
+            ],
+          );
+        },
+        child: trigger,
+      ),
+    );
+  }
+}
+
+class _QuickMenuRows extends StatefulWidget {
+  const _QuickMenuRows({
+    required this.store,
+    required this.popup,
+    required this.root,
+    required this.currentCategory,
+    required this.openCategory,
+  });
+  final DrawerStore store;
+
+  /// The popup's context, to close it; and one that outlives it, for what a row opens.
+  final BuildContext popup;
+  final BuildContext root;
+  final String? currentCategory;
+  final void Function(String id) openCategory;
+
+  @override
+  State<_QuickMenuRows> createState() => _QuickMenuRowsState();
+}
+
+class _QuickMenuRowsState extends State<_QuickMenuRows> {
+  /// The row whose submenu shows, or null for the menu itself.
+  String? _open;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = widget.store;
+    final root = widget.root;
+    final palette = Palette.of(context);
+
+    Widget row(String label, {IconData? icon, VoidCallback? onTap, bool heading = false}) => InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: Row(
+          children: [
+            if (heading) ...[
+              Icon(CupertinoIcons.chevron_back, size: 18, color: palette.dim),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: heading ? FontWeight.w600 : FontWeight.w400,
+                  color: onTap == null ? palette.dim : palette.text,
+                ),
               ),
+            ),
+            if (icon != null) ...[
+              const SizedBox(width: 12),
+              Icon(icon, size: 20, color: onTap == null ? palette.dim : palette.text),
+            ],
           ],
         ),
-        const GlassMenuDivider(),
-        GlassMenuItem(
-          title: 'Hidden apps',
-          icon: const Icon(CupertinoIcons.eye_slash),
-          onTap: () => showHiddenApps(root, store),
-        ),
-        GlassMenuItem(
-          title: 'Settings',
-          icon: const Icon(CupertinoIcons.gear),
-          onTap: () => openSettings(root, store),
-        ),
+      ),
+    );
+    // A row that closes the menu, then does something.
+    Widget action(String label, IconData? icon, VoidCallback? run) => row(
+      label,
+      icon: icon,
+      onTap: run == null
+          ? null
+          : () {
+              Navigator.pop(widget.popup);
+              run();
+            },
+    );
+    Widget more(String label) =>
+        row(label, icon: CupertinoIcons.chevron_forward, onTap: () => setState(() => _open = label));
+    IconData? check(bool on) => on ? CupertinoIcons.checkmark : null;
+
+    final category = widget.currentCategory;
+    final rows = switch (_open) {
+      null => [
+        more('Add'),
+        more('Sorting'),
+        more('Category bar'),
+        popupGap(context),
+        action('Hidden apps', CupertinoIcons.eye_slash, () => showHiddenApps(root, store)),
+        action('Settings', CupertinoIcons.gear, () => openSettings(root, store)),
       ],
+      final open => [
+        row(open, heading: true, onTap: () => setState(() => _open = null)),
+        popupGap(context),
+        ...switch (open) {
+          'Add' => [
+            action(
+              'Folder',
+              CupertinoIcons.folder_badge_plus,
+              category == null ? null : () => openFolder(root, store, store.createFolder(category).id),
+            ),
+            action('Category', CupertinoIcons.square_grid_2x2, () async {
+              final id = await addCategory(root, store);
+              if (id != null) widget.openCategory(id);
+            }),
+          ],
+          'Sorting' => [
+            for (final m in SortMode.values) action(m.label, check(store.sort == m), () => store.setSort(m)),
+          ],
+          _ => [
+            for (final p in BarPosition.values)
+              action(p.label, check(store.barPosition == p), () => store.setBarPosition(p)),
+          ],
+        },
+      ],
+    };
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: rows,
+      ),
     );
   }
 }

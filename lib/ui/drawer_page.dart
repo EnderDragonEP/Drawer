@@ -448,47 +448,17 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
             return Row(
               children: [
                 Expanded(
-                  child: Glass(
-                    radius: 22,
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        Icon(CupertinoIcons.search, size: 20, color: ink.dim),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _query,
-                            autofocus: true,
-                            textInputAction: TextInputAction.search,
-                            cursorColor: ink.accent,
-                            style: TextStyle(fontSize: 17, color: ink.text),
-                            decoration: InputDecoration.collapsed(
-                              hintText: 'Search apps',
-                              hintStyle: TextStyle(fontSize: 17, color: ink.dim),
-                            ),
-                            onChanged: (_) => setState(() {}),
-                            onSubmitted: (q) {
-                              final hits = store.search(q);
-                              if (hits.isNotEmpty) {
-                                store.launch(hits.first);
-                                _closeSearch();
-                              }
-                            },
-                          ),
-                        ),
-                        if (_query.text.isNotEmpty)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => setState(_query.clear),
-                            child: Semantics(
-                              button: true,
-                              label: 'Clear',
-                              child: Icon(CupertinoIcons.clear_circled_solid, size: 20, color: ink.dim),
-                            ),
-                          ),
-                      ],
-                    ),
+                  child: SearchField(
+                    controller: _query,
+                    autofocus: true,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (q) {
+                      final hits = store.search(q);
+                      if (hits.isNotEmpty) {
+                        store.launch(hits.first);
+                        _closeSearch();
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),

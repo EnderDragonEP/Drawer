@@ -413,7 +413,7 @@ void main() {
     await tester.tap(add);
     await tester.pumpAndSettle();
     // Search the list, tick a result, clear the search, tick another: both stay ticked.
-    final search = find.descendant(of: find.byType(GlassSearchBar), matching: find.byType(EditableText));
+    final search = find.descendant(of: find.byType(SearchField), matching: find.byType(EditableText));
     await tester.enterText(search, 'fire');
     await tester.pumpAndSettle();
     expect(find.text('Chrome'), findsNothing);
@@ -838,16 +838,16 @@ void main() {
     expect(find.text('1 apps'), findsOneWidget);
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
-    expect(find.byType(GlassDialog), findsOneWidget);
+    expect(find.byType(DialogPanel), findsOneWidget);
     expect(find.text('Folder name'), findsOneWidget);
     await tester.enterText(
-      find.descendant(of: find.byType(GlassDialog), matching: find.byType(EditableText)),
+      find.descendant(of: find.byType(DialogPanel), matching: find.byType(EditableText)),
       'Talk',
     );
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(store.folders[folder.id]!.name, 'Talk');
-    expect(find.byType(GlassDialog), findsNothing);
+    expect(find.byType(DialogPanel), findsNothing);
     expect(find.text('Talk'), findsOneWidget);
 
     // Cancel keeps the name.
