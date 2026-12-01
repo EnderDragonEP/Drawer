@@ -75,18 +75,24 @@ class GlassBackdrop extends ChangeNotifier {
   Object? _made;
 
   /// Makes the glass's copy of the picture at [path], under [overlay] (the dim of dark
-  /// appearance), blurred by [blur], for a [frame] of [size]. Does nothing if that is what it
-  /// has (or is making).
+  /// appearance), blurred by [blur], for a [frame] of [size]. Without a path, of [standIn]
+  /// (a gradient from top left to bottom right) if there is one. Does nothing if that is what
+  /// it has (or is making).
   Future<void> use({
     required String? path,
     required Color overlay,
     required double blur,
     required Size size,
+    List<Color>? standIn,
   }) async {
-    final wanted = (path, overlay, (blur * 2).round(), size);
+    final wanted = (path, path == null ? standIn?.join() : null, overlay, (blur * 2).round(), size);
     if (wanted == _made) return;
     _made = wanted;
-    if (path == null || size.isEmpty) return _set(null, Rect.zero, wanted);
+    if (size.isEmpty) return _set(null, Rect.zero, wanted);
+    if (path == null) {
+      if (standIn == null) return _set(null, Rect.zero, wanted);
+      return _useGradient(standIn, overlay, blur, size, wanted);
+    }
     try {
       final file = File(path);
       if (!file.existsSync()) return _set(null, Rect.zero, wanted);
@@ -132,6 +138,29 @@ class GlassBackdrop extends ChangeNotifier {
       debugPrint('Could not prepare $path for the glass: $e');
       if (_made == wanted) _set(null, Rect.zero, wanted);
     }
+  }
+
+  Future<void> _useGradient(List<Color> colors, Color overlay, double blur, Size size, Object wanted) async {
+    final bounds = Offset.zero & size;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, bounds);
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ).createShader(bounds),
+    );
+    if (overlay.a > 0) canvas.drawRect(bounds, Paint()..color = overlay);
+    final drawn = await recorder.endRecording().toImage(size.width.ceil(), size.height.ceil());
+    final pixels = await drawn.toByteData();
+    final kept = await _fromPixels(pixels!.buffer.asUint8List(), drawn.width, drawn.height);
+    drawn.dispose();
+    if (_made != wanted) return kept.dispose();
+    // A gradient needs no blur: it is as smooth already.
+    _set(kept, bounds, wanted);
   }
 
   void _set(ui.Image? image, Rect rect, Object wanted) {

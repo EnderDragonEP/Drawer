@@ -706,83 +706,116 @@ Future<void> _choosePicture(BuildContext context, DrawerStore store) async {
 
 /// Real glass over the wallpaper's picture (or a stand-in for it), to see what the slider
 /// under it does, as in iOS 27's Liquid Glass setting.
-class _GlassSample extends StatelessWidget {
+class _GlassSample extends StatefulWidget {
   const _GlassSample({required this.appearance, required this.brightness});
   final Appearance appearance;
   final Brightness brightness;
 
   @override
+  State<_GlassSample> createState() => _GlassSampleState();
+}
+
+class _GlassSampleState extends State<_GlassSample> {
+  /// The sample's own picture behind its glass, as the App page has: the same glass, lens
+  /// and all, rather than the plain blur glass gets over anything else.
+  final _backdrop = GlassBackdrop();
+
+  @override
+  void dispose() {
+    _backdrop.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final appearance = widget.appearance;
+    final brightness = widget.brightness;
     final dark = brightness == Brightness.dark;
     final picture = appearance.background;
+    final standIn = dark
+        ? const [Color(0xFF1B2A6B), Color(0xFF5B2A86), Color(0xFF0E0E1A)]
+        : const [Color(0xFF8EC5FC), Color(0xFFE0C3FC), Color(0xFFFDE2C8)];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: SizedBox(
           height: 150,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (picture != null)
-                Image.file(File(picture), fit: BoxFit.cover, cacheWidth: 800)
-              else
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: dark
-                          ? const [Color(0xFF1B2A6B), Color(0xFF5B2A86), Color(0xFF0E0E1A)]
-                          : const [Color(0xFF8EC5FC), Color(0xFFE0C3FC), Color(0xFFFDE2C8)],
-                    ),
-                  ),
-                ),
-              ColoredBox(color: appearance.pictureOverlay(brightness)),
-              OnGlass(
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Glass(
-                          radius: 22,
-                          width: 44,
-                          height: 44,
-                          child: Builder(
-                            builder: (context) => Icon(
-                              CupertinoIcons.line_horizontal_3_decrease,
-                              color: Palette.of(context).text,
-                            ),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              _backdrop.use(
+                path: picture,
+                standIn: standIn,
+                overlay: appearance.pictureOverlay(brightness),
+                blur: GlassMaterial.of(appearance.tint, dark: dark, thick: false).blur,
+                size: box.biggest,
+              );
+              return GlassBackdropScope(
+                backdrop: _backdrop,
+                child: Stack(
+                  key: _backdrop.frame,
+                  fit: StackFit.expand,
+                  children: [
+                    if (picture != null)
+                      Image.file(File(picture), fit: BoxFit.cover, cacheWidth: 800)
+                    else
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: standIn,
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Glass(
-                            radius: 22,
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            child: Builder(
-                              builder: (context) {
-                                final ink = Palette.of(context);
-                                return Row(
-                                  children: [
-                                    Icon(CupertinoIcons.search, size: 20, color: ink.text),
-                                    const SizedBox(width: 8),
-                                    Text('Search', style: TextStyle(fontSize: 17, color: ink.dim)),
-                                  ],
-                                );
-                              },
-                            ),
+                      ),
+                    ColoredBox(color: appearance.pictureOverlay(brightness)),
+                    OnGlass(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Glass(
+                                radius: 22,
+                                width: 44,
+                                height: 44,
+                                child: Builder(
+                                  builder: (context) => Icon(
+                                    CupertinoIcons.line_horizontal_3_decrease,
+                                    color: Palette.of(context).text,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Glass(
+                                  radius: 22,
+                                  height: 44,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  child: Builder(
+                                    builder: (context) {
+                                      final ink = Palette.of(context);
+                                      return Row(
+                                        children: [
+                                          Icon(CupertinoIcons.search, size: 20, color: ink.text),
+                                          const SizedBox(width: 8),
+                                          Text('Search', style: TextStyle(fontSize: 17, color: ink.dim)),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
