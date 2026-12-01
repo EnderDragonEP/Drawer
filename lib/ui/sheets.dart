@@ -566,7 +566,7 @@ Future<void> showAppMenu(
                 ],
               ),
             ),
-            // As in Smart Launcher, app details is a button in the popup's header.
+            // App details is a button in the popup's header.
             IconButton(
               tooltip: 'App info',
               visualDensity: VisualDensity.compact,
@@ -603,7 +603,7 @@ Future<void> showAppMenu(
         store.hide(app.component);
         toast(root, '${app.label} is hidden. Menu › Hidden apps brings it back.');
       }),
-      // Uninstall last, apart, as in Smart Launcher.
+      // Uninstall last, apart.
       if (!app.system) ...[
         popupGap(popup),
         popupItem(
@@ -1028,8 +1028,8 @@ Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
 
 // ---- Import --------------------------------------------------------------------------------
 
-/// "Import from Smart Launcher": takes over the categories, folders, order and hidden apps of
-/// a Smart Launcher 6 backup (.slbk, made in its Backup settings).
+/// The import in Settings: takes over the categories, folders, order and hidden apps of a
+/// backup (.slbk).
 Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async {
   final go = await confirm(
     root,
@@ -1138,7 +1138,7 @@ class _AppVersionState extends State<_AppVersion> {
 
 // ---- Quick menu ----------------------------------------------------------------------------
 
-/// The text popup menu that tapping the category title opens, as in Smart Launcher's App page:
+/// The text popup menu that tapping the category title opens:
 /// Add (folder, category), Sorting, Category bar, Hidden apps and Settings. It is a Liquid
 /// Glass menu that grows out of the title, with iOS's submenus.
 class QuickMenu extends StatelessWidget {

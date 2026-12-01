@@ -621,7 +621,7 @@ class _WallpaperRow extends StatelessWidget {
 /// Whether a capture is under way (Drawer is then away, behind the capture screen).
 bool capturingWallpaper = false;
 
-/// Captures the wallpaper as Smart Launcher does (see [Native.captureWallpaper]) and keeps it,
+/// Captures the wallpaper (see [Native.captureWallpaper]) and keeps it,
 /// with a blurred copy and Android's id of the wallpaper.
 Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
   if (capturingWallpaper) return;
@@ -642,7 +642,7 @@ Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
   }
 }
 
-/// Asks, as Smart Launcher does, whether to capture the wallpaper again: it changed since
+/// Asks whether to capture the wallpaper again: it changed since
 /// its picture was taken. "Don't ask again" turns off Ask when the wallpaper changes.
 Future<void> offerWallpaperCapture(BuildContext context, DrawerStore store) async {
   final root = Navigator.of(context).context;

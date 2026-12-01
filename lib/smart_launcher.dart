@@ -20,18 +20,18 @@ class SmartLauncherImport {
   final notInstalled = <String>[];
 }
 
-/// Applies Smart Launcher 6's App page, as read from its backup by SmartLauncherBackup.kt.
+/// Applies the App page of a backup, as read by the Kotlin side ([Native.pickSmartLauncherBackup]).
 ///
 /// The backup's database has a Category table (id, customLabel, enabled), and a DrawerItem
 /// table with one row per app, folder or shortcut in the App page:
-///   - categoryId: its category. Smart Launcher's ids are the built-in ids used here.
+///   - categoryId: its category. The backup's ids are the built-in ids used here.
 ///   - parentId: the folder it is in. Folders are rows with no package and no intent.
 ///   - position: its place in its category or folder (rows come ordered by it).
 ///   - active: 0 for apps that were uninstalled; hidden; launch counts.
 ///   - userId: the Android user id of its profile (0 for the main one), as in our keys.
 ///
-/// The order is taken exactly as Smart Launcher shows it, as Custom sorting, whichever sort
-/// mode it used to get there. Installed apps the backup does not mention are sorted
+/// The order is taken exactly as the backup has it, as Custom sorting, whichever sort mode
+/// made it. Installed apps the backup does not mention are sorted
 /// automatically into the backup's categories.
 SmartLauncherImport importSmartLauncher(DrawerStore store, Map<Object?, Object?> backup) {
   List<Map<Object?, Object?>> table(String name) => [
@@ -88,7 +88,7 @@ SmartLauncherImport importSmartLauncher(DrawerStore store, Map<Object?, Object?>
   final launches = <String, int>{};
   final placed = <String>{};
 
-  // Rows come by position, so lists fill up in Smart Launcher's order.
+  // Rows come by position, so lists fill up in the backup's order.
   for (final row in rows) {
     final label = (row['label'] as String? ?? '').trim();
     final folder = folders[row['id']];

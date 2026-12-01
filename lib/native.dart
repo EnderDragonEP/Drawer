@@ -103,7 +103,7 @@ class Native {
     await _apps.invokeMapMethod<String, Object?>('pickWallpaperPicture', {'amount': amount}),
   );
 
-  /// Captures the wallpaper as Smart Launcher does: a screen with nothing but the wallpaper on
+  /// Captures the wallpaper: a screen with nothing but the wallpaper on
   /// it, and one frame of it, with Android's screen capture permission. Returns the picture
   /// (with a copy blurred by [amount]), or null if the user said no.
   static Future<WallpaperPicture?> captureWallpaper(int amount) async => WallpaperPicture._from(
@@ -125,7 +125,7 @@ class Native {
   static Future<void> uninstall(String component) =>
       _apps.invokeMethod('uninstall', {'component': component});
 
-  /// Opens Android's file picker for a Smart Launcher backup (.slbk) and returns its
+  /// Opens Android's file picker for a backup to import (.slbk) and returns its
   /// Category and DrawerItem rows, or null if nothing was picked.
   static Future<Map<Object?, Object?>?> pickSmartLauncherBackup() =>
       _apps.invokeMapMethod<Object?, Object?>('pickSmartLauncherBackup');

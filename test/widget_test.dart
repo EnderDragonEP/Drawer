@@ -213,7 +213,7 @@ void main() {
     await tester.pumpAndSettle();
     double y(String label) => tester.getTopLeft(find.text(label)).dy;
     double x(String label) => tester.getTopLeft(find.text(label)).dx;
-    expect(store.stackFromBottom, isFalse); // as in Smart Launcher
+    expect(store.stackFromBottom, isFalse); // off unless asked for
     expect(y('Chat 0'), lessThan(y('Chat 3'))); // first row on top
 
     store.setStackFromBottom(true);
@@ -309,7 +309,7 @@ void main() {
     expect(find.text('Move to category'), findsOneWidget);
     expect(find.byTooltip('App info'), findsOneWidget);
 
-    // A small popup next to the icon, as in Smart Launcher, not a bottom sheet.
+    // A small popup next to the icon, not a bottom sheet.
     expect(find.byType(SheetBody), findsNothing);
     final card = tester.getRect(
       find.ancestor(of: find.text('Move to category'), matching: find.byType(Material)).first,

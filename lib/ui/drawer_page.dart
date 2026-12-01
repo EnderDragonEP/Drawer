@@ -114,8 +114,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   int? _askedWallpaper;
   bool _checkingWallpaper = false;
 
-  /// As Smart Launcher: when the wallpaper changed since its picture was taken, offer to
-  /// capture the new one.
+  /// When the wallpaper changed since its picture was taken, offers to capture the new one.
   Future<void> _checkWallpaper() async {
     final a = store.appearance;
     if (_checkingWallpaper || capturingWallpaper || !a.askOnWallpaperChange) return;
@@ -751,7 +750,7 @@ class _IndexStripState extends State<_IndexStrip> {
   }
 }
 
-/// A category's page: its title bar right above its icons, as one block, as in Smart Launcher.
+/// A category's page: its title bar right above its icons, as one block.
 /// The block sits at the bottom of the page (Move icons down) or at the top, so the title
 /// follows the list as it grows or shrinks; a list taller than the page scrolls under the
 /// title, which then stays at the top.

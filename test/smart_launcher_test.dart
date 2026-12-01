@@ -10,7 +10,7 @@ AppInfo app(String package, String label, {String activity = '.Main', int? profi
   profile: profile,
 );
 
-/// A DrawerItem row as SmartLauncherBackup.kt returns it.
+/// A DrawerItem row as the Kotlin side returns it.
 Map<String, Object?> row(
   int id,
   String label,

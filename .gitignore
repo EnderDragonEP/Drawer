@@ -47,7 +47,7 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Reference files: the Smart Launcher APK, and backups, which hold personal data
-# (contacts, location, wallpaper).
+# Reference files, and launcher backups, which hold personal data (contacts, location,
+# wallpaper).
 /.apk/
 *.slbk

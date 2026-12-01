@@ -19,7 +19,7 @@ import org.xmlpull.v1.XmlPullParserFactory
 import kotlin.math.abs
 
 /**
- * Icon packs, read the way Smart Launcher reads them:
+ * Icon packs, of the two kinds there are:
  *
  *  - Most packs are ADW-style: an `appfilter.xml` (in res/xml or assets) maps
  *    `ComponentInfo{package/activity}` to a drawable in the pack. Apps it does not list are
@@ -203,7 +203,7 @@ class IconPacks(private val context: Context) {
     }
 
     companion object {
-        /** What icon packs answer to (ADW, Nova, GO, Apex, Smart Launcher...). */
+        /** What icon packs answer to: the theme actions of the launchers they are made for. */
         val ACTIONS = listOf(
             "org.adw.launcher.THEMES",
             "com.novalauncher.THEME",

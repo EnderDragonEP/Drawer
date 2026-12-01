@@ -16,8 +16,8 @@ import kotlin.math.ceil
 
 /**
  * The bridge to Dart. Apps (Apps.kt) lists, draws and launches apps in every profile;
- * SmartLauncherBackup.kt reads backups. Everything else (sorting, categories, folders) is in
- * Dart.
+ * [SmartLauncherBackup] reads backups to import. Everything else (sorting, categories,
+ * folders) is in Dart.
  */
 class MainActivity : FlutterActivity() {
     private val io = Executors.newFixedThreadPool(4)
@@ -146,7 +146,7 @@ class MainActivity : FlutterActivity() {
         overridePendingTransition(android.R.anim.fade_in, 0)
     }
 
-    /** Lets the user pick a Smart Launcher backup file; answers with its contents, or null. */
+    /** Lets the user pick a backup file to import; answers with its contents, or null. */
     private fun pickBackup(result: MethodChannel.Result) {
         pendingBackup?.success(null)
         pendingBackup = result

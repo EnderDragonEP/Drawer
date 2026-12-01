@@ -30,10 +30,10 @@ import android.view.WindowInsetsController
 import java.nio.ByteBuffer
 
 /**
- * Takes a picture of the wallpaper as Smart Launcher does (its WallpaperScreenshotActivity and
- * WallpaperFrameCaptureService): a screen with nothing on it but the wallpaper, without even
- * the status and navigation bars, then one frame of the screen, with Android's screen capture
- * permission. Apps may not read the wallpaper itself, so this is how the glass gets to see it.
+ * Takes a picture of the wallpaper: a screen with nothing on it but the wallpaper, without
+ * even the status and navigation bars, then one frame of the screen, with Android's screen
+ * capture permission. Apps may not read the wallpaper itself, so this is how the glass gets to
+ * see it.
  *
  * The result has the paths of the picture and its blurred copy ("wallpaper", "blurred", see
  * [WallpaperPicture.save]) and Android's id of the wallpaper ("id"), to notice when it changes.
@@ -125,7 +125,7 @@ class WallpaperCaptureActivity : Activity() {
         }
     }
 
-    /** The screen's size, made smaller so its shorter side is at most 1080, as Smart Launcher does. */
+    /** The screen's size, made smaller so its shorter side is at most 1080. */
     private fun captureSize(): IntArray {
         val (w, h) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             windowManager.maximumWindowMetrics.bounds.let { it.width() to it.height() }

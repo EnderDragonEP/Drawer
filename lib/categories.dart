@@ -43,7 +43,7 @@ const builtInCategories = <CategoryDef>[
 const fallbackCategory = 'utility';
 
 /// A broader category for each narrow one, for when the narrow one is not in the bar
-/// (Smart Launcher's default set is Communication, Internet, Games, Media, Utilities and
+/// (an imported bar may have only Communication, Internet, Games, Media, Utilities and
 /// Settings). Anything without one goes to [fallbackCategory].
 const categoryParents = <String, String>{
   'social': 'phone',
@@ -108,7 +108,7 @@ IconData categoryIcon(String name) => categoryIcons[name] ?? Icons.folder_outlin
 
 // ---- Auto sorting --------------------------------------------------------------------------
 //
-// Smart Launcher asks its server. This works offline instead, in three steps:
+// This works offline, in three steps:
 //   1. well-known apps, by a word of their package name or label;
 //   2. the category the app declares to Android, when it declares one;
 //   3. generic words in the package name or label ("camera", "bank", "weather", ...).

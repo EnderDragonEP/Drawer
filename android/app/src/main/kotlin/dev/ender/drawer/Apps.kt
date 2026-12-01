@@ -33,8 +33,8 @@ import java.util.stream.Collectors
  * use for the profiles of its own user.
  *
  * Each app has a key: "package/activity" in Drawer's own profile, with "@<user id>" added in
- * another one, e.g. "com.tencent.mm/com.tencent.mm.ui.LauncherUI@10". Smart Launcher's
- * backups use the same user ids.
+ * another one, e.g. "com.tencent.mm/com.tencent.mm.ui.LauncherUI@10". An imported backup
+ * uses the same user ids.
  */
 class Apps(private val activity: Activity) {
     private val launcher = activity.getSystemService(LauncherApps::class.java)

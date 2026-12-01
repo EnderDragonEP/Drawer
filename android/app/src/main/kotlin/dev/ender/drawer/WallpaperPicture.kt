@@ -9,7 +9,7 @@ import java.io.File
 /**
  * The picture of the wallpaper that the App page draws behind its Liquid Glass: Android draws
  * the real wallpaper outside Flutter, where the glass cannot see it, and apps may not read the
- * wallpaper itself. As Smart Launcher, Drawer works from a picture of it, saved on disk: a
+ * wallpaper itself. So Drawer works from a picture of it, saved on disk: a
  * screenshot of the home screen, or the wallpaper image, picked by the user.
  *
  * Two copies are kept: one the size of the screen, and a blurred one. The blurred one is made

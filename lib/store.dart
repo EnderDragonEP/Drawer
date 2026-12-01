@@ -134,11 +134,11 @@ class DrawerStore extends ChangeNotifier {
   int columns = 4;
   BarPosition barPosition = BarPosition.bottom;
 
-  /// As Smart Launcher: the grid's rows are mirrored, the first one at the bottom.
+  /// The grid's rows are mirrored, the first one at the bottom.
   bool stackFromBottom = false;
 
-  /// As Smart Launcher: a category that does not fill the screen sits at the bottom, closer
-  /// to the thumb, instead of at the top.
+  /// A category that does not fill the screen sits at the bottom, closer to the thumb,
+  /// instead of at the top.
   bool moveIconsDown = true;
   bool showLabels = true;
 

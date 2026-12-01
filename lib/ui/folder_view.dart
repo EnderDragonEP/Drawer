@@ -11,9 +11,9 @@ import 'sheets.dart';
 import 'tiles.dart';
 
 /// Opens a folder as a panel over the grid. With [from], the folder icon's rectangle on screen,
-/// the panel opens next to it, as Smart Launcher does: its position across the screen follows
-/// the icon's (ConstraintLayout bias = icon centre / screen size), so it sits over the icon,
-/// leans towards the edge the icon is near, and stays on screen. It grows out of the icon.
+/// the panel opens next to it: its position across the screen follows the icon's (the icon's
+/// centre over the screen's size), so it sits over the icon, leans towards the edge the icon
+/// is near, and stays on screen. It grows out of the icon.
 /// Without [from], or with Center folders on, it opens in the middle.
 Future<void> openFolder(BuildContext context, DrawerStore store, String folderId, {Rect? from}) {
   final screen = MediaQuery.sizeOf(context);

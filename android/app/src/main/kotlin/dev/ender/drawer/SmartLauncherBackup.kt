@@ -10,9 +10,9 @@ import java.io.IOException
 import java.util.zip.ZipInputStream
 
 /**
- * Reads the App page out of a Smart Launcher 6 backup (.slbk): a zip that holds the launcher's
- * database at databases/ginlemon.flower.db. Returns its Category and DrawerItem tables as
- * rows; lib/smart_launcher.dart decides what they mean.
+ * Reads the App page out of a backup to import (.slbk): a zip that holds a database
+ * ([DATABASE]). Returns its Category and DrawerItem tables as rows; lib/smart_launcher.dart
+ * decides what they mean.
  */
 object SmartLauncherBackup {
     private const val DATABASE = "databases/ginlemon.flower.db"

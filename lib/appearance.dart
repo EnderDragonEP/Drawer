@@ -86,7 +86,7 @@ class Appearance {
   /// How strongly [blurredWallpaper] is blurred, 0 to 100.
   final int blurAmount;
 
-  /// Asks to take a new picture when the wallpaper changes, as Smart Launcher does.
+  /// Asks to take a new picture when the wallpaper changes.
   final bool askOnWallpaperChange;
 
   /// The picture to draw behind the App page, if any.
