@@ -126,6 +126,14 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/ui/folder_view.dart` | An open folder |
 | `lib/ui/sheets.dart` | Menus, pickers and the category editor |
 
+## Icon
+
+`python3 tool/make_icon.py` draws the launcher icon with Pillow and writes it into
+`android/app/src/main/res`. The icon is a 3×3 grid of rounded app tiles in rainbow order (the
+drawer, sorted by color) on a dark indigo gradient. It's an adaptive icon, so the launcher picks
+its shape, and it has a monochrome layer for themed icons. Add `--preview sheet.png` to see it in
+several launcher shapes and sizes. Colors and sizes are at the top of the script.
+
 ## Build (on this phone, in Termux)
 
 ```
