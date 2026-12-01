@@ -14,6 +14,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -67,23 +69,32 @@ class Apps(private val activity: Activity) {
     }
 
     /** 4 bytes of the icon's main colour (ARGB), then the PNG. Cached on disk. */
-    fun icon(key: String, size: Int): ByteArray? {
+    private val packs by lazy { IconPacks(activity) }
+
+    fun iconPacks() = packs.list()
+
+    /** [pack]: an icon pack's package, to draw the app's icon from it (see IconPacks). */
+    fun icon(key: String, size: Int, pack: String? = null): ByteArray? {
         val info = resolve(key) ?: return null
         // The APK's path changes when the app is updated, and so does the cached icon.
         val apk = info.applicationInfo.sourceDir ?: ""
         val version = "${apk.hashCode()}_${File(apk).lastModified()}"
         val dir = File(activity.cacheDir, "icons").apply { mkdirs() }
         val name = key.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val file = File(dir, "${name}_${size}_$version")
+        val packTag = pack?.replace(Regex("[^A-Za-z0-9._-]"), "_") ?: "system"
+        val file = File(dir, "${name}_${size}_${version}_$packTag")
         if (file.exists()) return file.readBytes()
-        // Drop icons cached for an older version of the app.
+        // Drop icons cached for an older version of the app, or another icon pack.
         dir.listFiles { f -> f.name.startsWith("${name}_") }?.forEach { it.delete() }
 
-        // Badged: apps in a work profile get the profile's badge.
-        val drawable = info.getBadgedIcon(0)
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(Canvas(bitmap))
+        var bitmap = draw(info.getIcon(0), size)
+        if (pack != null) {
+            packs.icon(pack, info.componentName, userIdOf(info), bitmap, size)?.let { bitmap = it }
+        }
+        // Apps in a work profile get the profile's badge.
+        if (info.user != me) {
+            bitmap = draw(activity.packageManager.getUserBadgedIcon(BitmapDrawable(activity.resources, bitmap), info.user), size)
+        }
         val color = mainColor(bitmap)
         val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
@@ -197,6 +208,13 @@ class Apps(private val activity: Activity) {
             launcher.unregisterCallback(callback)
             context.unregisterReceiver(receiver)
         }
+    }
+
+    private fun draw(drawable: Drawable, size: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(Canvas(bitmap))
+        return bitmap
     }
 
     private fun keyOf(info: LauncherActivityInfo): String {

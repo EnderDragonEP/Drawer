@@ -742,6 +742,18 @@ Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.apps_outlined),
+              title: const Text('Icon pack'),
+              subtitle: Text(
+                store.iconPack == null ? 'System icons' : store.iconPackLabel ?? store.iconPack!,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.pop(sheet);
+                showIconPacks(sheet, store);
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.grid_view),
               title: const Text('Columns'),
               trailing: Row(
@@ -1236,4 +1248,50 @@ class _OpacitySlider extends StatelessWidget {
       ),
     );
   }
+}
+
+// ---- Icon packs ----------------------------------------------------------------------------
+
+/// Settings › Icon pack: the apps' own icons, or an installed icon pack.
+Future<void> showIconPacks(BuildContext context, DrawerStore store) async {
+  final root = _stable(context);
+  List<IconPackInfo> packs;
+  try {
+    packs = await Native.iconPacks();
+  } catch (_) {
+    packs = const [];
+  }
+  if (!root.mounted) return;
+  await _sheet(
+    root,
+    (sheet) => [
+      ListenableBuilder(
+        listenable: store,
+        builder: (sheet, _) {
+          Widget option(String? package, String label, String? subtitle) => ListTile(
+            leading: Icon(
+              store.iconPack == package ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+            ),
+            title: Text(label),
+            subtitle: subtitle == null ? null : Text(subtitle),
+            onTap: () => store.setIconPack(package, label: label),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _section(sheet, 'Icon pack'),
+              option(null, 'System icons', null),
+              for (final p in packs)
+                option(p.package, p.label, p.generator ? 'Styles each icon (Icon Pack Studio)' : null),
+              if (packs.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Text('No icon packs are installed. Icon packs from the Play Store work here.'),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
 }

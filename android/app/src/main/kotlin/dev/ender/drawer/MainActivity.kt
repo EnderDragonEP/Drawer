@@ -66,7 +66,8 @@ class MainActivity : FlutterActivity() {
                     // In pixels at this screen's density, so icons are drawn 1:1.
                     val dp = call.argument<Double>("dp") ?: 52.0
                     val size = ceil(dp * resources.displayMetrics.density).toInt()
-                    background(result) { apps.icon(component, size) }
+                    val pack = call.argument<String>("pack")
+                    background(result) { apps.icon(component, size, pack) }
                 }
                 "launch" -> result.success(apps.launch(call.argument("component")!!, call.argument("bounds")))
                 "appInfo" -> result.success(apps.openInfo(call.argument("component")!!))
@@ -76,6 +77,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "uninstall" -> result.success(apps.uninstall(call.argument("component")!!))
                 "pickSmartLauncherBackup" -> pickBackup(result)
+                "iconPacks" -> background(result) { apps.iconPacks() }
                 "setWindowLook" -> {
                     val background = (call.argument<Number>("background") ?: 0).toInt()
                     val blur = call.argument<Boolean>("blur") ?: false

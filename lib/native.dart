@@ -108,8 +108,25 @@ class Native {
 
   /// Android turns [dp] into pixels with its own screen density: Flutter's is not known yet
   /// when the app starts (it reads 1.0 until the first layout).
-  static Future<Uint8List?> _icon(String component, double dp) =>
-      _apps.invokeMethod<Uint8List>('getIcon', {'component': component, 'dp': dp});
+  static Future<Uint8List?> _icon(String component, double dp, String? pack) =>
+      _apps.invokeMethod<Uint8List>('getIcon', {'component': component, 'dp': dp, 'pack': pack});
+
+  /// Installed icon packs.
+  static Future<List<IconPackInfo>> iconPacks() async {
+    final list = await _apps.invokeListMethod<Map<Object?, Object?>>('iconPacks') ?? const [];
+    return [
+      for (final m in list)
+        IconPackInfo(m['package']! as String, m['label']! as String, (m['generator'] as bool?) ?? false),
+    ];
+  }
+}
+
+/// An installed icon pack. A generator (Icon Pack Studio) styles each app's own icon.
+class IconPackInfo {
+  const IconPackInfo(this.package, this.label, this.generator);
+  final String package;
+  final String label;
+  final bool generator;
 }
 
 /// Icons rendered by Android, kept in memory once loaded. Android also caches them on disk.
@@ -119,6 +136,19 @@ class IconCache {
 
   /// Icon edge in logical pixels (dp), as shown in the grid.
   double size = 52;
+
+  /// The icon pack icons are drawn from (its package), or null for the apps' own icons.
+  String? get pack => _pack;
+  String? _pack;
+
+  /// Changes the icon pack: icons are loaded again from it. Colours stay until the new icons
+  /// replace them, so colour sorting does not shuffle meanwhile.
+  void setPack(String? pack) {
+    if (pack == _pack) return;
+    _pack = pack;
+    _images.clear();
+    _pending.clear();
+  }
 
   final _images = <String, Uint8List>{};
   final _colors = <String, Color>{};
@@ -149,7 +179,9 @@ class IconCache {
 
   Future<Uint8List?> _fetch(String component) async {
     try {
-      final bytes = await Native._icon(component, size);
+      final pack = _pack;
+      final bytes = await Native._icon(component, size, pack);
+      if (pack != _pack) return null; // the pack changed meanwhile
       if (bytes == null || bytes.length < 5) return null;
       final color = Color(ByteData.sublistView(bytes).getUint32(0));
       final png = Uint8List.sublistView(bytes, 4);

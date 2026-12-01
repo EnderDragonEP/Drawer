@@ -44,6 +44,9 @@ class AppIcon extends StatefulWidget {
 class _AppIconState extends State<AppIcon> {
   Uint8List? _png;
 
+  /// The icon pack [_png] came from, to reload when it changes.
+  String? _pack;
+
   @override
   void initState() {
     super.initState();
@@ -53,10 +56,11 @@ class _AppIconState extends State<AppIcon> {
   @override
   void didUpdateWidget(AppIcon old) {
     super.didUpdateWidget(old);
-    if (old.component != widget.component) _get();
+    if (old.component != widget.component || _pack != IconCache.instance.pack) _get();
   }
 
   void _get() {
+    _pack = IconCache.instance.pack;
     _png = IconCache.instance.peek(widget.component);
     if (_png != null) return;
     final wanted = widget.component;

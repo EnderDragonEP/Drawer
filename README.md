@@ -104,6 +104,19 @@ explains what its tables mean.
 Android draws the background and blur itself (`MainActivity.kt`), and keeps them for the next
 start, so the drawer opens looking right before Flutter draws.
 
+## Icon packs
+
+**⋮ › Settings › Icon pack** lists the installed icon packs. It reads them the way Smart
+Launcher does (`IconPacks.kt`):
+- **Standard (ADW-style) packs**, the kind most Play Store packs are: their `appfilter.xml`
+  maps apps to the pack's icons. Apps the pack doesn't cover are drawn on its background
+  image, shrunk, masked and overlaid, when the pack has those images.
+- **Generator packs** such as Icon Pack Studio, which style each app's own icon: Drawer sends
+  the icon to the pack's content provider and reads back the styled one, using Smart
+  Launcher's protocol.
+
+If a pack can't give an icon, the app's own is used. Work-profile apps keep their badge.
+
 ## Moving between categories
 
 Drag an icon or folder onto a category in the bar, or long press it and choose

@@ -21,11 +21,14 @@ void main() {
   final iconsAsked = <String>{};
   final iconColors = <String, int>{};
   final windowLooks = <Map<String, Object?>>[];
+  final iconPacksAsked = <String?>[];
 
   setUp(() {
     launched.clear();
     iconsAsked.clear();
     windowLooks.clear();
+    iconPacksAsked.clear();
+    IconCache.instance.setPack(null);
     iconColors.clear();
     IconCache.instance.clear();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -46,9 +49,14 @@ void main() {
           return null;
         case 'appVersion':
           return {'name': '2.24.1', 'code': 241};
+        case 'iconPacks':
+          return [
+            {'package': 'ginlemon.iconpackstudio', 'label': 'Icon Pack Studio', 'generator': true},
+          ];
         case 'getIcon':
           final args = call.arguments as Map;
           iconSizes.add(args['dp'] as double);
+          iconPacksAsked.add(args['pack'] as String?);
           iconsAsked.add(args['component'] as String);
           final color = iconColors[args['component']];
           if (color == null) return null;
@@ -476,6 +484,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.look.darkText, isTrue);
     expect(tester.widget<Text>(find.text('WhatsApp')).style!.color, store.look.text);
+  });
+
+  testWidgets('choosing an icon pack loads the icons again from it', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    expect(iconPacksAsked.toSet(), {null}); // the apps' own icons
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Icon pack'));
+    await tester.pumpAndSettle();
+    expect(find.text('System icons'), findsOneWidget);
+    iconPacksAsked.clear();
+    await tester.tap(find.text('Icon Pack Studio'));
+    await tester.pumpAndSettle();
+    expect(store.iconPack, 'ginlemon.iconpackstudio');
+    expect(iconPacksAsked, isNotEmpty);
+    expect(iconPacksAsked.toSet(), {'ginlemon.iconpackstudio'});
+    expect(store.iconPackLabel, 'Icon Pack Studio');
+    store.setIconPack(null);
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

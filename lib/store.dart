@@ -156,6 +156,10 @@ class DrawerStore extends ChangeNotifier {
   /// Colours, background and blur.
   Look look = const Look();
 
+  /// The icon pack's package, or null for the apps' own icons, and its name.
+  String? iconPack;
+  String? iconPackLabel;
+
   // ---- Loading and saving ----
 
   Future<void> load() async {
@@ -201,6 +205,9 @@ class DrawerStore extends ChangeNotifier {
     gestures = (j['gestures'] as bool?) ?? true;
     centerFolders = (j['centerFolders'] as bool?) ?? false;
     look = j['look'] is Map ? Look.fromJson((j['look']! as Map).cast()) : const Look();
+    iconPack = j['iconPack'] as String?;
+    iconPackLabel = j['iconPackLabel'] as String?;
+    IconCache.instance.setPack(iconPack);
   }
 
   Map<String, Object?> toJson() => {
@@ -224,6 +231,8 @@ class DrawerStore extends ChangeNotifier {
     'gestures': gestures,
     'centerFolders': centerFolders,
     'look': look.toJson(),
+    'iconPack': iconPack,
+    'iconPackLabel': iconPackLabel,
   };
 
   Timer? _saveTimer;
@@ -895,6 +904,18 @@ class DrawerStore extends ChangeNotifier {
 
   void setCenterFolders(bool v) {
     centerFolders = v;
+    _changed();
+  }
+
+  /// Draws icons from an icon pack (null: the apps' own), loading them all again.
+  void setIconPack(String? pack, {String? label}) {
+    if (pack == iconPack) return;
+    iconPack = pack;
+    iconPackLabel = pack == null ? null : label;
+    IconCache.instance.setPack(pack);
+    for (final a in apps.values) {
+      IconCache.instance.load(a.component);
+    }
     _changed();
   }
 
