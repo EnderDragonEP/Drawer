@@ -204,3 +204,19 @@ several launcher shapes and sizes. Colors and sizes are at the top of the script
 ```
 
 It uses the toolchain that `~/build.sh` sets up (`~/build.sh --setup`).
+
+## Measuring performance (on a computer, with a phone or emulator over adb)
+
+```
+flutter drive --profile --no-dds --driver=test_driver/perf_driver.dart \
+  --target=integration_test/perf_test.dart
+dart run tool/perf_report.dart [folder of an earlier run]
+```
+
+The test swipes between categories, opens the quick menu, pulls the drawer down part way and
+opens an icon's popup, first over the real wallpaper and then over a picture of one. The
+report gives each one's frame build and raster times, janky frames, and how many render
+passes and layers each frame took. Copy `build/*.timeline*.json` somewhere to compare a later
+run with it. On a phone's GPU each render pass reads and writes the whole screen, so fewer
+passes is what makes glass cheaper there; an emulator's desktop GPU shows the passes but not
+their cost.

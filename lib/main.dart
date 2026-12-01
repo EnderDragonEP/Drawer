@@ -11,7 +11,11 @@ import 'store.dart';
 import 'ui/drawer_page.dart';
 import 'ui/tiles.dart';
 
-Future<void> main() async {
+Future<void> main() async => runApp(drawerRoot(await startUp()));
+
+/// Everything main() does before it runs the app: the system bars, the saved state and the
+/// app list from last time, and the glass's shaders. The performance test starts the same way.
+Future<DrawerStore> startUp() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
@@ -27,16 +31,16 @@ Future<void> main() async {
   final store = DrawerStore(file: File('${await Native.dataDir()}/drawer.json'));
   await store.load();
   await store.loadCachedApps();
-  // Liquid Glass: load its shaders before the first frame, and let glass follow the app's
-  // light or dark theme.
+  // Liquid Glass: load its shaders before the first frame.
   await LiquidGlassWidgets.initialize();
-  runApp(
-    LiquidGlassWidgets.wrap(
-      brightnessResolver: Theme.maybeBrightnessOf,
-      child: DrawerApp(store: store),
-    ),
-  );
+  return store;
 }
+
+/// The app, with Liquid Glass following its light or dark theme.
+Widget drawerRoot(DrawerStore store) => LiquidGlassWidgets.wrap(
+  brightnessResolver: Theme.maybeBrightnessOf,
+  child: DrawerApp(store: store),
+);
 
 /// Light and dark, tinted with iOS's blue; screens slide in as on iOS.
 final _light = _theme(Brightness.light, const Color(0xFF007AFF));
