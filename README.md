@@ -82,8 +82,8 @@ A private space (Android 15) is not listed: Android shows it only to the default
 
 - Long press an app for: Hide, App info and Uninstall. **⋮ › Hidden apps** shows hidden
   apps again.
-- Layout settings in ⋮: columns, where the category bar is, stacking from the bottom, and
-  icon labels.
+- Layout settings in ⋮: columns, where the category bar is, stacking from the bottom, icon
+  labels, and category names in the bar (Categories label, off by default).
 
 ## Code
 

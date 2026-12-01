@@ -72,6 +72,16 @@ void main() {
     expect(find.text('Termux'), findsNothing);
   });
 
+  testWidgets('category names show in the bar only when turned on', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Utilities'), findsNothing); // on Communication, labels off
+    store.setCategoryLabels(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Utilities'), findsOneWidget);
+  });
+
   testWidgets('menu changes sorting and opens category editing', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));

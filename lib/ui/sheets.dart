@@ -545,6 +545,13 @@ Future<void> showDrawerMenu(
               value: store.showLabels,
               onChanged: store.setShowLabels,
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.short_text),
+              title: const Text('Categories label'),
+              subtitle: const Text("Show the category's name under its icon"),
+              value: store.categoryLabels,
+              onChanged: store.setCategoryLabels,
+            ),
           ],
         ),
       ),

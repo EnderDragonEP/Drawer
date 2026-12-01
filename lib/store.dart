@@ -125,6 +125,9 @@ class DrawerStore extends ChangeNotifier {
   bool stackFromBottom = true;
   bool showLabels = true;
 
+  /// Category names under their icons in the category bar.
+  bool categoryLabels = false;
+
   // ---- Loading and saving ----
 
   Future<void> load() async {
@@ -163,6 +166,7 @@ class DrawerStore extends ChangeNotifier {
         (j['barOnLeft'] == true ? BarPosition.left : BarPosition.bottom);
     stackFromBottom = (j['stackFromBottom'] as bool?) ?? true;
     showLabels = (j['showLabels'] as bool?) ?? true;
+    categoryLabels = (j['categoryLabels'] as bool?) ?? false;
   }
 
   Map<String, Object?> toJson() => {
@@ -180,6 +184,7 @@ class DrawerStore extends ChangeNotifier {
     'barPosition': barPosition.name,
     'stackFromBottom': stackFromBottom,
     'showLabels': showLabels,
+    'categoryLabels': categoryLabels,
   };
 
   Timer? _saveTimer;
@@ -713,6 +718,11 @@ class DrawerStore extends ChangeNotifier {
 
   void setShowLabels(bool v) {
     showLabels = v;
+    _changed();
+  }
+
+  void setCategoryLabels(bool v) {
+    categoryLabels = v;
     _changed();
   }
 }

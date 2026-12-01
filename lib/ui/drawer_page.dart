@@ -318,8 +318,8 @@ class _CategoryBar extends StatelessWidget {
     final axis = horizontal ? Axis.horizontal : Axis.vertical;
     const gap = 8.0;
     return SizedBox(
-      width: horizontal ? null : 60,
-      height: horizontal ? 60 : null,
+      width: horizontal ? null : (store.categoryLabels ? 72 : 60),
+      height: horizontal ? (store.categoryLabels ? 76 : 60) : null,
       child: LayoutBuilder(
         // Centred when the icons fit, scrolling when they do not.
         builder: (context, box) => SingleChildScrollView(
@@ -349,31 +349,49 @@ class _CategoryBar extends StatelessWidget {
       onAcceptWithDetails: (d) => store.moveToCategory(d.data.key, c.id),
       builder: (context, candidates, _) {
         final hovering = candidates.isNotEmpty;
+        final lit = selected || hovering;
+        final circle = AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          margin: const EdgeInsets.all(3),
+          width: hovering ? 52 : 44,
+          height: hovering ? 52 : 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: hovering
+                ? Colors.white.withValues(alpha: 0.35)
+                : selected
+                ? Colors.white.withValues(alpha: 0.18)
+                : Colors.transparent,
+          ),
+          child: Icon(categoryIcon(c.icon), size: 24, color: lit ? Colors.white : Colors.white54),
+        );
+        final labelled = store.categoryLabels;
         return Tooltip(
           message: c.label,
           child: InkWell(
-            customBorder: const CircleBorder(),
+            customBorder: labelled
+                ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
+                : const CircleBorder(),
             onTap: () => onOpen(c.id),
             onLongPress: () => showCategoryMenu(context, store, c.id),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              margin: const EdgeInsets.all(3),
-              width: hovering ? 52 : 44,
-              height: hovering ? 52 : 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: hovering
-                    ? Colors.white.withValues(alpha: 0.35)
-                    : selected
-                    ? Colors.white.withValues(alpha: 0.18)
-                    : Colors.transparent,
-              ),
-              child: Icon(
-                categoryIcon(c.icon),
-                size: 24,
-                color: selected || hovering ? Colors.white : Colors.white54,
-              ),
-            ),
+            child: !labelled
+                ? circle
+                : SizedBox(
+                    width: 68,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        circle,
+                        Text(
+                          c.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 10, color: lit ? Colors.white : Colors.white60),
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         );
       },
