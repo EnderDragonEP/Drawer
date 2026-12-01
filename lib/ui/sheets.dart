@@ -131,6 +131,35 @@ Widget _action(
 
 // ---- Small dialogs -------------------------------------------------------------------------
 
+/// Shows the report of Drawer's last crash (its stack trace), to copy and send on.
+Future<void> showLastCrash(BuildContext context, String report) {
+  final root = _stable(context);
+  final lines = report.split('\n');
+  final shown = lines.take(14).join('\n') + (lines.length > 14 ? '\n…' : '');
+  return GlassDialog.show<void>(
+    context: root,
+    title: 'Drawer stopped last time',
+    content: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.45),
+      child: SingleChildScrollView(
+        child: Text(shown, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
+      ),
+    ),
+    actions: [
+      GlassDialogAction(label: 'OK', onPressed: () => Navigator.pop(root)),
+      GlassDialogAction(
+        label: 'Copy',
+        isPrimary: true,
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: report));
+          Navigator.pop(root);
+          toast(root, 'Copied the crash report', type: GlassToastType.success);
+        },
+      ),
+    ],
+  );
+}
+
 Future<String?> textPrompt(BuildContext context, {required String title, String initial = ''}) {
   final root = _stable(context);
   final controller = TextEditingController(text: initial)

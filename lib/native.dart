@@ -110,6 +110,9 @@ class Native {
     await _apps.invokeMapMethod<String, Object?>('captureWallpaper', {'amount': amount}),
   );
 
+  /// The report of Drawer's last crash, if it crashed since this was last asked.
+  static Future<String?> lastCrash() => _apps.invokeMethod<String>('lastCrash');
+
   /// Android's id of the wallpaper: it changes whenever the wallpaper does.
   static Future<int?> wallpaperId() => _apps.invokeMethod<int>('wallpaperId');
 

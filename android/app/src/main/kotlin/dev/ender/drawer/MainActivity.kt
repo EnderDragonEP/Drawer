@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
     override fun getBackgroundMode() = BackgroundMode.transparent
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        recordCrashes(this)
         super.onCreate(savedInstanceState)
         // Transparent mode clears the window's background; put the dim back (the theme's, or
         // the one chosen in Drawer's Theme settings), so the wallpaper is dimmed from the
@@ -78,6 +79,7 @@ class MainActivity : FlutterActivity() {
                 "pickWallpaperPicture" -> pickPicture(result, call.argument<Int>("amount") ?: 50)
                 "captureWallpaper" -> captureWallpaper(result, call.argument<Int>("amount") ?: 50)
                 "wallpaperId" -> result.success(wallpaperId(this))
+                "lastCrash" -> background(result) { takeLastCrash(this) }
                 "blurPicture" -> {
                     val amount = call.argument<Int>("amount") ?: 50
                     background(result) { WallpaperPicture.blur(this, amount) }
@@ -212,4 +214,36 @@ class MainActivity : FlutterActivity() {
         private const val PICK_PICTURE = 42
         private const val CAPTURE_WALLPAPER = 43
     }
+}
+
+private const val CRASH_FILE = "last_crash.txt"
+private var recordingCrashes = false
+
+/**
+ * Keeps the stack trace of a crash, for Drawer to show at its next start: Drawer is built and
+ * tried on the phone itself, where its log cannot be read.
+ */
+fun recordCrashes(context: android.content.Context) {
+    if (recordingCrashes) return
+    recordingCrashes = true
+    val file = java.io.File(context.filesDir, CRASH_FILE)
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+        try {
+            file.writeText(
+                "${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} " +
+                    "(SDK ${android.os.Build.VERSION.SDK_INT}), thread ${thread.name}\n" +
+                    android.util.Log.getStackTraceString(e)
+            )
+        } catch (_: Throwable) {
+        }
+        previous?.uncaughtException(thread, e)
+    }
+}
+
+/** The last crash's report (see [recordCrashes]), once: it is deleted. */
+fun takeLastCrash(context: android.content.Context): String? {
+    val file = java.io.File(context.filesDir, CRASH_FILE)
+    if (!file.exists()) return null
+    return file.readText().also { file.delete() }
 }

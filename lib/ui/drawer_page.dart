@@ -136,7 +136,12 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     // Apps from last time are already in the store: show them now, refresh behind.
     _sync();
     _loadApps();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkWallpaper());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // A crash since last time: show what happened, to copy and send on.
+      final crash = await Native.lastCrash().catchError((Object _) => null);
+      if (crash != null && mounted) await showLastCrash(context, crash);
+      _checkWallpaper();
+    });
     _changes = Native.packageChanges.listen((package) {
       if (package != null) {
         IconCache.instance.forget(package);

@@ -51,6 +51,7 @@ void main() {
   int? wallpaperNow;
   Object? capture;
   var captures = 0;
+  String? crash;
 
   setUp(() {
     launched.clear();
@@ -62,6 +63,7 @@ void main() {
     wallpaperNow = null;
     capture = null;
     captures = 0;
+    crash = null;
     iconColors.clear();
     IconCache.instance.clear();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -79,6 +81,10 @@ void main() {
           return true;
         case 'pickWallpaperPicture':
           return {'wallpaper': '/data/drawer/wallpaper_1.jpg', 'blurred': '/data/drawer/blur_1.png'};
+        case 'lastCrash':
+          final report = crash;
+          crash = null;
+          return report;
         case 'wallpaperId':
           return wallpaperNow;
         case 'captureWallpaper':
@@ -932,5 +938,33 @@ void main() {
       await resume(tester);
       expect(find.text('Your wallpaper changed'), findsNothing);
     });
+  });
+
+  testWidgets('a crash last time is shown at the next start, to copy', (tester) async {
+    crash = 'SM-S9280, Android 17 (SDK 37), thread wallpaper capture\njava.lang.RuntimeException: boom\n\tat x.y(z)';
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(drawer(DrawerStore()));
+    await tester.pumpAndSettle();
+    expect(find.text('Drawer stopped last time'), findsOneWidget);
+    expect(find.textContaining('java.lang.RuntimeException: boom'), findsOneWidget);
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(copied, startsWith('SM-S9280'));
+    expect(find.text('Drawer stopped last time'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Shown once.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(drawer(DrawerStore()));
+    await tester.pumpAndSettle();
+    expect(find.text('Drawer stopped last time'), findsNothing);
   });
 }
