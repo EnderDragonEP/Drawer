@@ -60,7 +60,7 @@ screen.
 ## Folders
 
 - Long press an app, then **Add to folder** (a new folder or an existing one), or use
-  **⋮ › Add folder** and the folder's **+** button.
+  **⋮ › Add folder** and the **+** at the top right of the open folder.
 - Drag an app onto a folder to put it in.
 - Tap a folder to open it. Tap its name to rename it, and drag inside it to reorder.
 - Long press a folder to rename it, move it to another category, or remove it (its apps go

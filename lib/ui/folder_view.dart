@@ -57,23 +57,45 @@ class FolderView extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () async {
-                        final name = await textPrompt(context, title: 'Folder name', initial: folder.name);
-                        if (name != null) store.renameFolder(folder.id, name);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        child: Text(
-                          folder.title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w500,
+                    // The name in the middle (tap to rename), the add button top right.
+                    Row(
+                      children: [
+                        const SizedBox(width: 48),
+                        Expanded(
+                          child: Center(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () async {
+                                final name = await textPrompt(
+                                  context,
+                                  title: 'Folder name',
+                                  initial: folder.name,
+                                );
+                                if (name != null) store.renameFolder(folder.id, name);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                child: Text(
+                                  folder.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        IconButton(
+                          tooltip: 'Add apps',
+                          color: Colors.white,
+                          icon: const Icon(Icons.add),
+                          onPressed: () => _addApps(context, folder),
+                        ),
+                      ],
                     ),
                     if (apps.isEmpty)
                       const Padding(
@@ -90,24 +112,23 @@ class FolderView extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: screen.height * 0.55),
-                      child: ItemGrid(
-                        columns: 4,
-                        fill: false,
-                        padding: const EdgeInsets.all(4),
-                        count: apps.length + 1,
-                        tileBuilder: (context, i, width) => i == apps.length
-                            ? _AddTile(width: width, onTap: () => _addApps(context, folder))
-                            : ItemTile(
-                                store: store,
-                                item: AppItem(apps[i]),
-                                width: width,
-                                categoryId: folder.category,
-                                folderId: folder.id,
-                              ),
+                    if (apps.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: screen.height * 0.55),
+                        child: ItemGrid(
+                          columns: 4,
+                          fill: false,
+                          padding: const EdgeInsets.all(4),
+                          count: apps.length,
+                          tileBuilder: (context, i, width) => ItemTile(
+                            store: store,
+                            item: AppItem(apps[i]),
+                            width: width,
+                            categoryId: folder.category,
+                            folderId: folder.id,
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -128,40 +149,5 @@ class FolderView extends StatelessWidget {
     for (final c in picked) {
       store.addToFolder(folder.id, c);
     }
-  }
-}
-
-class _AddTile extends StatelessWidget {
-  const _AddTile({required this.width, required this.onTap});
-  final double width;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: SizedBox(
-        width: width,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            children: [
-              Container(
-                width: iconSize,
-                height: iconSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white54, width: 1.5),
-                ),
-                child: const Icon(Icons.add, color: Colors.white),
-              ),
-              const SizedBox(height: 6),
-              const Text('Add', style: TextStyle(color: Colors.white70, fontSize: 12)),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

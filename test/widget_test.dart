@@ -264,7 +264,24 @@ void main() {
     await tester.tap(find.text('Add folder'));
     await tester.pumpAndSettle();
     expect(find.text('This folder is empty'), findsOneWidget);
-    expect(store.folders.values.single.category, 'phone');
+    final folder = store.folders.values.single;
+    expect(folder.category, 'phone');
+
+    // The add button is at the top right, beside the name; there is no add tile.
+    final add = find.byTooltip('Add apps');
+    final name = tester.getCenter(find.text('Folder').last); // the panel's title, not the tile
+    expect(tester.getCenter(add).dx, greaterThan(name.dx + 100));
+    expect((tester.getCenter(add).dy - name.dy).abs(), lessThan(8));
+    expect(find.text('Add'), findsNothing);
+
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chrome'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add 1'));
+    await tester.pumpAndSettle();
+    expect([for (final a in store.folderApps(folder)) a.label], ['Chrome']);
+    expect(find.text('This folder is empty'), findsNothing);
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {
