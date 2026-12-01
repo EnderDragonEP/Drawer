@@ -138,13 +138,26 @@ class _DrawerPageState extends State<DrawerPage> {
                     ? const Center(child: CircularProgressIndicator())
                     : _searching
                     ? _searchResults()
-                    : Row(
-                        children: [
-                          if (store.barOnLeft) bar,
-                          Expanded(child: _pager()),
-                          if (!store.barOnLeft) bar,
-                        ],
-                      ),
+                    : switch (store.barPosition) {
+                        BarPosition.left => Row(
+                          children: [
+                            bar,
+                            Expanded(child: _pager()),
+                          ],
+                        ),
+                        BarPosition.right => Row(
+                          children: [
+                            Expanded(child: _pager()),
+                            bar,
+                          ],
+                        ),
+                        BarPosition.bottom => Column(
+                          children: [
+                            Expanded(child: _pager()),
+                            bar,
+                          ],
+                        ),
+                      },
               ),
             ],
           ),
@@ -291,8 +304,8 @@ class _CategoryGrid extends StatelessWidget {
   }
 }
 
-/// The column of category icons. Tap to open, long press to edit, drop an icon on it to
-/// move that icon to the category.
+/// The row (at the bottom) or column (at a side) of category icons. Tap to open, long press
+/// to edit, drop an icon on it to move that icon to the category.
 class _CategoryBar extends StatelessWidget {
   const _CategoryBar({required this.store, required this.current, required this.onOpen});
   final DrawerStore store;
@@ -301,14 +314,25 @@ class _CategoryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final horizontal = store.barPosition == BarPosition.bottom;
+    final axis = horizontal ? Axis.horizontal : Axis.vertical;
+    const gap = 8.0;
     return SizedBox(
-      width: 60,
+      width: horizontal ? null : 60,
+      height: horizontal ? 60 : null,
       child: LayoutBuilder(
+        // Centred when the icons fit, scrolling when they do not.
         builder: (context, box) => SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          scrollDirection: axis,
+          padding: horizontal
+              ? const EdgeInsets.symmetric(horizontal: gap)
+              : const EdgeInsets.symmetric(vertical: gap),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight - 16),
-            child: Column(
+            constraints: horizontal
+                ? BoxConstraints(minWidth: box.maxWidth - 2 * gap)
+                : BoxConstraints(minHeight: box.maxHeight - 2 * gap),
+            child: Flex(
+              direction: axis,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [for (final c in store.categories) _button(context, c)],
             ),
@@ -333,7 +357,7 @@ class _CategoryBar extends StatelessWidget {
             onLongPress: () => showCategoryMenu(context, store, c.id),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              margin: const EdgeInsets.symmetric(vertical: 3),
+              margin: const EdgeInsets.all(3),
               width: hovering ? 52 : 44,
               height: hovering ? 52 : 44,
               decoration: BoxDecoration(

@@ -113,6 +113,22 @@ void main() {
     expect([for (final a in s.folderApps(f)) a.label], ['Chrome']);
   });
 
+  test('the category bar is at the bottom unless the left was chosen before', () async {
+    expect(DrawerStore().barPosition, BarPosition.bottom);
+    final dir = await Directory.systemTemp.createTemp('drawer_test');
+    Future<BarPosition> loaded(Map<String, Object?> json) async {
+      final file = File('${dir.path}/drawer.json')..writeAsStringSync(jsonEncode(json));
+      final store = DrawerStore(file: file);
+      await store.load();
+      return store.barPosition;
+    }
+
+    expect(await loaded({'barOnLeft': true}), BarPosition.left);
+    expect(await loaded({'barOnLeft': false}), BarPosition.bottom);
+    expect(await loaded({'barPosition': 'right'}), BarPosition.right);
+    await dir.delete(recursive: true);
+  });
+
   test('saves and loads', () async {
     final dir = await Directory.systemTemp.createTemp('drawer_test');
     final file = File('${dir.path}/drawer.json');

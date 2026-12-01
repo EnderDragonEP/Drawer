@@ -517,11 +517,20 @@ Future<void> showDrawerMenu(
                 ],
               ),
             ),
-            SwitchListTile(
-              secondary: const Icon(Icons.vertical_split_outlined),
-              title: const Text('Category bar on the left'),
-              value: store.barOnLeft,
-              onChanged: store.setBarOnLeft,
+            ListTile(
+              leading: const Icon(Icons.vertical_split_outlined),
+              title: const Text('Category bar position'),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SegmentedButton<BarPosition>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final p in BarPosition.values) ButtonSegment(value: p, label: Text(p.label)),
+                  ],
+                  selected: {store.barPosition},
+                  onSelectionChanged: (s) => store.setBarPosition(s.single),
+                ),
+              ),
             ),
             SwitchListTile(
               secondary: const Icon(Icons.vertical_align_bottom),

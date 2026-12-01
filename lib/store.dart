@@ -18,6 +18,16 @@ enum SortMode {
   final String label;
 }
 
+/// Where the category bar is.
+enum BarPosition {
+  left('Left'),
+  bottom('Bottom'),
+  right('Right');
+
+  const BarPosition(this.label);
+  final String label;
+}
+
 class Category {
   Category({required this.id, required this.label, required this.icon});
   final String id;
@@ -111,7 +121,7 @@ class DrawerStore extends ChangeNotifier {
 
   // ---- Settings ----
   int columns = 4;
-  bool barOnLeft = false;
+  BarPosition barPosition = BarPosition.bottom;
   bool stackFromBottom = true;
   bool showLabels = true;
 
@@ -147,7 +157,10 @@ class DrawerStore extends ChangeNotifier {
     launches = Map<String, int>.from(j['launches'] as Map? ?? const {});
     lastCategory = j['last'] as String?;
     columns = (j['columns'] as int?) ?? 4;
-    barOnLeft = (j['barOnLeft'] as bool?) ?? false;
+    barPosition =
+        BarPosition.values.asNameMap()[j['barPosition']] ??
+        // Before there was a choice, the bar was on the right, or on the left if asked.
+        (j['barOnLeft'] == true ? BarPosition.left : BarPosition.bottom);
     stackFromBottom = (j['stackFromBottom'] as bool?) ?? true;
     showLabels = (j['showLabels'] as bool?) ?? true;
   }
@@ -164,7 +177,7 @@ class DrawerStore extends ChangeNotifier {
     'launches': launches,
     'last': lastCategory,
     'columns': columns,
-    'barOnLeft': barOnLeft,
+    'barPosition': barPosition.name,
     'stackFromBottom': stackFromBottom,
     'showLabels': showLabels,
   };
@@ -688,8 +701,8 @@ class DrawerStore extends ChangeNotifier {
     _changed();
   }
 
-  void setBarOnLeft(bool v) {
-    barOnLeft = v;
+  void setBarPosition(BarPosition v) {
+    barPosition = v;
     _changed();
   }
 

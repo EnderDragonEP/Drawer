@@ -9,7 +9,8 @@ plugins: the native side is one Kotlin file.
   the ⋮ menu.
 - **Grid:** the category's apps and folders. Icons stack from the bottom, near your thumb
   (this can be turned off).
-- **Category bar:** a column of category icons on the right (or left). Tap one to open it,
+- **Category bar:** a row of category icons at the bottom (or a column on the left or right,
+  in ⋮ › Category bar position). Tap one to open it,
   long press it to rename it, change its icon or remove it. **⋮ › Add category** adds one.
   Swipe sideways on the grid to move to the next or previous category.
 - The drawer is drawn over your wallpaper and opens on the last category you used.
@@ -81,8 +82,8 @@ A private space (Android 15) is not listed: Android shows it only to the default
 
 - Long press an app for: Hide, App info and Uninstall. **⋮ › Hidden apps** shows hidden
   apps again.
-- Layout settings in ⋮: columns, which side the category bar is on, stacking from the
-  bottom, and icon labels.
+- Layout settings in ⋮: columns, where the category bar is, stacking from the bottom, and
+  icon labels.
 
 ## Code
 
