@@ -13,6 +13,7 @@ Map<String, Object> app(String package, String label) => {
 
 void main() {
   final launched = <String>[];
+  final iconSizes = <double>{};
 
   setUp(() {
     launched.clear();
@@ -29,6 +30,9 @@ void main() {
         case 'launch':
           launched.add((call.arguments as Map)['component'] as String);
           return true;
+        case 'getIcon':
+          iconSizes.add((call.arguments as Map)['dp'] as double);
+          return null;
       }
       return null;
     });
@@ -39,6 +43,9 @@ void main() {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));
     await tester.pumpAndSettle();
+
+    // Icons are asked for in dp; Android picks the pixels (Flutter reads 1.0 at start).
+    expect(iconSizes, {52.0});
 
     // First category, with the first-run message.
     expect(find.text('Communication'), findsOneWidget);

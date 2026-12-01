@@ -81,8 +81,10 @@ class Native {
   static Future<Map<Object?, Object?>?> pickSmartLauncherBackup() =>
       _apps.invokeMapMethod<Object?, Object?>('pickSmartLauncherBackup');
 
-  static Future<Uint8List?> _icon(String component, int size) =>
-      _apps.invokeMethod<Uint8List>('getIcon', {'component': component, 'size': size});
+  /// Android turns [dp] into pixels with its own screen density: Flutter's is not known yet
+  /// when the app starts (it reads 1.0 until the first layout).
+  static Future<Uint8List?> _icon(String component, double dp) =>
+      _apps.invokeMethod<Uint8List>('getIcon', {'component': component, 'dp': dp});
 }
 
 /// Icons rendered by Android, kept in memory once loaded. Android also caches them on disk.
@@ -90,8 +92,8 @@ class IconCache {
   IconCache._();
   static final instance = IconCache._();
 
-  /// Icon edge in physical pixels; set once from the screen density.
-  int size = 144;
+  /// Icon edge in logical pixels (dp), as shown in the grid.
+  double size = 52;
 
   final _images = <String, Uint8List>{};
   final _colors = <String, Color>{};

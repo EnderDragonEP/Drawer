@@ -9,6 +9,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
+import kotlin.math.ceil
 
 /**
  * The bridge to Dart. Apps (Apps.kt) lists, draws and launches apps in every profile;
@@ -35,7 +36,9 @@ class MainActivity : FlutterActivity() {
                 "getApps" -> background(result) { apps.list() }
                 "getIcon" -> {
                     val component = call.argument<String>("component")!!
-                    val size = call.argument<Int>("size") ?: 144
+                    // In pixels at this screen's density, so icons are drawn 1:1.
+                    val dp = call.argument<Double>("dp") ?: 52.0
+                    val size = ceil(dp * resources.displayMetrics.density).toInt()
                     background(result) { apps.icon(component, size) }
                 }
                 "launch" -> result.success(apps.launch(call.argument("component")!!, call.argument("bounds")))

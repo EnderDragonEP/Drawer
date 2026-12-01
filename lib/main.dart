@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,9 +19,7 @@ Future<void> main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  // Icons are rendered by Android at the size they are shown, in physical pixels.
-  final ratio = PlatformDispatcher.instance.views.first.devicePixelRatio;
-  IconCache.instance.size = (iconSize * ratio).round();
+  IconCache.instance.size = iconSize;
 
   final store = DrawerStore(file: File('${await Native.dataDir()}/drawer.json'));
   await store.load();
