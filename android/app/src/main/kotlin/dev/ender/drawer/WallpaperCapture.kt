@@ -13,6 +13,7 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionConfig
@@ -26,7 +27,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.view.WindowManager
+import java.nio.ByteBuffer
 
 /**
  * Takes a picture of the wallpaper as Smart Launcher does (its WallpaperScreenshotActivity and
@@ -108,9 +109,30 @@ class WallpaperCaptureActivity : Activity() {
             finishWith(null, null) // the user said no
             return
         }
-        WallpaperCaptureService.start(this, resultCode, data, amount) { picture, error ->
-            runOnUiThread { finishWith(picture, error) }
+        try {
+            WallpaperCaptureService.start(this, resultCode, data, amount, captureSize()) { picture, error ->
+                runOnUiThread { finishWith(picture, error) }
+            }
+        } catch (e: Exception) {
+            finishWith(null, WallpaperCaptureService.failed(e))
         }
+    }
+
+    /** The screen's size, made smaller so its shorter side is at most 1080, as Smart Launcher does. */
+    private fun captureSize(): IntArray {
+        val (w, h) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowManager.maximumWindowMetrics.bounds.let { it.width() to it.height() }
+        } else {
+            val metrics = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(metrics)
+            metrics.widthPixels to metrics.heightPixels
+        }
+        val dpi = resources.configuration.densityDpi
+        val shorter = minOf(w, h)
+        if (shorter <= MAX_SIDE) return intArrayOf(w, h, dpi)
+        val scale = MAX_SIDE.toFloat() / shorter
+        return intArrayOf(Math.round(w * scale), Math.round(h * scale), Math.round(dpi * scale))
     }
 
     private fun finishWith(picture: Map<String, Any?>?, error: String?) {
@@ -133,6 +155,7 @@ class WallpaperCaptureActivity : Activity() {
         const val EXTRA_AMOUNT = "amount"
         const val EXTRA_ERROR = "error"
         private const val ASK = 1
+        private const val MAX_SIDE = 1080
     }
 }
 
@@ -140,6 +163,9 @@ class WallpaperCaptureActivity : Activity() {
  * Captures one frame of the screen: since Android 14, screen capture runs in a foreground
  * service of the media projection type. It waits for Android's permission dialog to fade
  * out, keeps the last frame, and saves it with [WallpaperPicture.save].
+ *
+ * Whatever goes wrong is answered as an error, never thrown: this runs in Drawer's process,
+ * and an exception here would close Drawer.
  */
 class WallpaperCaptureService : Service() {
     private var thread: HandlerThread? = null
@@ -149,27 +175,34 @@ class WallpaperCaptureService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val done = pending
         pending = null
-        val code = intent?.getIntExtra(EXTRA_CODE, 0) ?: 0
-        val data: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent?.getParcelableExtra(EXTRA_DATA)
-        }
-        val amount = intent?.getIntExtra(WallpaperCaptureActivity.EXTRA_AMOUNT, 50) ?: 50
-        if (done == null || data == null) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        goForeground()
-        val worker = HandlerThread("wallpaper capture").also { it.start() }
-        thread = worker
-        val handler = Handler(worker.looper)
-        handler.post {
-            capture(code, data, amount, handler) { picture, error ->
-                done(picture, error)
-                Handler(Looper.getMainLooper()).post { stopSelf() }
+        try {
+            val code = intent?.getIntExtra(EXTRA_CODE, 0) ?: 0
+            val data: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent?.getParcelableExtra(EXTRA_DATA)
             }
+            val amount = intent?.getIntExtra(WallpaperCaptureActivity.EXTRA_AMOUNT, 50) ?: 50
+            val size = intent?.getIntArrayExtra(EXTRA_SIZE)
+            if (done == null || data == null || size == null || size.size < 3) {
+                done?.invoke(null, FAILED)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            goForeground()
+            val worker = HandlerThread("wallpaper capture").also { it.start() }
+            thread = worker
+            val handler = Handler(worker.looper)
+            handler.post {
+                capture(code, data, amount, size, handler) { picture, error ->
+                    done(picture, error)
+                    Handler(Looper.getMainLooper()).post { stopSelf() }
+                }
+            }
+        } catch (e: Throwable) {
+            done?.invoke(null, failed(e))
+            stopSelf()
         }
         return START_NOT_STICKY
     }
@@ -186,7 +219,8 @@ class WallpaperCaptureService : Service() {
             NotificationChannel(CHANNEL, "Wallpaper capture", NotificationManager.IMPORTANCE_MIN)
         )
         val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(applicationInfo.icon)
+            // The icon's one-colour layer: the status bar draws only the shape of its icons.
+            .setSmallIcon(R.mipmap.ic_launcher_monochrome)
             .setContentTitle("Capturing the wallpaper")
             .setOngoing(true)
             .build()
@@ -202,88 +236,111 @@ class WallpaperCaptureService : Service() {
         code: Int,
         data: Intent,
         amount: Int,
+        size: IntArray,
         handler: Handler,
         done: (Map<String, Any?>?, String?) -> Unit,
     ) {
         var projection: MediaProjection? = null
         var display: VirtualDisplay? = null
         var reader: ImageReader? = null
+        // The last frame, kept open (the screen may not change again once the dialog is gone).
+        var last: Image? = null
         var answered = false
         fun finish(picture: Map<String, Any?>?, error: String?) {
             if (answered) return
             answered = true
-            reader?.setOnImageAvailableListener(null, null)
-            display?.release()
-            reader?.close()
-            projection?.stop()
+            try {
+                reader?.setOnImageAvailableListener(null, null)
+                last?.close()
+                display?.release()
+                reader?.close()
+                projection?.stop()
+            } catch (_: Throwable) {
+            }
             done(picture, error)
         }
-        try {
-            projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(code, data)
-            if (projection == null) return finish(null, FAILED)
+        // Every step runs guarded: one that throws ends the capture with an error.
+        fun guarded(step: () -> Unit) {
+            try {
+                step()
+            } catch (e: Throwable) {
+                finish(null, failed(e))
+            }
+        }
+        guarded {
+            val (width, height, dpi) = size
+            val started = SystemClock.uptimeMillis()
+            val mediaProjection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(code, data)
+                ?: return@guarded finish(null, FAILED)
+            projection = mediaProjection
             // Android 14 asks for a callback before the capture starts.
-            projection.registerCallback(object : MediaProjection.Callback() {
+            mediaProjection.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
                     handler.post { finish(null, FAILED) }
                 }
             }, handler)
-
-            val (width, height) = captureSize()
-            val dpi = resources.configuration.densityDpi
-            val frames = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+            val frames = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
             reader = frames
-            // The last frame, copied out of the reader (the screen may not change again).
-            var last: Bitmap? = null
-            val started = SystemClock.uptimeMillis()
             frames.setOnImageAvailableListener({ r ->
-                val image = r.acquireLatestImage() ?: return@setOnImageAvailableListener
-                try {
-                    val plane = image.planes[0]
-                    val rowWidth = plane.rowStride / plane.pixelStride
-                    val copy = last?.takeIf { it.width == rowWidth && it.height == image.height }
-                        ?: Bitmap.createBitmap(rowWidth, image.height, Bitmap.Config.ARGB_8888)
-                    plane.buffer.rewind()
-                    copy.copyPixelsFromBuffer(plane.buffer)
-                    last = copy
-                } finally {
-                    image.close()
+                guarded {
+                    val image = r.acquireLatestImage()
+                    if (image != null) {
+                        last?.close()
+                        last = image
+                    }
                 }
             }, handler)
-            display = projection.createVirtualDisplay(
+            display = mediaProjection.createVirtualDisplay(
                 "Drawer wallpaper", width, height, dpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, frames.surface, null, handler,
             )
 
             // Once the permission dialog has faded out: the frame then is the bare wallpaper.
             fun take() {
-                val frame = last
-                if (frame == null) {
-                    if (SystemClock.uptimeMillis() - started < TIMEOUT) handler.postDelayed(::take, 100)
-                    else finish(null, FAILED)
-                    return
+                guarded {
+                    if (answered) return@guarded
+                    val frame = last
+                    if (frame == null) {
+                        if (SystemClock.uptimeMillis() - started < TIMEOUT) handler.postDelayed(::take, 100)
+                        else finish(null, FAILED)
+                        return@guarded
+                    }
+                    val picture = bitmapOf(frame)
+                    val saved = WallpaperPicture.save(this, picture, amount).toMutableMap<String, Any?>()
+                    wallpaperId(this)?.let { saved["id"] = it }
+                    finish(saved, null)
                 }
-                val picture = Bitmap.createBitmap(frame, 0, 0, width, height)
-                val saved = WallpaperPicture.save(this, picture, amount).toMutableMap<String, Any?>()
-                wallpaperId(this)?.let { saved["id"] = it }
-                finish(saved, null)
             }
             handler.postDelayed(::take, SETTLE)
-        } catch (e: Exception) {
-            finish(null, FAILED)
         }
     }
 
-    /** The screen's size, made smaller so its shorter side is at most 1080, as Smart Launcher does. */
-    private fun captureSize(): Pair<Int, Int> {
-        val (w, h) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds.let { it.width() to it.height() }
+    /**
+     * The frame as a bitmap. Android may pad each row of pixels (to 1088 pixels for 1080, say),
+     * and the last row is not padded: the rows are copied one by one, without the padding.
+     */
+    private fun bitmapOf(image: Image): Bitmap {
+        val plane = image.planes[0]
+        val width = image.width
+        val height = image.height
+        val rowBytes = width * plane.pixelStride
+        val source = plane.buffer
+        val pixels = if (plane.rowStride == rowBytes) {
+            source
         } else {
-            resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+            val tight = ByteBuffer.allocate(rowBytes * height)
+            val row = ByteArray(rowBytes)
+            for (y in 0 until height) {
+                source.position(y * plane.rowStride)
+                source.get(row)
+                tight.put(row)
+            }
+            tight
         }
-        val shorter = minOf(w, h)
-        if (shorter <= MAX_SIDE) return w to h
-        val scale = MAX_SIDE.toFloat() / shorter
-        return Math.round(w * scale) to Math.round(h * scale)
+        pixels.rewind()
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.copyPixelsFromBuffer(pixels)
+        return bitmap
     }
 
     companion object {
@@ -291,24 +348,30 @@ class WallpaperCaptureService : Service() {
         private const val NOTIFICATION = 3987
         private const val EXTRA_CODE = "code"
         private const val EXTRA_DATA = "data"
-        private const val MAX_SIDE = 1080
+        private const val EXTRA_SIZE = "size"
         private const val SETTLE = 700L
         private const val TIMEOUT = 4000L
         const val FAILED = "Couldn’t capture the wallpaper. Try again."
 
+        /** [FAILED], with what went wrong, to tell when it keeps failing. */
+        fun failed(e: Throwable) = "$FAILED (${e.javaClass.simpleName}: ${e.message})"
+
         private var pending: ((Map<String, Any?>?, String?) -> Unit)? = null
 
+        /** Captures with the consent Android gave ([code], [data]), at [size]: width, height, dpi. */
         fun start(
             context: Context,
             code: Int,
             data: Intent,
             amount: Int,
+            size: IntArray,
             done: (Map<String, Any?>?, String?) -> Unit,
         ) {
             pending = done
             val start = Intent(context, WallpaperCaptureService::class.java)
                 .putExtra(EXTRA_CODE, code)
                 .putExtra(EXTRA_DATA, data)
+                .putExtra(EXTRA_SIZE, size)
                 .putExtra(WallpaperCaptureActivity.EXTRA_AMOUNT, amount)
             context.startForegroundService(start)
         }
