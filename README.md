@@ -133,9 +133,11 @@ A private space (Android 15) is not listed: Android shows it only to the default
 
 ## Other
 
-- Long press an app for its package name and version, and for: Hide, App info and Uninstall.
-  The menu opens while your finger is still down. Lift it and the menu stays; move it and
-  the menu closes so you can drag the icon. **⋮ › Hidden apps** shows hidden
+- Long press an app for a small popup next to it, as in Smart Launcher. The header has its name,
+  package and version, with an App info button. Below are Add to folder, Move to category and
+  Hide, then Uninstall, set apart. The popup opens while your finger is still down: lift it and
+  the popup stays, move it and the popup closes so you can drag the icon. Folders have the same
+  kind of popup (Rename, Move to category, Remove folder). **⋮ › Hidden apps** shows hidden
   apps again.
 - **The ⋮ menu** is compact, so it all sits near the bottom of the screen. It has **Add
   folder** and **Add category** at the top, sorting chips, then Edit categories, Reorder,

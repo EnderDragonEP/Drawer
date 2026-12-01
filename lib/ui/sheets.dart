@@ -7,6 +7,7 @@ import '../native.dart';
 import '../smart_launcher.dart';
 import '../store.dart';
 import 'folder_view.dart';
+import 'popup.dart';
 import 'tiles.dart';
 
 /// A context that outlives the tile or sheet a flow started from.
@@ -36,7 +37,6 @@ Widget _action(BuildContext sheet, IconData icon, String label, VoidCallback act
 Future<T?> _sheet<T>(
   BuildContext context,
   List<Widget> Function(BuildContext) children, {
-  MenuHold? hold,
   bool dragHandle = true,
 }) {
   final navigator = Navigator.of(context);
@@ -46,120 +46,14 @@ Future<T?> _sheet<T>(
       child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 8), children: children(sheet)),
     ),
   );
-  ModalBottomSheetRoute<T> route([AnimationController? shown]) => ModalBottomSheetRoute<T>(
+  ModalBottomSheetRoute<T> route() => ModalBottomSheetRoute<T>(
     isScrollControlled: true,
     showDragHandle: dragHandle,
     barrierLabel: MaterialLocalizations.of(context).scrimLabel,
     capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
-    transitionAnimationController: shown,
     builder: content,
   );
-  if (hold == null) return navigator.push(route());
-
-  // Pushing a route cancels every pointer that is down, which would end the drag: until the
-  // finger lifts, the menu is drawn straight on the overlay, and ignores touches.
-  final preview = GlobalKey<_HeldSheetState>();
-  final entry = OverlayEntry(
-    builder: (_) => _HeldSheet(
-      key: preview,
-      child: Builder(builder: content),
-    ),
-  );
-  navigator.overlay!.insert(entry);
-  hold._cancel = () {
-    final state = preview.currentState;
-    state == null ? entry.remove() : state.close().whenComplete(entry.remove);
-  };
-  hold._release = () {
-    // The real menu takes over, already open, in the same frame.
-    final shown = AnimationController(
-      vsync: navigator,
-      duration: const Duration(milliseconds: 250),
-      value: 1,
-    );
-    shown.addStatusListener((s) {
-      if (s == AnimationStatus.dismissed) Future<void>.delayed(Duration.zero, shown.dispose);
-    });
-    navigator.push(route(shown));
-    entry.remove();
-  };
-  return Future.value();
-}
-
-/// A long press menu opened with the finger still down. It shows at once; [cancel] closes it
-/// when the finger moves on to drag the item, and [release] keeps it open when the finger
-/// lifts without moving.
-class MenuHold {
-  VoidCallback? _cancel;
-  VoidCallback? _release;
-  bool _done = false;
-
-  void cancel() {
-    if (_done) return;
-    _done = true;
-    _cancel?.call();
-  }
-
-  void release() {
-    if (_done) return;
-    _done = true;
-    _release?.call();
-  }
-}
-
-/// The menu while the finger is down: looks like the bottom sheet that replaces it.
-class _HeldSheet extends StatefulWidget {
-  const _HeldSheet({super.key, required this.child});
-  final Widget child;
-
-  @override
-  State<_HeldSheet> createState() => _HeldSheetState();
-}
-
-class _HeldSheetState extends State<_HeldSheet> with SingleTickerProviderStateMixin {
-  late final _shown = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 250),
-    reverseDuration: const Duration(milliseconds: 150),
-  )..forward();
-
-  TickerFuture close() => _shown.reverse();
-
-  @override
-  void dispose() {
-    _shown.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final curve = CurvedAnimation(parent: _shown, curve: Curves.easeOutCubic);
-    final barrier = Theme.of(context).bottomSheetTheme.modalBarrierColor ?? Colors.black54;
-    return IgnorePointer(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: FadeTransition(
-              opacity: _shown,
-              child: ColoredBox(color: barrier),
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: SlideTransition(
-              position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(curve),
-              child: BottomSheet(
-                onClosing: () {},
-                enableDrag: false,
-                showDragHandle: true,
-                builder: (_) => widget.child,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  return navigator.push(route());
 }
 
 // ---- Small dialogs -------------------------------------------------------------------------
@@ -367,58 +261,84 @@ Future<String?> pickIcon(BuildContext context) {
 
 // ---- Item menus (long press) ---------------------------------------------------------------
 
-Future<void> showAppMenu(BuildContext context, DrawerStore store, AppInfo app, {MenuHold? hold}) {
+/// An app's long press menu: a small popup next to its icon ([anchor]), as in Smart Launcher.
+Future<void> showAppMenu(
+  BuildContext context,
+  DrawerStore store,
+  AppInfo app, {
+  required Rect anchor,
+  MenuHold? hold,
+}) {
   final root = _stable(context);
   final folder = store.folderOf(app.component);
   final category = store.category(store.categoryOf(app.component) ?? '');
-  return _sheet(
+  return showPopup(
     root,
-    (sheet) => [
-      ListTile(
-        leading: AppIcon(app.component, size: 40, paused: app.paused),
-        title: Text(app.label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    anchor: anchor,
+    hold: hold,
+    children: (popup) => [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 4, 2),
+        child: Row(
           children: [
-            Text(
-              [
-                category?.label,
-                folder?.title,
-                if (app.profile != null) app.paused ? 'Work profile (paused)' : 'Work profile',
-              ].nonNulls.join('  ›  '),
+            AppIcon(app.component, size: 32, paused: app.paused),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    app.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  _AppVersion(app),
+                ],
+              ),
             ),
-            _AppVersion(app),
+            // As in Smart Launcher, app details is a button in the popup's header.
+            IconButton(
+              tooltip: 'App info',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.info_outline, size: 22),
+              onPressed: () {
+                Navigator.pop(popup);
+                Native.appInfo(app.component);
+              },
+            ),
           ],
         ),
       ),
-      const Divider(),
+      const Divider(height: 8),
       if (folder == null)
-        _action(
-          sheet,
+        popupItem(
+          popup,
           Icons.create_new_folder_outlined,
           'Add to folder',
           () => _addToFolder(root, store, app),
         )
       else
-        _action(
-          sheet,
+        popupItem(
+          popup,
           Icons.folder_off_outlined,
           'Remove from folder',
           () => store.removeFromFolder(app.component),
         ),
-      _action(sheet, Icons.drive_file_move_outlined, 'Move to category', () async {
+      popupItem(popup, Icons.drive_file_move_outlined, 'Move to category', () async {
         final id = await pickCategory(root, store, exclude: category?.id);
         if (id != null) store.moveToCategory(app.component, id);
       }),
-      _action(sheet, Icons.visibility_off_outlined, 'Hide', () {
+      popupItem(popup, Icons.visibility_off_outlined, 'Hide', () {
         store.hide(app.component);
         _snack(root, '${app.label} is hidden. Menu › Hidden apps brings it back.');
       }),
-      _action(sheet, Icons.info_outline, 'App info', () => Native.appInfo(app.component)),
-      if (!app.system)
-        _action(sheet, Icons.delete_outline, 'Uninstall', () => Native.uninstall(app.component)),
+      // Uninstall last, apart, as in Smart Launcher.
+      if (!app.system) ...[
+        const Divider(height: 8),
+        popupItem(popup, Icons.delete_outline, 'Uninstall', () => Native.uninstall(app.component)),
+      ],
     ],
-    hold: hold,
   );
 }
 
@@ -457,34 +377,56 @@ Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) asy
   store.createFolder(categoryId, name: name.trim().isEmpty ? 'Folder' : name.trim(), apps: [app.component]);
 }
 
-Future<void> showFolderMenu(BuildContext context, DrawerStore store, String folderId, {MenuHold? hold}) {
+/// A folder's long press menu: a small popup next to it ([anchor]).
+Future<void> showFolderMenu(
+  BuildContext context,
+  DrawerStore store,
+  String folderId, {
+  required Rect anchor,
+  MenuHold? hold,
+}) {
   final root = _stable(context);
   final folder = store.folders[folderId]!;
-  return _sheet(
+  final apps = store.folderApps(folder);
+  return showPopup(
     root,
-    (sheet) => [
-      _sheetHeader(
-        FolderIcon(store.folderApps(folder), size: 40),
-        folder.title,
-        '${store.folderApps(folder).length} apps',
+    anchor: anchor,
+    hold: hold,
+    children: (popup) => [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+        child: Row(
+          children: [
+            FolderIcon(apps, size: 32),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(folder.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  Text('${apps.length} apps', style: const TextStyle(fontSize: 12, color: Colors.white54)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      const Divider(),
-      _action(sheet, Icons.edit_outlined, 'Rename', () async {
+      const Divider(height: 8),
+      popupItem(popup, Icons.edit_outlined, 'Rename', () async {
         final name = await textPrompt(root, title: 'Folder name', initial: folder.name);
         if (name != null) store.renameFolder(folderId, name);
       }),
-      _action(sheet, Icons.drive_file_move_outlined, 'Move to category', () async {
+      popupItem(popup, Icons.drive_file_move_outlined, 'Move to category', () async {
         final id = await pickCategory(root, store, exclude: folder.category);
         if (id != null) store.moveToCategory(folder.key, id);
       }),
-      _action(
-        sheet,
+      popupItem(
+        popup,
         Icons.folder_delete_outlined,
         'Remove folder (keep apps)',
         () => store.ungroup(folderId),
       ),
     ],
-    hold: hold,
   );
 }
 

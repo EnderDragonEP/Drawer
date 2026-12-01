@@ -6,6 +6,7 @@ import '../native.dart';
 import '../look.dart';
 import '../store.dart';
 import 'folder_view.dart';
+import 'popup.dart';
 import 'sheets.dart';
 
 const iconSize = 52.0;
@@ -266,11 +267,14 @@ class ItemTile extends StatelessWidget {
   }
 
   void _menu(BuildContext ctx, {MenuHold? hold}) {
+    // The popup goes next to the tile.
+    final box = ctx.findRenderObject() as RenderBox?;
+    final anchor = box == null ? Rect.zero : box.localToGlobal(Offset.zero) & box.size;
     switch (item) {
       case AppItem(:final app):
-        showAppMenu(ctx, store, app, hold: hold);
+        showAppMenu(ctx, store, app, anchor: anchor, hold: hold);
       case FolderItem(:final folder):
-        showFolderMenu(ctx, store, folder.id, hold: hold);
+        showFolderMenu(ctx, store, folder.id, anchor: anchor, hold: hold);
     }
   }
 

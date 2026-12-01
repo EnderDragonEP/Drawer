@@ -247,7 +247,18 @@ void main() {
     await tester.longPress(find.text('WhatsApp'));
     await tester.pumpAndSettle();
     expect(find.text('com.whatsapp  ·  2.24.1 (241)'), findsOneWidget);
-    expect(find.text('App info'), findsOneWidget);
+    expect(find.text('Move to category'), findsOneWidget);
+    expect(find.byTooltip('App info'), findsOneWidget);
+
+    // A small popup next to the icon, as in Smart Launcher, not a bottom sheet.
+    expect(find.byType(BottomSheet), findsNothing);
+    final card = tester.getRect(
+      find.ancestor(of: find.text('Move to category'), matching: find.byType(Material)).first,
+    );
+    final tile = tester.getRect(find.text('WhatsApp').first);
+    expect(card.width, lessThanOrEqualTo(280));
+    expect(card.bottom, lessThanOrEqualTo(tile.top)); // above it
+    expect(tile.top - card.bottom, lessThan(80));
   });
 
   testWidgets('the long press menu opens while the finger is down; dragging closes it', (tester) async {
@@ -261,10 +272,10 @@ void main() {
     final drag = await tester.startGesture(tester.getCenter(find.text('WhatsApp')));
     await tester.pump(hold);
     await tester.pumpAndSettle();
-    expect(find.text('App info'), findsOneWidget); // finger still down
+    expect(find.text('Move to category'), findsOneWidget); // finger still down
     await drag.moveBy(const Offset(0, -60));
     await tester.pumpAndSettle();
-    expect(find.text('App info'), findsNothing); // dragging the icon instead
+    expect(find.text('Move to category'), findsNothing); // dragging the icon instead
     await drag.moveTo(tester.getCenter(find.byIcon(Icons.public))); // Internet, in the bar
     await tester.pumpAndSettle();
     await drag.up();
@@ -279,7 +290,7 @@ void main() {
     await tester.pump(hold);
     await still.up();
     await tester.pumpAndSettle();
-    expect(find.text('App info'), findsOneWidget); // lifted without moving: it stays
+    expect(find.text('Move to category'), findsOneWidget); // lifted without moving: it stays
   });
 
   testWidgets('Settings in the menu holds the layout options', (tester) async {
