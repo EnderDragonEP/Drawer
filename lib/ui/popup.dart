@@ -2,9 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../appearance.dart';
+import 'glass.dart';
 
 /// A small menu card next to a rectangle on screen (the icon that was long pressed), as Smart
 /// Launcher's icon popup: above the icon when there is room, else below, centred on it and
@@ -34,7 +34,7 @@ Future<void> showPopup(
       key: preview,
       anchor: anchor,
       barrier: barrier,
-      child: Builder(builder: card),
+      child: themes.wrap(OnGlass(child: Builder(builder: card))),
     ),
   );
   navigator.overlay!.insert(entry);
@@ -150,9 +150,11 @@ class _PopupRoute extends PopupRoute<void> {
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondary) =>
       themes.wrap(
-        _PopupPlacement(
-          anchor: anchor,
-          child: Builder(builder: builder),
+        OnGlass(
+          child: _PopupPlacement(
+            anchor: anchor,
+            child: Builder(builder: builder),
+          ),
         ),
       );
 
@@ -166,21 +168,15 @@ class _PopupRoute extends PopupRoute<void> {
 }
 
 /// Grows glass ([child]) in from [from] of its size at [alignment], and out again, fading it
-/// with [animation]. Liquid Glass's own fade (materialize), not a fading layer: glass in a
-/// fading layer sees only what is in that layer, not the wallpaper behind it, so it came in
-/// flat grey and turned to glass only once the fade was over.
+/// with [animation]. The glass fades itself ([GlassAppear]), not a fading layer around it:
+/// glass in a fading layer sees only what is in that layer, not what is behind it, so it came
+/// in flat grey and turned to glass only once the fade was over.
 Widget growGlass(
   Animation<double> animation, {
   required Alignment alignment,
   required double from,
   required Widget child,
-}) => GlassMaterializeTransition(
-  animation: animation,
-  alignment: alignment,
-  scaleFrom: from,
-  contentSigma: 0, // no blur over the content as it comes in: one layer less a frame
-  child: child,
-);
+}) => GlassAppear(animation: animation, alignment: alignment, from: from, child: child);
 
 /// The popup while the finger is down: looks like the route that replaces it.
 class _HeldPopup extends StatefulWidget {
@@ -308,21 +304,13 @@ class _PopupCard extends StatelessWidget {
   }
 }
 
-/// The glass of a menu or folder: Liquid Glass with a thicker tint over it, so the text on it
-/// stays readable over a busy wallpaper, as iOS's menus.
+/// The glass of a menu or folder: thick glass, with more of its own colour and more blur than
+/// a bar's, so the text on it stays readable over a busy wallpaper, as iOS's menus.
 class MenuGlass extends StatelessWidget {
   const MenuGlass({super.key, required this.radius, required this.child});
   final double radius;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return GlassContainer(
-      shape: LiquidRoundedSuperellipse(borderRadius: radius),
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(radius),
-        child: ColoredBox(color: Palette.of(context).menu, child: child),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Glass(radius: radius, thick: true, child: child);
 }

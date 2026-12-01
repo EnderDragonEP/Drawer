@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -9,6 +8,7 @@ import 'appearance.dart';
 import 'native.dart';
 import 'store.dart';
 import 'ui/drawer_page.dart';
+import 'ui/glass.dart';
 import 'ui/tiles.dart';
 
 Future<void> main() async => runApp(drawerRoot(await startUp()));
@@ -32,7 +32,7 @@ Future<DrawerStore> startUp() async {
   await store.load();
   await store.loadCachedApps();
   // Liquid Glass: load its shaders before the first frame.
-  await LiquidGlassWidgets.initialize();
+  await Future.wait([LiquidGlassWidgets.initialize(), loadGlass()]);
   return store;
 }
 
@@ -40,20 +40,6 @@ Future<DrawerStore> startUp() async {
 Widget drawerRoot(DrawerStore store) => LiquidGlassWidgets.wrap(
   brightnessResolver: Theme.maybeBrightnessOf,
   child: DrawerApp(store: store),
-);
-
-/// Light and dark, tinted with iOS's blue; screens slide in as on iOS.
-final _light = _theme(Brightness.light, const Color(0xFF007AFF));
-final _dark = _theme(Brightness.dark, const Color(0xFF0A84FF));
-
-ThemeData _theme(Brightness brightness, Color tint) => ThemeData(
-  brightness: brightness,
-  colorSchemeSeed: tint,
-  // The glass widgets take their tint from the Cupertino theme: iOS's blue.
-  cupertinoOverrideTheme: CupertinoThemeData(brightness: brightness, primaryColor: tint),
-  pageTransitionsTheme: const PageTransitionsTheme(
-    builders: {TargetPlatform.android: GlassPageTransitionsBuilder()},
-  ),
 );
 
 /// The Liquid Glass theme of the settings it was last made for: made again only when they
@@ -82,11 +68,15 @@ class DrawerApp extends StatelessWidget {
           title: 'Drawer',
           debugShowCheckedModeBanner: false,
           themeMode: a.mode.themeMode,
-          theme: _light,
-          darkTheme: _dark,
+          theme: lightTheme,
+          darkTheme: darkTheme,
           color: Colors.transparent,
           builder: (context, child) => GlassLookScope(
             tint: a.tint,
+            level: a.level,
+            // How dark the wallpaper is, for glass anywhere in the app (popups, sheets) to be
+            // light or dark as it needs; the App page's own glass looks behind itself.
+            wallpaperDark: store.darkWallpaper(Theme.of(context).brightness),
             // A Material over everything gives the text style to what the glass widgets put
             // on the navigator's overlay, such as toasts, which otherwise had none (Flutter's
             // yellow-underlined fallback).

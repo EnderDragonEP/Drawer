@@ -228,17 +228,22 @@ Each of these was measured (see below); undoing one brings its cost back.
 - **Flutter draws in a transparent SurfaceView** (`getRenderMode()` in `MainActivity.kt`).
   With a transparent background Flutter would use a TextureView, which Android draws into the
   window again on every frame.
-- **The App page's glass shares one read of what is behind it** (`GlassBackdropGroup` in
-  `drawer_page.dart`). Every glass surface's own read ends the GPU's render pass and saves and
-  reloads the whole screen. Glass that overlaps other content, or is drawn over the page from
-  an overlay, should stay out of that group.
-- **No background sampling** (`enableBackgroundSampling: false` on the `GlassPage`). Impeller
-  already gives the glass what is behind it; sampling copied the whole picture again, for each
-  glass surface, on every frame that something moved.
-- **Never fade glass with a layer** (`Opacity`, `FadeTransition`, `AnimatedOpacity`): glass in
-  a fading layer sees only what is in the layer, so it goes flat grey and pops back when the
-  fade ends. Fade glass with `GlassMaterializeTransition` (`growGlass` in `popup.dart`), or
-  fade the whole page with the picture inside the same layer, as pulling the drawer down does.
+- **The App page's glass draws a picture, and reads nothing back** (`lib/ui/glass.dart`,
+  `shaders/glass.frag`). Behind that glass there is only the wallpaper's picture, so a blurred
+  copy of it is made once, and each glass surface (title bar buttons, index strip, category
+  bar, search field) draws its part of the copy through a shader: bent near the edge as a lens
+  bends it, under the glass's tint and a rim of light. Reading the screen back instead
+  (Flutter's `BackdropFilter`, which glass packages use) ends the GPU's render pass for every
+  surface and saves and reloads the whole screen. A frame of the App page is one render pass.
+- **Glass over anything else blurs what is behind it** (a popup or folder over the icons, the
+  sample in Settings): one `BackdropFilter`, for the one such surface there is at a time.
+- **See-through glass is light or dark as the wallpaper behind it** (`Palette.onGlass`,
+  `OnGlass`), with its text, whatever the appearance, as iOS's glass; tinted glass follows the
+  appearance.
+- **Never fade glass that blurs what is behind it with a layer** (`Opacity`,
+  `FadeTransition`, `AnimatedOpacity`): in a fading layer it sees only what is in the layer, so
+  it goes flat grey and pops back when the fade ends. Fade it with `GlassAppear` (`growGlass`
+  in `popup.dart`), which fades the glass itself.
 - **Best glass needs a picture of the wallpaper** (`Appearance.quality`): Best's glass paints
   its body opaque, so over nothing (the real wallpaper is outside Flutter) it is a grey slab.
 
@@ -252,9 +257,10 @@ dart run tool/perf_report.dart [folder of an earlier run]
 
 The test swipes between categories, opens the quick menu, pulls the drawer down part way and
 opens an icon's popup, first over the real wallpaper and then over a picture of one. The
-report gives each one's frame build and raster times, janky frames, and how many render
-passes and layers each frame took. Copy `build/*.timeline*.json` somewhere to compare a later
+report gives each one's frame build and raster times, janky frames, how long a frame's drawing
+took to encode, and how many render passes and layers each frame took. Copy `build/*.timeline*.json` somewhere to compare a later
 run with it. Add `--dart-define=PERF_GLASS=balanced` (or `best`, `fast`) to time that glass
 quality instead of the one in Settings. On a phone's GPU each render pass reads and writes
 the whole screen, so fewer passes is what makes glass cheaper there; an emulator's desktop GPU
-shows the passes but not their cost.
+shows the passes but not their cost, and its raster time is mostly the wait for the emulator's
+display, which changes from run to run: compare passes, layers and encode time.

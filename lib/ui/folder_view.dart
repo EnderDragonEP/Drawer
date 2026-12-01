@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../appearance.dart';
 import '../store.dart';
+import 'glass.dart';
 import 'popup.dart';
 import 'sheets.dart';
 import 'tiles.dart';
@@ -28,7 +29,9 @@ Future<void> openFolder(BuildContext context, DrawerStore store, String folderId
     barrierLabel: 'Close folder',
     barrierColor: Palette.of(context).dimBehindGlass(regular: Colors.black38),
     transitionDuration: const Duration(milliseconds: 180),
-    pageBuilder: (_, _, _) => FolderView(store: store, folderId: folderId, alignment: at),
+    pageBuilder: (_, _, _) => OnGlass(
+      child: FolderView(store: store, folderId: folderId, alignment: at),
+    ),
     // The page fills the screen, so [at] is the icon's centre.
     transitionBuilder: (_, animation, _, child) =>
         growGlass(animation, alignment: at, from: from == null ? 0.92 : 0.5, child: child),

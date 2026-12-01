@@ -5,12 +5,12 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../categories.dart';
 import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
+import 'glass.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
 import 'tiles.dart';
@@ -40,8 +40,11 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   // ---- Gesture support: pull the drawer down to close it ----
 
+  /// The wallpaper's picture as the page's glass draws it (see glass.dart).
+  final _glass = GlassBackdrop();
+
   /// How far the drawer is pulled down, in logical pixels; it follows the finger.
-  final _pull = ValueNotifier<double>(0);
+  late final _pull = ValueNotifier<double>(0)..addListener(_glass.moved.call);
 
   /// Animates [_pull] back up, or down and out, when the finger lifts.
   late final AnimationController _settle =
@@ -82,6 +85,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   /// Overscrolling a grid at its top pulls the drawer; scrolling back up undoes it.
   bool _onScroll(ScrollNotification n) {
+    // A page sliding sideways moves its glass over the picture.
+    if (n.metrics.axis == Axis.horizontal) _glass.moved();
     if (!_gestures || n.metrics.axis != Axis.vertical) return false;
     if (n is OverscrollNotification && n.dragDetails != null) {
       if (n.overscroll < 0 || _pull.value > 0) _drag(-n.overscroll);
@@ -158,6 +163,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     WidgetsBinding.instance.removeObserver(this);
     _settle.dispose();
     _pull.dispose();
+    _glass.dispose();
     store.removeListener(_onStore);
     _changes?.cancel();
     _reload?.cancel();
@@ -267,6 +273,13 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     // itself.
     final tone = store.darkWallpaper(brightness);
     final media = MediaQuery.of(context);
+    final a = store.appearance;
+    _glass.use(
+      path: a.background,
+      overlay: a.pictureOverlay(brightness),
+      blur: GlassMaterial.of(a.tint, dark: brightness == Brightness.dark, thick: false).blur,
+      size: media.size,
+    );
     final dark =
         store.darkWallpaper(brightness, to: media.padding.top / media.size.height) ??
         brightness == Brightness.dark;
@@ -282,29 +295,26 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
           if (didPop) return;
           _searching ? _closeSearch() : _closeLetter();
         },
-        // Pulled down, the whole page fades, the picture behind the glass with it: glass in a
-        // fading layer sees only what is in that layer, so with the picture left out it lost
-        // it and went flat grey. The home screen's wallpaper shows through as the drawer goes.
+        // Pulled down, the whole page fades, the picture with it: the home screen's wallpaper
+        // shows through as the drawer goes.
         child: ValueListenableBuilder<double>(
           valueListenable: _pull,
           builder: (context, pull, page) => Opacity(opacity: (1 - pull / 400).clamp(0.2, 1.0), child: page),
-          // The glass refracts the picture of the wallpaper drawn behind it (Android draws the
-          // real wallpaper outside Flutter, where glass cannot see it).
-          child: GlassPage(
-            background: _background(brightness),
-            // The glass reads what is behind it from the frame itself (Impeller's backdrop).
-            // Sampling copied the whole picture again, for each glass surface, on every frame
-            // that something moved: more than the rest of the frame cost.
-            enableBackgroundSampling: false,
-            // The page's glass (title bar buttons, index strip, category bar) sits side by
-            // side over the picture, never over each other, so it can share one read of the
-            // backdrop: each glass surface's own read ends the GPU's pass and saves and reloads
-            // the whole screen.
-            child: GlassBackdropGroup(
-              child: WallpaperTone(
-                dark: tone,
-                child: Builder(builder: _scaffold),
-              ),
+          // The glass bends the picture of the wallpaper drawn behind the page (Android draws
+          // the real wallpaper outside Flutter, where nothing can blur it): each glass surface
+          // draws a blurred copy of the picture where it is (see glass.dart).
+          child: GlassBackdropScope(
+            backdrop: _glass,
+            child: Stack(
+              key: _glass.frame,
+              fit: StackFit.expand,
+              children: [
+                ?_background(brightness),
+                WallpaperTone(
+                  dark: tone,
+                  child: Builder(builder: _scaffold),
+                ),
+              ],
             ),
           ),
         ),
@@ -315,12 +325,19 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   /// [context] is under the [WallpaperTone], for the text colours.
   Widget _scaffold(BuildContext context) {
     final letter = store.searchByIndex ? _letter : null;
-    final bar = _CategoryBar(store: store, current: _current, onOpen: _openCategory);
+    // What is on the bar's and the strip's glass is coloured for the wallpaper behind them.
+    final bar = WallpaperRegion(
+      store: store,
+      child: _CategoryBar(store: store, current: _current, onOpen: _openCategory),
+    );
     final grid = Row(
       children: [
         Expanded(child: letter != null ? _letterResults(letter) : _pager()),
         if (store.searchByIndex)
-          _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
+          WallpaperRegion(
+            store: store,
+            child: _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
+          ),
       ],
     );
     return Scaffold(
@@ -420,27 +437,69 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   /// results. As on iOS: a large title (tap it for the quick menu, a glass pull-down; long
   /// press it for the category's own menu) and round glass buttons for search and the ⋮ menu.
   Widget _titleBar([String? categoryId]) {
-    final palette = Palette.of(context); // on the glass buttons
     final letter = store.searchByIndex ? _letter : null;
     final page = categoryId ?? _current;
     final title = letter ?? store.category(page ?? '')?.label ?? '';
     if (_searching) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-        child: GlassSearchBar(
-          controller: _query,
-          autofocus: true,
-          placeholder: 'Search apps',
-          showsCancelButton: true,
-          cancelButtonAlwaysVisible: true,
-          onCancel: _closeSearch,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (q) {
-            final hits = store.search(q);
-            if (hits.isNotEmpty) {
-              store.launch(hits.first);
-              _closeSearch();
-            }
+        child: Builder(
+          builder: (context) {
+            final ink = Palette.onGlass(context);
+            return Row(
+              children: [
+                Expanded(
+                  child: Glass(
+                    radius: 22,
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Icon(CupertinoIcons.search, size: 20, color: ink.dim),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _query,
+                            autofocus: true,
+                            textInputAction: TextInputAction.search,
+                            cursorColor: ink.accent,
+                            style: TextStyle(fontSize: 17, color: ink.text),
+                            decoration: InputDecoration.collapsed(
+                              hintText: 'Search apps',
+                              hintStyle: TextStyle(fontSize: 17, color: ink.dim),
+                            ),
+                            onChanged: (_) => setState(() {}),
+                            onSubmitted: (q) {
+                              final hits = store.search(q);
+                              if (hits.isNotEmpty) {
+                                store.launch(hits.first);
+                                _closeSearch();
+                              }
+                            },
+                          ),
+                        ),
+                        if (_query.text.isNotEmpty)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(_query.clear),
+                            child: Semantics(
+                              button: true,
+                              label: 'Clear',
+                              child: Icon(CupertinoIcons.clear_circled_solid, size: 20, color: ink.dim),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                RoundGlassButton(
+                  semanticLabel: 'Cancel',
+                  icon: Icon(CupertinoIcons.xmark, color: ink.text),
+                  onPressed: _closeSearch,
+                ),
+              ],
+            );
           },
         ),
       );
@@ -495,17 +554,24 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
             ),
           ),
           const SizedBox(width: 8),
-          GlassIconButton(
-            semanticLabel: letter != null ? 'Close search' : 'Search',
-            icon: Icon(letter != null ? CupertinoIcons.xmark : CupertinoIcons.search, color: palette.text),
-            onPressed: () => letter != null ? _closeLetter() : setState(() => _searching = true),
+          Builder(
+            builder: (context) => RoundGlassButton(
+              semanticLabel: letter != null ? 'Close search' : 'Search',
+              icon: Icon(
+                letter != null ? CupertinoIcons.xmark : CupertinoIcons.search,
+                color: Palette.onGlass(context).text,
+              ),
+              onPressed: () => letter != null ? _closeLetter() : setState(() => _searching = true),
+            ),
           ),
           const SizedBox(width: 8),
-          GlassIconButton(
-            semanticLabel: 'Menu',
-            icon: Icon(CupertinoIcons.ellipsis, color: palette.text),
-            onPressed: () =>
-                showDrawerMenu(context, store, currentCategory: page, openCategory: _openCategory),
+          Builder(
+            builder: (context) => RoundGlassButton(
+              semanticLabel: 'Menu',
+              icon: Icon(CupertinoIcons.ellipsis, color: Palette.onGlass(context).text),
+              onPressed: () =>
+                  showDrawerMenu(this.context, store, currentCategory: page, openCategory: _openCategory),
+            ),
           ),
           const SizedBox(width: 14),
         ],
@@ -602,7 +668,7 @@ class _IndexStripState extends State<_IndexStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
+    final palette = Palette.onGlass(context);
     final letters = widget.letters;
     if (letters.isEmpty) return const SizedBox(width: 24);
     return SizedBox(
@@ -614,8 +680,9 @@ class _IndexStripState extends State<_IndexStrip> {
           final touch = _touch;
           return Center(
             // On a slim glass capsule.
-            child: GlassContainer(
-              shape: const LiquidRoundedSuperellipse(borderRadius: 13),
+            child: Glass(
+              radius: 13,
+              clip: false, // the letter's bubble is drawn beside the strip
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: SizedBox(
                 height: height,
@@ -803,8 +870,8 @@ class _CategoryBar extends StatelessWidget {
           ? const EdgeInsets.fromLTRB(12, 4, 12, 10)
           : const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
       child: Center(
-        child: GlassContainer(
-          shape: const LiquidRoundedSuperellipse(borderRadius: 30),
+        child: Glass(
+          radius: 30,
           padding: const EdgeInsets.all(4),
           child: SingleChildScrollView(scrollDirection: axis, child: buttons),
         ),
@@ -813,7 +880,7 @@ class _CategoryBar extends StatelessWidget {
   }
 
   Widget _button(BuildContext context, Category c) {
-    final palette = Palette.of(context);
+    final palette = Palette.onGlass(context);
     final selected = c.id == current;
     return DragTarget<DragPayload>(
       onWillAcceptWithDetails: (d) => d.data.folderId == null && store.categoryOfKey(d.data.key) != c.id,

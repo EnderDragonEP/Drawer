@@ -248,13 +248,38 @@ class Appearance {
   );
 }
 
-/// Gives the widgets below how opaque the glass is ([Appearance.tint]).
+/// Light and dark, tinted with iOS's blue; screens slide in as on iOS.
+final lightTheme = _theme(Brightness.light, const Color(0xFF007AFF));
+final darkTheme = _theme(Brightness.dark, const Color(0xFF0A84FF));
+
+ThemeData _theme(Brightness brightness, Color tint) => ThemeData(
+  brightness: brightness,
+  colorSchemeSeed: tint,
+  // The glass widgets take their tint from the Cupertino theme: iOS's blue.
+  cupertinoOverrideTheme: CupertinoThemeData(brightness: brightness, primaryColor: tint),
+  pageTransitionsTheme: const PageTransitionsTheme(
+    builders: {TargetPlatform.android: GlassPageTransitionsBuilder()},
+  ),
+);
+
+/// Gives the widgets below how opaque the glass is ([Appearance.tint]), how much work it
+/// does ([Appearance.level]), and whether the wallpaper as a whole is dark ([wallpaperDark];
+/// null when that is not known).
 class GlassLookScope extends InheritedWidget {
-  const GlassLookScope({super.key, required this.tint, required super.child});
+  const GlassLookScope({
+    super.key,
+    required this.tint,
+    this.level = GlassLevel.best,
+    this.wallpaperDark,
+    required super.child,
+  });
   final double tint;
+  final GlassLevel level;
+  final bool? wallpaperDark;
 
   @override
-  bool updateShouldNotify(GlassLookScope oldWidget) => tint != oldWidget.tint;
+  bool updateShouldNotify(GlassLookScope oldWidget) =>
+      tint != oldWidget.tint || level != oldWidget.level || wallpaperDark != oldWidget.wallpaperDark;
 }
 
 /// Tells the widgets below, which sit straight on the wallpaper, whether it is dark there
@@ -282,8 +307,20 @@ class Palette {
   /// [tone] is the wallpaper's, for a context that is not under the [WallpaperTone].
   static Palette onWallpaper(BuildContext context, {bool? tone}) {
     final palette = of(context);
-    final dark = tone ?? context.dependOnInheritedWidgetOfExactType<WallpaperTone>()?.dark;
+    final dark =
+        tone ??
+        context.dependOnInheritedWidgetOfExactType<WallpaperTone>()?.dark ??
+        context.dependOnInheritedWidgetOfExactType<GlassLookScope>()?.wallpaperDark;
     return dark == null || dark == palette.dark ? palette : Palette._(dark, palette.tint);
+  }
+
+  /// For glass and what is on it: while the glass is see-through it is in effect the
+  /// wallpaper behind it that shows, so the glass and its text are light or dark as that needs
+  /// ([onWallpaper]); tinted glass has a colour of its own, and follows the appearance ([of]).
+  /// iOS's glass turns light or dark by what is behind it the same way.
+  static Palette onGlass(BuildContext context) {
+    final palette = of(context);
+    return palette.tint < 0.7 ? onWallpaper(context) : palette;
   }
 
   static Palette of(BuildContext context) => Palette._(
@@ -313,10 +350,4 @@ class Palette {
 
   /// A light wash for highlights (a selected category, a drop target).
   Color get wash => text.withValues(alpha: 0.14);
-
-  /// Over the glass of menus and folders, which have text on them: a thicker glass, as iOS's
-  /// menus, thinner or thicker as the glass is clearer or more tinted.
-  Color get menu => dark
-      ? tintBetween(tint, const Color(0x661C1C1E), const Color(0x8C1C1C1E), const Color(0xD91C1C1E))
-      : tintBetween(tint, const Color(0x66FFFFFF), const Color(0x99FFFFFF), const Color(0xE6F8F8F8));
 }

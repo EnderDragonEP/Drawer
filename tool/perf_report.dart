@@ -24,6 +24,7 @@ void main(List<String> args) {
     'p90 raster',
     'p99 raster',
     'janky',
+    'encode ms',
     'passes',
     'layers',
   ];
@@ -58,19 +59,27 @@ Map<String, _Run> _read(Directory dir) {
     final name = f.uri.pathSegments.last.replaceAll('.timeline_summary.json', '');
     final s = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
     final frames = s['frame_count'] as int;
-    var passes = 0.0, layers = 0.0;
+    var passes = 0.0, layers = 0.0, encode = 0.0;
+    final began = <Object?, num>{};
     final timeline = File('${dir.path}/$name.timeline.json');
     if (timeline.existsSync() && frames > 0) {
       final events = (jsonDecode(timeline.readAsStringSync()) as Map)['traceEvents'] as List;
       for (final e in events.cast<Map<String, dynamic>>()) {
+        final n = e['name'] as String? ?? '';
+        // The frame's drawing turned into GPU commands, without the wait to show it.
+        if (n == 'SurfaceFrame::Encode') {
+          if (e['ph'] == 'B') began[e['tid']] = e['ts'] as num;
+          if (e['ph'] == 'E' && began[e['tid']] != null) encode += (e['ts'] as num) - began.remove(e['tid'])!;
+          if (e['ph'] == 'X') encode += e['dur'] as num;
+        }
         if (e['ph'] != 'B' && e['ph'] != 'X') continue;
-        final n = e['name'] as String;
         // One per render pass: RenderPassGLES/RenderPassVK encoding its commands.
         if (n.startsWith('RenderPass') && n.contains('Encode')) passes++;
         if (n == 'Canvas::saveLayer') layers++;
       }
       passes /= frames;
       layers /= frames;
+      encode /= frames * 1000;
     }
     runs[name] = _Run([
       frames,
@@ -79,6 +88,7 @@ Map<String, _Run> _read(Directory dir) {
       s['90th_percentile_frame_rasterizer_time_millis'] as num,
       s['99th_percentile_frame_rasterizer_time_millis'] as num,
       s['missed_frame_rasterizer_budget_count'] as int,
+      encode,
       passes,
       layers,
     ]);

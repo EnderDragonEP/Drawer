@@ -657,8 +657,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(label(), CupertinoColors.white);
     expect(title(), CupertinoColors.white);
-    // The glass keeps the appearance's colours.
-    expect(tester.widget<Icon>(find.byIcon(CupertinoIcons.ellipsis)).color, black);
+    // So is what is on see-through glass, which is in effect on the wallpaper; on tinted
+    // glass, which has a colour of its own, it follows the appearance.
+    Color? onGlass() => tester.widget<Icon>(find.byIcon(CupertinoIcons.ellipsis)).color;
+    expect(onGlass(), CupertinoColors.white);
+    store.setAppearance(store.appearance.copyWith(tint: tintTinted));
+    await tester.pumpAndSettle();
+    expect(onGlass(), black);
+    expect(label(), CupertinoColors.white);
+    store.setAppearance(store.appearance.copyWith(tint: tintRegular));
+    await tester.pumpAndSettle();
 
     // Light at the top and dark at the bottom: white where the icons are, at the bottom...
     store.setAppearance(store.appearance.withWallpaper('/x/split.jpg', null, null));
