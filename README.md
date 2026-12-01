@@ -7,8 +7,10 @@ plugins: the native side is one Kotlin file.
 
 - **Top bar:** the current category's name (long press it to edit the category), search, and
   the ⋮ menu.
-- **Grid:** the category's apps and folders. Icons stack from the bottom, near your thumb
-  (this can be turned off).
+- **Grid:** the category's apps and folders. Two settings bring them closer to your thumb,
+  both on by default. **Move icons down** leaves the top quarter of the grid empty, so even
+  long categories stay within reach. **Stack apps from bottom** puts categories with few apps
+  at the bottom.
 - **Category bar:** a row of category icons at the bottom (or a column on the left or right,
   in ⋮ › Category bar position). Tap one to open it,
   long press it to rename it, change its icon or remove it. **⋮ › Add category** adds one.

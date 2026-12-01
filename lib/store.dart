@@ -123,6 +123,9 @@ class DrawerStore extends ChangeNotifier {
   int columns = 4;
   BarPosition barPosition = BarPosition.bottom;
   bool stackFromBottom = true;
+
+  /// Leave the top of the grid empty, so icons are closer to the thumb.
+  bool moveIconsDown = true;
   bool showLabels = true;
 
   /// Category names under their icons in the category bar.
@@ -168,6 +171,7 @@ class DrawerStore extends ChangeNotifier {
         // Before there was a choice, the bar was on the right, or on the left if asked.
         (j['barOnLeft'] == true ? BarPosition.left : BarPosition.bottom);
     stackFromBottom = (j['stackFromBottom'] as bool?) ?? true;
+    moveIconsDown = (j['moveIconsDown'] as bool?) ?? true;
     showLabels = (j['showLabels'] as bool?) ?? true;
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
@@ -187,6 +191,7 @@ class DrawerStore extends ChangeNotifier {
     'columns': columns,
     'barPosition': barPosition.name,
     'stackFromBottom': stackFromBottom,
+    'moveIconsDown': moveIconsDown,
     'showLabels': showLabels,
     'categoryLabels': categoryLabels,
     'searchByIndex': searchByIndex,
@@ -800,6 +805,11 @@ class DrawerStore extends ChangeNotifier {
 
   void setStackFromBottom(bool v) {
     stackFromBottom = v;
+    _changed();
+  }
+
+  void setMoveIconsDown(bool v) {
+    moveIconsDown = v;
     _changed();
   }
 

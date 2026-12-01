@@ -283,6 +283,7 @@ class _DrawerPageState extends State<DrawerPage> {
       columns: store.columns,
       count: apps.length,
       stackFromBottom: store.stackFromBottom,
+      moveDown: store.moveIconsDown,
       tileBuilder: (context, i, width) => ItemTile(
         store: store,
         item: AppItem(apps[i]),
@@ -462,6 +463,7 @@ class _CategoryGrid extends StatelessWidget {
       columns: store.columns,
       count: items.length,
       stackFromBottom: store.stackFromBottom,
+      moveDown: store.moveIconsDown,
       tileBuilder: (context, i, width) =>
           ItemTile(store: store, item: items[i], width: width, categoryId: categoryId),
     );

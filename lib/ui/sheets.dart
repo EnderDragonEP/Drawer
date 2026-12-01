@@ -535,9 +535,16 @@ Future<void> showDrawerMenu(
             SwitchListTile(
               secondary: const Icon(Icons.vertical_align_bottom),
               title: const Text('Stack apps from bottom'),
-              subtitle: const Text('Keeps icons near your thumb'),
+              subtitle: const Text('Categories with few apps sit at the bottom'),
               value: store.stackFromBottom,
               onChanged: store.setStackFromBottom,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.south),
+              title: const Text('Move icons down'),
+              subtitle: const Text('Brings the icons closer to your thumb to reach them more easily'),
+              value: store.moveIconsDown,
+              onChanged: store.setMoveIconsDown,
             ),
             SwitchListTile(
               secondary: const Icon(Icons.label_outline),

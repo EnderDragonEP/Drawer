@@ -104,6 +104,21 @@ void main() {
     expect(find.text('C'), findsNothing);
   });
 
+  testWidgets('Move icons down leaves the top of the grid empty', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    store.setStackFromBottom(false); // so the row would otherwise be at the top
+    await tester.pumpAndSettle();
+    expect(store.moveIconsDown, isTrue);
+    final down = tester.getTopLeft(find.text('WhatsApp')).dy;
+    store.setMoveIconsDown(false);
+    await tester.pumpAndSettle();
+    final up = tester.getTopLeft(find.text('WhatsApp')).dy;
+    // The test screen is 600 high; the grid area is most of it.
+    expect(down - up, greaterThan(100));
+  });
+
   testWidgets('category names show in the bar only when turned on', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));

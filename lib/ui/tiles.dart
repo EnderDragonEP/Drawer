@@ -290,7 +290,8 @@ class _TileBody extends StatelessWidget {
 }
 
 /// Lays tiles out in rows of [columns]. With [fill], the grid takes the whole height and
-/// scrolls, and [stackFromBottom] keeps short grids at the bottom, near the thumb.
+/// scrolls, and [stackFromBottom] keeps short grids at the bottom, near the thumb. With
+/// [moveDown], the top quarter is left empty, so even long grids stay within reach.
 class ItemGrid extends StatelessWidget {
   const ItemGrid({
     super.key,
@@ -299,6 +300,7 @@ class ItemGrid extends StatelessWidget {
     required this.count,
     this.fill = true,
     this.stackFromBottom = false,
+    this.moveDown = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
   });
 
@@ -307,7 +309,11 @@ class ItemGrid extends StatelessWidget {
   final Widget Function(BuildContext, int index, double width) tileBuilder;
   final bool fill;
   final bool stackFromBottom;
+  final bool moveDown;
   final EdgeInsets padding;
+
+  /// How much of the height [moveDown] leaves empty.
+  static const movedDown = 0.25;
 
   @override
   Widget build(BuildContext context) {
@@ -316,13 +322,18 @@ class ItemGrid extends StatelessWidget {
         final width = ((box.maxWidth - padding.horizontal) / columns).floorToDouble();
         final wrap = Wrap(children: [for (var i = 0; i < count; i++) tileBuilder(context, i, width)]);
         if (!fill) return SingleChildScrollView(padding: padding, child: wrap);
-        return SingleChildScrollView(
-          padding: padding,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight - padding.vertical),
-            child: Column(
-              mainAxisAlignment: stackFromBottom ? MainAxisAlignment.end : MainAxisAlignment.start,
-              children: [wrap],
+        // Space that does not scroll, so icons never go up into it.
+        final top = moveDown ? (box.maxHeight * movedDown).floorToDouble() : 0.0;
+        return Padding(
+          padding: EdgeInsets.only(top: top),
+          child: SingleChildScrollView(
+            padding: padding,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight - top - padding.vertical),
+              child: Column(
+                mainAxisAlignment: stackFromBottom ? MainAxisAlignment.end : MainAxisAlignment.start,
+                children: [wrap],
+              ),
             ),
           ),
         );
