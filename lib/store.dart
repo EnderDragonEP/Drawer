@@ -460,11 +460,12 @@ class DrawerStore extends ChangeNotifier {
   Timer? _colorTimer;
 
   /// Installed, visible apps whose name matches, best matches first.
-  List<AppInfo> search(String query) {
+  /// Searches [among] instead, when given (the app picker's list).
+  List<AppInfo> search(String query, {Iterable<AppInfo>? among}) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const [];
     final hits = [
-      for (final a in apps.values)
+      for (final a in among ?? apps.values)
         if (!hidden.contains(a.component) && a.label.toLowerCase().contains(q)) a,
     ];
     int rank(AppInfo a) {

@@ -248,42 +248,100 @@ Future<List<String>> pickApps(
   required String title,
   Set<String> exclude = const {},
 }) async {
-  final apps = [
-    for (final a in store.visibleApps)
-      if (!exclude.contains(a.component)) a,
-  ];
-  final picked = <String>{};
-  final ok = await showDialog<bool>(
+  final picked = await showDialog<List<String>>(
     context: _stable(context),
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: Text(title),
-        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: MediaQuery.sizeOf(ctx).height * 0.6,
-          child: ListView.builder(
-            itemCount: apps.length,
-            itemBuilder: (_, i) {
-              final a = apps[i];
-              return CheckboxListTile(
-                secondary: AppIcon(a.component, size: 36),
-                title: Text(a.label),
-                subtitle: Text(store.category(store.categoryOf(a.component) ?? '')?.label ?? ''),
-                value: picked.contains(a.component),
-                onChanged: (v) => setState(() => v! ? picked.add(a.component) : picked.remove(a.component)),
-              );
-            },
+    builder: (_) => _AppPicker(store: store, title: title, exclude: exclude),
+  );
+  return picked ?? const [];
+}
+
+/// Ticks apps from a list, with a search button in its title. Ticked apps stay ticked while
+/// the list is searched.
+class _AppPicker extends StatefulWidget {
+  const _AppPicker({required this.store, required this.title, required this.exclude});
+  final DrawerStore store;
+  final String title;
+  final Set<String> exclude;
+
+  @override
+  State<_AppPicker> createState() => _AppPickerState();
+}
+
+class _AppPickerState extends State<_AppPicker> {
+  late final _apps = [
+    for (final a in widget.store.visibleApps)
+      if (!widget.exclude.contains(a.component)) a,
+  ];
+  final _picked = <String>{};
+  final _query = TextEditingController();
+  bool _searching = false;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _closeSearch() => setState(() {
+    _searching = false;
+    _query.clear();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final store = widget.store;
+    final shown = _query.text.trim().isEmpty ? _apps : store.search(_query.text, among: _apps);
+    return AlertDialog(
+      titlePadding: const EdgeInsets.fromLTRB(24, 16, 12, 0),
+      title: Row(
+        children: [
+          Expanded(
+            child: _searching
+                ? TextField(
+                    controller: _query,
+                    autofocus: true,
+                    decoration: const InputDecoration(hintText: 'Search apps', border: InputBorder.none),
+                    onChanged: (_) => setState(() {}),
+                  )
+                : Text(widget.title),
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Add ${picked.length}')),
+          IconButton(
+            tooltip: _searching ? 'Close search' : 'Search',
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            onPressed: _searching ? _closeSearch : () => setState(() => _searching = true),
+          ),
         ],
       ),
-    ),
-  );
-  return ok == true ? picked.toList() : const [];
+      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: MediaQuery.sizeOf(context).height * 0.6,
+        child: shown.isEmpty
+            ? const Center(child: Text('No apps found'))
+            : ListView.builder(
+                itemCount: shown.length,
+                itemBuilder: (_, i) {
+                  final a = shown[i];
+                  return CheckboxListTile(
+                    secondary: AppIcon(a.component, size: 36),
+                    title: Text(a.label),
+                    subtitle: Text(store.category(store.categoryOf(a.component) ?? '')?.label ?? ''),
+                    value: _picked.contains(a.component),
+                    onChanged: (v) =>
+                        setState(() => v! ? _picked.add(a.component) : _picked.remove(a.component)),
+                  );
+                },
+              ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _picked.toList()),
+          child: Text('Add ${_picked.length}'),
+        ),
+      ],
+    );
+  }
 }
 
 Future<String?> pickIcon(BuildContext context) {

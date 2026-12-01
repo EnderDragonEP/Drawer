@@ -287,11 +287,22 @@ void main() {
 
     await tester.tap(add);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Chrome'));
+    // Search the list, tick a result, close the search, tick another: both stay ticked.
+    final picker = find.byType(AlertDialog);
+    await tester.tap(find.descendant(of: picker, matching: find.byIcon(Icons.search)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add 1'));
+    await tester.enterText(find.descendant(of: picker, matching: find.byType(TextField)), 'fire');
     await tester.pumpAndSettle();
-    expect([for (final a in store.folderApps(folder)) a.label], ['Chrome']);
+    expect(find.descendant(of: picker, matching: find.text('Chrome')), findsNothing);
+    await tester.tap(find.descendant(of: picker, matching: find.text('Firefox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: picker, matching: find.byIcon(Icons.close)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: picker, matching: find.text('Chrome')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add 2'));
+    await tester.pumpAndSettle();
+    expect([for (final a in store.folderApps(folder)) a.label], ['Chrome', 'Firefox']);
     expect(find.text('This folder is empty'), findsNothing);
   });
 
