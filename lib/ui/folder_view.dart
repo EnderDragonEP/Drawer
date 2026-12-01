@@ -29,18 +29,9 @@ Future<void> openFolder(BuildContext context, DrawerStore store, String folderId
     barrierColor: Colors.black38,
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (_, _, _) => FolderView(store: store, folderId: folderId, alignment: at),
-    transitionBuilder: (_, animation, _, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-      return FadeTransition(
-        opacity: curved,
-        // The page fills the screen, so this point is the icon's centre.
-        child: ScaleTransition(
-          alignment: at,
-          scale: Tween(begin: from == null ? 0.92 : 0.5, end: 1.0).animate(curved),
-          child: child,
-        ),
-      );
-    },
+    // The page fills the screen, so [at] is the icon's centre.
+    transitionBuilder: (_, animation, _, child) =>
+        growGlass(animation, alignment: at, from: from == null ? 0.92 : 0.5, child: child),
   );
 }
 

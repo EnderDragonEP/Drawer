@@ -149,18 +149,25 @@ class _PopupRoute extends PopupRoute<void> {
     Animation<double> animation,
     Animation<double> secondary,
     Widget child,
-  ) {
-    final curve = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-    return FadeTransition(
-      opacity: curve,
-      child: ScaleTransition(
-        alignment: _origin(anchor, MediaQuery.sizeOf(context)),
-        scale: Tween(begin: 0.85, end: 1.0).animate(curve),
-        child: child,
-      ),
-    );
-  }
+  ) => growGlass(animation, alignment: _origin(anchor, MediaQuery.sizeOf(context)), from: 0.85, child: child);
 }
+
+/// Grows glass ([child]) in from [from] of its size at [alignment], and out again, fading it
+/// with [animation]. Liquid Glass's own fade (materialize), not a fading layer: glass in a
+/// fading layer sees only what is in that layer, not the wallpaper behind it, so it came in
+/// flat grey and turned to glass only once the fade was over.
+Widget growGlass(
+  Animation<double> animation, {
+  required Alignment alignment,
+  required double from,
+  required Widget child,
+}) => GlassMaterializeTransition(
+  animation: animation,
+  alignment: alignment,
+  scaleFrom: from,
+  contentSigma: 0, // no blur over the content as it comes in: one layer less a frame
+  child: child,
+);
 
 /// The popup while the finger is down: looks like the route that replaces it.
 class _HeldPopup extends StatefulWidget {
@@ -191,20 +198,23 @@ class _HeldPopupState extends State<_HeldPopup> with SingleTickerProviderStateMi
   Widget build(BuildContext context) {
     final curve = CurvedAnimation(parent: _shown, curve: Curves.easeOutCubic);
     return IgnorePointer(
-      child: FadeTransition(
-        opacity: curve,
-        child: Stack(
-          children: [
-            const Positioned.fill(child: ColoredBox(color: _barrier)),
-            Positioned.fill(
-              child: ScaleTransition(
-                alignment: _origin(widget.anchor, MediaQuery.sizeOf(context)),
-                scale: Tween(begin: 0.85, end: 1.0).animate(curve),
-                child: _PopupPlacement(anchor: widget.anchor, child: widget.child),
-              ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FadeTransition(
+              opacity: curve,
+              child: const ColoredBox(color: _barrier),
             ),
-          ],
-        ),
+          ),
+          Positioned.fill(
+            child: growGlass(
+              _shown,
+              alignment: _origin(widget.anchor, MediaQuery.sizeOf(context)),
+              from: 0.85,
+              child: _PopupPlacement(anchor: widget.anchor, child: widget.child),
+            ),
+          ),
+        ],
       ),
     );
   }
