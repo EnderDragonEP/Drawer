@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -31,7 +32,18 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   DrawerStore get store => widget.store;
 
   PageController? _pages;
-  String? _current;
+
+  /// The open category. Changing it rebuilds only what shows it (the category bar, a title
+  /// bar at the top), not the pages: a swipe changes it half way, and rebuilding both pages'
+  /// grids then made the swipe stutter.
+  final _open = ValueNotifier<String?>(null);
+  String? get _current => _open.value;
+  set _current(String? id) => _open.value = id;
+
+  /// While a finger swipes between pages, where they are (in pages: 1.5 is half way from the
+  /// second to the third), for the category bar's pill to follow; else null.
+  final _swipe = ValueNotifier<double?>(null);
+  bool _swiping = false;
   bool _searching = false;
 
   /// The index letter whose apps are shown, while searching by index.
@@ -87,9 +99,11 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   /// Overscrolling a grid at its top pulls the drawer; scrolling back up undoes it.
   bool _onScroll(ScrollNotification n) {
-    // A page sliding sideways moves its glass over the picture.
-    if (n.metrics.axis == Axis.horizontal) _glass.moved();
-    if (!_gestures || n.metrics.axis != Axis.vertical) return false;
+    if (n.metrics.axis == Axis.horizontal) {
+      _followSwipe(n);
+      return false;
+    }
+    if (!_gestures) return false;
     if (n is OverscrollNotification && n.dragDetails != null) {
       if (n.overscroll < 0 || _pull.value > 0) _drag(-n.overscroll);
     } else if (n is ScrollUpdateNotification && n.dragDetails != null && _pull.value > 0) {
@@ -99,6 +113,20 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
       _release(n.dragDetails?.primaryVelocity ?? 0);
     }
     return false;
+  }
+
+  /// A swipe between pages, from the finger going down to the pages coming to rest: the
+  /// category bar's pill follows it (a tap on the bar moves the pages too, but the pill makes
+  /// its own way there).
+  void _followSwipe(ScrollNotification n) {
+    if (n is ScrollStartNotification && n.dragDetails != null) _swiping = true;
+    if (!_swiping) return;
+    if (n is ScrollEndNotification) {
+      _swiping = false;
+      _swipe.value = null;
+    } else if (n.metrics.hasContentDimensions && n.metrics.viewportDimension > 0) {
+      _swipe.value = n.metrics.pixels / n.metrics.viewportDimension;
+    }
   }
 
   // Once the drawer is in the background, put it back in place for next time.
@@ -165,6 +193,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     _settle.dispose();
     _pull.dispose();
     _glass.dispose();
+    _open.dispose();
+    _swipe.dispose();
     store.removeListener(_onStore);
     _changes?.cancel();
     _reload?.cancel();
@@ -245,7 +275,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   void _setCurrent(String id) {
     if (_current == id) return;
-    setState(() => _current = id);
+    _current = id;
     store.setLastCategory(id);
   }
 
@@ -329,7 +359,11 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     // What is on the bar's and the strip's glass is coloured for the wallpaper behind them.
     final bar = WallpaperRegion(
       store: store,
-      child: _CategoryBar(store: store, current: _current, onOpen: _openCategory),
+      child: ValueListenableBuilder(
+        valueListenable: _open,
+        builder: (context, current, _) =>
+            _CategoryBar(store: store, current: current, swipe: _swipe, onOpen: _openCategory),
+      ),
     );
     final grid = Row(
       children: [
@@ -351,7 +385,12 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
               // Category pages have their own title bar, just above their icons.
               // Category pages and index results have their title bar just above their icons,
               // unless it is set to stay at the top.
-              if (_searching || !store.titleAboveList) WallpaperRegion(store: store, child: _titleBar()),
+              if (_searching || !store.titleAboveList)
+                WallpaperRegion(
+                  store: store,
+                  // Shows the open category's name.
+                  child: ValueListenableBuilder(valueListenable: _open, builder: (_, _, _) => _titleBar()),
+                ),
               Expanded(
                 child: !store.loaded || _pages == null
                     ? const Center(child: CupertinoActivityIndicator(radius: 14))
@@ -574,14 +613,22 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   Widget _pager() {
     final cats = store.categories;
-    return PageView.builder(
+    return PageView.custom(
       controller: _pages,
-      itemCount: cats.length,
       onPageChanged: (i) => _setCurrent(cats[i].id),
-      itemBuilder: (context, i) => _CategoryGrid(
-        store: store,
-        categoryId: cats[i].id,
-        title: store.titleAboveList ? _titleBar(cats[i].id) : null,
+      childrenDelegate: SliverChildBuilderDelegate(
+        (context, i) => _CategoryGrid(
+          store: store,
+          categoryId: cats[i].id,
+          title: store.titleAboveList ? _titleBar(cats[i].id) : null,
+        ),
+        childCount: cats.length,
+        // A page sliding is painted again where it is, so the glass on it (its title bar's
+        // buttons) bends the picture under where it is now; its grid of icons has a layer of
+        // its own and is only moved. With a layer per page, its glass was moved too, showing
+        // the picture from where the page had been, and every glass surface on the screen
+        // had to be told to paint again, the bar's too, on every frame of a swipe.
+        addRepaintBoundaries: false,
       ),
     );
   }
@@ -826,9 +873,13 @@ class _Block extends StatelessWidget {
 /// sets it down again; dragging along the bar picks it up and carries it under the finger.
 /// Tap a category to open it, long press it to edit it, drop an icon on it to move it there.
 class _CategoryBar extends StatefulWidget {
-  const _CategoryBar({required this.store, required this.current, required this.onOpen});
+  const _CategoryBar({required this.store, required this.current, required this.swipe, required this.onOpen});
   final DrawerStore store;
   final String? current;
+
+  /// Where the pages are while a finger swipes between them: the pill follows them there,
+  /// flat, rather than lifting off to the next category once half way.
+  final ValueListenable<double?> swipe;
   final void Function(String id) onOpen;
 
   /// How thick the bar is, with or without names: the grid does not move when they are
@@ -855,14 +906,36 @@ class _CategoryBarState extends State<_CategoryBar> with SingleTickerProviderSta
   int _dragSlot = 0;
 
   @override
+  void initState() {
+    super.initState();
+    widget.swipe.addListener(_onSwipe);
+  }
+
+  @override
   void didUpdateWidget(_CategoryBar old) {
     super.didUpdateWidget(old);
+    if (old.swipe != widget.swipe) {
+      old.swipe.removeListener(_onSwipe);
+      widget.swipe.addListener(_onSwipe);
+    }
     final open = _open;
-    if (open >= 0 && open != _pill.index) _pill.moveTo(open);
+    if (open >= 0 && open != _pill.index && !_pill.following) _pill.moveTo(open);
+  }
+
+  void _onSwipe() {
+    final at = widget.swipe.value;
+    final last = widget.store.categories.length - 1;
+    if (at != null) {
+      _pill.follow(at.clamp(0.0, max(0, last).toDouble()));
+    } else if (_pill.following) {
+      final open = _open;
+      _pill.stopFollowing(open >= 0 ? open : _pill.index);
+    }
   }
 
   @override
   void dispose() {
+    widget.swipe.removeListener(_onSwipe);
     _pill.dispose();
     super.dispose();
   }
@@ -925,6 +998,8 @@ class _CategoryBarState extends State<_CategoryBar> with SingleTickerProviderSta
                       store: store,
                       category: c,
                       selected: i == open,
+                      pill: open >= 0 ? _pill : null,
+                      index: i,
                       look: look,
                       onOpen: widget.onOpen,
                     ),
@@ -1031,6 +1106,10 @@ class _PillMotion extends ChangeNotifier {
 
   bool _carried = false;
   double _carryTo = 0;
+
+  /// Following a swipe between pages: flat, where the pages are.
+  bool get following => _following;
+  bool _following = false;
   double _lastSpeed = 0;
   Duration? _last;
 
@@ -1065,6 +1144,36 @@ class _PillMotion extends ChangeNotifier {
     _from = _at;
     _to = at.toDouble();
     _run();
+  }
+
+  /// Under the pages while they are swiped: flat, at [at] (in slots), no spring. A lift
+  /// still under way settles meanwhile.
+  void follow(double at) {
+    _following = true;
+    _carried = false;
+    _lifted = false;
+    _at = _to = at;
+    _speed = 0;
+    index = at.round();
+    if (_lift.abs() > 1e-3 || _glass > 1e-3) {
+      _run();
+    } else {
+      _stretch = 0;
+      notifyListeners();
+    }
+  }
+
+  /// The swipe is over: the pill stays at [at], the page it came to rest on.
+  void stopFollowing(int at) {
+    _following = false;
+    index = at;
+    _from = _at;
+    _to = at.toDouble();
+    if ((_at - _to).abs() > 1e-3 || _lift.abs() > 1e-3 || _glass > 1e-3) {
+      _run();
+    } else {
+      _land(at);
+    }
   }
 
   void _land(int at) {
@@ -1108,7 +1217,10 @@ class _PillMotion extends ChangeNotifier {
     final h = dt / steps;
     final before = _at;
     for (var i = 0; i < steps; i++) {
-      if (_carried) {
+      if (_following) {
+        // Where the pages are: set from outside.
+        _speed = 0;
+      } else if (_carried) {
         // Under the finger, a moment behind it.
         final next = _at + (_carryTo - _at) * (1 - exp(-h / 0.035));
         _speed = (next - _at) / h;
@@ -1140,6 +1252,15 @@ class _PillMotion extends ChangeNotifier {
     final wanted = (accel * along * 0.0011).clamp(-0.2, 0.2);
     _stretch += (wanted - _stretch) * (1 - exp(-dt / 0.045));
 
+    if (_following) {
+      // Only a lift settling: stop once it has, the pill staying where the pages are.
+      if (_lift.abs() < 1e-3 && _liftSpeed.abs() < 1e-3 && _glass < 1e-3) {
+        _ticker.stop();
+        _last = null;
+        _lift = _liftSpeed = _glass = _glassSpeed = _stretch = _lastSpeed = 0;
+      }
+      return notifyListeners();
+    }
     final still =
         !_carried &&
         (_at - _to).abs() < 1e-3 &&
@@ -1248,12 +1369,20 @@ class _CategorySlot extends StatelessWidget {
     required this.store,
     required this.category,
     required this.selected,
+    required this.pill,
+    required this.index,
     required this.look,
     required this.onOpen,
   });
   final DrawerStore store;
   final Category category;
   final bool selected;
+
+  /// The pill under the open category, and which slot this is: the icon takes the accent as
+  /// the pill comes under it, and loses it as the pill leaves, rather than all at once half
+  /// way.
+  final _PillMotion? pill;
+  final int index;
   final _SlotLook look;
   final void Function(String id) onOpen;
 
@@ -1266,37 +1395,51 @@ class _CategorySlot extends StatelessWidget {
       builder: (context, candidates, _) {
         final palette = Palette.onGlass(context);
         final hovering = candidates.isNotEmpty;
-        final lit = selected || hovering;
-        final content = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedScale(
-              scale: hovering
-                  ? 1.2
-                  : selected
-                  ? 1.08
-                  : 1,
-              duration: const Duration(milliseconds: 150),
-              child: Icon(categoryIcon(c.icon), size: look.icon, color: lit ? palette.accent : palette.text),
-            ),
-            if (look.labels) ...[
-              const SizedBox(height: 2),
-              Text(
-                c.label,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: look.labelSize,
-                  height: 1.2,
-                  fontWeight: FontWeight.w500,
-                  color: lit ? palette.accent : palette.dim,
+        Widget drawn(double under) {
+          final lit = hovering ? 1.0 : under;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Transform.scale(
+                scale: 1 + 0.08 * under,
+                child: AnimatedScale(
+                  scale: hovering ? 1.12 : 1,
+                  duration: const Duration(milliseconds: 150),
+                  child: Icon(
+                    categoryIcon(c.icon),
+                    size: look.icon,
+                    color: Color.lerp(palette.text, palette.accent, lit),
+                  ),
                 ),
               ),
+              if (look.labels) ...[
+                const SizedBox(height: 2),
+                Text(
+                  c.label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: look.labelSize,
+                    height: 1.2,
+                    fontWeight: FontWeight.w500,
+                    color: Color.lerp(palette.dim, palette.accent, lit),
+                  ),
+                ),
+              ],
             ],
-          ],
-        );
+          );
+        }
+
+        final pill = this.pill;
+        final content = pill == null
+            ? drawn(selected ? 1 : 0)
+            : ListenableBuilder(
+                listenable: pill,
+                // How much of the pill is under it: all of it at rest under the open one.
+                builder: (context, _) => drawn((1 - (pill.position - index).abs()).clamp(0.0, 1.0)),
+              );
         final slot = InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => onOpen(c.id),

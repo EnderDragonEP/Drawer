@@ -28,7 +28,8 @@ packages but Flutter's: the native side is a few Kotlin files.
   the bar fills up, and left out when there is no room for it; the bar stays the same size.
   Tap a category to open it, long press it to rename it, change its icon or remove it.
   **⋯ › Add category** adds one. Swipe sideways on the grid to move to the next or previous
-  category.
+  category: the pill slides along under your finger, flat, and each icon takes the accent
+  colour as the pill comes under it.
 - The drawer is drawn over your wallpaper and opens on the last category you used.
 - **Gesture support** (on by default): pull the drawer down to close it. Pull down at the top
   of a category, or on anything that doesn't scroll (the top bar, empty space, the category

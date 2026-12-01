@@ -820,6 +820,50 @@ void main() {
     expect((pill().center.dy - tester.getCenter(slots.at(8)).dy).abs(), lessThan(1));
   });
 
+  testWidgets('swiping between pages carries the bar\'s pill along with them, flat', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+    final slots = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategorySlot');
+    Rect pill() => tester.getRect(
+      find
+          .descendant(
+            of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Pill'),
+            matching: find.byType(IgnorePointer),
+          )
+          .first,
+    );
+    final flat = pill();
+    final first = tester.getCenter(slots.at(0)).dx, second = tester.getCenter(slots.at(1)).dx;
+    expect((flat.center.dx - first).abs(), lessThan(1));
+
+    final width = tester.getSize(find.byType(PageView)).width;
+    final finger = await tester.startGesture(tester.getCenter(find.byType(PageView)));
+    for (var i = 0; i < 12; i++) {
+      await finger.moveBy(Offset(-width * 0.6 / 12, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // Past half way: the next page is the open one, and the pill is where the pages are,
+    // between the two, and flat.
+    final pages = tester
+        .state<ScrollableState>(
+          find.descendant(of: find.byType(PageView), matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    final at = pages.pixels / width;
+    expect(at, inExclusiveRange(0.5, 1));
+    expect((pill().center.dx - first) / (second - first), closeTo(at, 0.01));
+    expect(pill().height, closeTo(flat.height, 0.5));
+    expect(store.lastCategory, store.categories[1].id);
+
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect((pill().center.dx - second).abs(), lessThan(1));
+    expect(pill().height, closeTo(flat.height, 0.5));
+  });
+
   testWidgets('category names show in the bar only when turned on', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));

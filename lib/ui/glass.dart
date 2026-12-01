@@ -59,8 +59,9 @@ class GlassBackdrop extends ChangeNotifier {
   /// fills: the glass finds where it is over the picture from it.
   final frame = GlobalKey(debugLabel: 'glass backdrop');
 
-  /// Tells the glass that it moved over the picture without being painted again (a page
-  /// sliding, the drawer pulled down: both move a layer already painted).
+  /// Tells the glass that it moved over the picture without being painted again (the drawer
+  /// pulled down moves a layer already painted). Glass that slides with what it is on, a
+  /// page between pages, is better painted again with it, with no layer of its own between.
   final moved = _Ping();
 
   /// The picture, blurred, at about one pixel per logical pixel; null without a picture, or
