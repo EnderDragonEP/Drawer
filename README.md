@@ -208,6 +208,27 @@ several launcher shapes and sizes. Colors and sizes are at the top of the script
 
 It uses the toolchain that `~/build.sh` sets up (`~/build.sh --setup`).
 
+## Rendering: keeping the glass fast and see-through
+
+Each of these was measured (see below); undoing one brings its cost back.
+
+- **Flutter draws in a transparent SurfaceView** (`getRenderMode()` in `MainActivity.kt`).
+  With a transparent background Flutter would use a TextureView, which Android draws into the
+  window again on every frame.
+- **The App page's glass shares one read of what is behind it** (`GlassBackdropGroup` in
+  `drawer_page.dart`). Every glass surface's own read ends the GPU's render pass and saves and
+  reloads the whole screen. Glass that overlaps other content, or is drawn over the page from
+  an overlay, should stay out of that group.
+- **No background sampling** (`enableBackgroundSampling: false` on the `GlassPage`). Impeller
+  already gives the glass what is behind it; sampling copied the whole picture again, for each
+  glass surface, on every frame that something moved.
+- **Never fade glass with a layer** (`Opacity`, `FadeTransition`, `AnimatedOpacity`): glass in
+  a fading layer sees only what is in the layer, so it goes flat grey and pops back when the
+  fade ends. Fade glass with `GlassMaterializeTransition` (`growGlass` in `popup.dart`), or
+  fade the whole page with the picture inside the same layer, as pulling the drawer down does.
+- **Best glass needs a picture of the wallpaper** (`Appearance.quality`): Best's glass paints
+  its body opaque, so over nothing (the real wallpaper is outside Flutter) it is a grey slab.
+
 ## Measuring performance (on a computer, with a phone or emulator over adb)
 
 ```
@@ -220,6 +241,7 @@ The test swipes between categories, opens the quick menu, pulls the drawer down 
 opens an icon's popup, first over the real wallpaper and then over a picture of one. The
 report gives each one's frame build and raster times, janky frames, and how many render
 passes and layers each frame took. Copy `build/*.timeline*.json` somewhere to compare a later
-run with it. On a phone's GPU each render pass reads and writes the whole screen, so fewer
+run with it. Add `--dart-define=PERF_GLASS=balanced` (or `best`, `fast`) to time that glass
+quality instead of the one in Settings. On a phone's GPU each render pass reads and writes the whole screen, so fewer
 passes is what makes glass cheaper there; an emulator's desktop GPU shows the passes but not
 their cost.

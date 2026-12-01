@@ -7,9 +7,13 @@
 // the window) and with one (the glass bends a picture drawn behind it). The driver writes
 // Flutter's timeline summary for each to build/<scenario>.timeline_summary.json, and
 // `dart run tool/perf_report.dart` prints them side by side.
+//
+// Add --dart-define=PERF_GLASS=balanced (or best, fast) to time that glass quality instead of
+// the one in Settings.
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:drawer/appearance.dart';
 import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/ui/sheets.dart';
@@ -26,15 +30,17 @@ void main() {
   testWidgets('App page frame times', (tester) async {
     final store = await startUp();
     final saved = store.appearance;
+    final level = GlassLevel.values.asNameMap()[const String.fromEnvironment('PERF_GLASS')];
+    final timed = level == null ? saved : saved.copyWith(level: level);
     await tester.pumpWidget(drawerRoot(store));
     await _settle(tester);
 
     try {
-      store.setAppearance(saved.withoutWallpaper());
+      store.setAppearance(timed.withoutWallpaper());
       await _settle(tester);
       await _scenarios(binding, tester, 'no_picture');
 
-      store.setAppearance(saved.withWallpaper(await _testWallpaper(), null, null));
+      store.setAppearance(timed.withWallpaper(await _testWallpaper(), null, null));
       await _settle(tester);
       await _scenarios(binding, tester, 'picture');
     } finally {
