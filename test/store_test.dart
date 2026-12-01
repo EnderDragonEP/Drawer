@@ -205,22 +205,26 @@ void main() {
     final store = DrawerStore(file: file)
       ..measureLight = (_) async {
         measured++;
-        return 0.5;
+        return [0.9, 0.5, 0.5, 0.02]; // light at the top, dark at the bottom
       };
     expect(store.darkWallpaper(Brightness.light), isNull); // no picture
     store.setAppearance(const Appearance().withWallpaper('/x/wallpaper_1.jpg', null, null));
     await Future<void>.delayed(Duration.zero);
-    expect(store.darkWallpaper(Brightness.light), isFalse);
-    expect(store.darkWallpaper(Brightness.dark), isTrue); // 0.5 dimmed
+    expect(store.darkWallpaper(Brightness.light), isFalse); // 0.48 on the whole
+    expect(store.darkWallpaper(Brightness.dark), isTrue); // dimmed
     store.setAppearance(store.appearance.copyWith(dimInDark: false));
     expect(store.darkWallpaper(Brightness.dark), isFalse);
     expect(measured, 1);
+    // Behind a part of the screen: the status bar at the top, icons at the bottom.
+    expect(store.darkWallpaper(Brightness.light, to: 0.05), isFalse);
+    expect(store.darkWallpaper(Brightness.light, from: 0.8), isTrue);
+    expect(store.darkWallpaper(Brightness.light, from: 0.3, to: 0.7), isFalse);
 
     // Kept for the next start.
     await file.writeAsString(jsonEncode(store.toJson()));
     final again = DrawerStore(file: file)..measureLight = (_) async => fail('measured again');
     await again.load();
-    expect(again.darkWallpaper(Brightness.light), isFalse);
+    expect(again.darkWallpaper(Brightness.light, from: 0.8), isTrue);
     await dir.delete(recursive: true);
   });
 

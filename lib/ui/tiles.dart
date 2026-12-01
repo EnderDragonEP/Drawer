@@ -391,3 +391,50 @@ class ItemGrid extends StatelessWidget {
     );
   }
 }
+
+/// Tells its [child] how dark the wallpaper is behind it, for the colour of text straight on
+/// the wallpaper (see [Palette.onWallpaper]): behind where the child is on the screen, as a
+/// wallpaper can be light at the top and dark at the bottom. Until it has been laid out, and
+/// while there is no picture, as the wallpaper as a whole.
+class WallpaperRegion extends StatefulWidget {
+  const WallpaperRegion({super.key, required this.store, required this.child});
+  final DrawerStore store;
+  final Widget child;
+
+  @override
+  State<WallpaperRegion> createState() => _WallpaperRegionState();
+}
+
+class _WallpaperRegionState extends State<WallpaperRegion> {
+  bool _measured = false;
+  bool? _dark;
+
+  /// Looks where the child is now, after the frame that laid it out.
+  void _measure(Duration _) {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final screen = MediaQuery.sizeOf(context).height;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final dark = widget.store.darkWallpaper(
+      Theme.of(context).brightness,
+      from: top / screen,
+      to: (top + box.size.height) / screen,
+    );
+    if (_measured && dark == _dark) return;
+    setState(() {
+      _measured = true;
+      _dark = dark;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The child may have moved or grown, or the picture changed, whenever this is built.
+    WidgetsBinding.instance.addPostFrameCallback(_measure);
+    return WallpaperTone(
+      dark: _measured ? _dark : widget.store.darkWallpaper(Theme.of(context).brightness),
+      child: widget.child,
+    );
+  }
+}
