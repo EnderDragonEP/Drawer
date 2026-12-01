@@ -79,6 +79,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
+    expect(find.text('Add category'), findsOneWidget);
     await tester.tap(find.text('By install time'));
     await tester.pumpAndSettle();
     expect(store.sort, SortMode.install);

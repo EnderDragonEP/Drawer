@@ -10,7 +10,7 @@ plugins: the native side is one Kotlin file.
 - **Grid:** the category's apps and folders. Icons stack from the bottom, near your thumb
   (this can be turned off).
 - **Category bar:** a column of category icons on the right (or left). Tap one to open it,
-  long press it to rename it, change its icon or remove it, and use **+** to add a category.
+  long press it to rename it, change its icon or remove it. **⋮ › Add category** adds one.
   Swipe sideways on the grid to move to the next or previous category.
 - The drawer is drawn over your wallpaper and opens on the last category you used.
 

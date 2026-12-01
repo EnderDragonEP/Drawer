@@ -436,7 +436,12 @@ class EditCategoriesPage extends StatelessWidget {
 // ---- The App page menu ---------------------------------------------------------------------
 
 /// The ⋮ menu: sorting, folders, categories, hidden apps and layout.
-Future<void> showDrawerMenu(BuildContext context, DrawerStore store, {required String? currentCategory}) {
+Future<void> showDrawerMenu(
+  BuildContext context,
+  DrawerStore store, {
+  required String? currentCategory,
+  required void Function(String id) openCategory,
+}) {
   final root = _stable(context);
   return _sheet(
     root,
@@ -460,6 +465,10 @@ Future<void> showDrawerMenu(BuildContext context, DrawerStore store, {required S
                 final f = store.createFolder(currentCategory);
                 openFolder(root, store, f.id);
               }),
+            _action(sheet, Icons.add_circle_outline, 'Add category', () async {
+              final id = await addCategory(root, store);
+              if (id != null) openCategory(id);
+            }),
             _action(sheet, Icons.category_outlined, 'Edit categories', () {
               Navigator.of(root)
                   .push(MaterialPageRoute<void>(builder: (_) => EditCategoriesPage(store: store)));

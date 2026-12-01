@@ -212,7 +212,8 @@ class _DrawerPageState extends State<DrawerPage> {
             color: Colors.white,
             tooltip: 'Menu',
             icon: const Icon(Icons.more_vert),
-            onPressed: () => showDrawerMenu(context, store, currentCategory: _current),
+            onPressed: () =>
+                showDrawerMenu(context, store, currentCategory: _current, openCategory: _openCategory),
           ),
           const SizedBox(width: 4),
         ],
@@ -309,18 +310,7 @@ class _CategoryBar extends StatelessWidget {
             constraints: BoxConstraints(minHeight: box.maxHeight - 16),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (final c in store.categories) _button(context, c),
-                IconButton(
-                  tooltip: 'Add category',
-                  color: Colors.white54,
-                  icon: const Icon(Icons.add),
-                  onPressed: () async {
-                    final id = await addCategory(context, store);
-                    if (id != null) onOpen(id);
-                  },
-                ),
-              ],
+              children: [for (final c in store.categories) _button(context, c)],
             ),
           ),
         ),
