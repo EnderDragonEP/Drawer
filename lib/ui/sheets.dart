@@ -923,6 +923,9 @@ Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async
   );
 }
 
+/// Forgets the versions known for a package (it was updated or removed).
+void forgetAppVersions(String package) => _AppVersionState.forget(package);
+
 /// The package name and version, under an app's name in its menu. The version is asked of
 /// Android when the menu opens.
 class _AppVersion extends StatefulWidget {
@@ -934,19 +937,33 @@ class _AppVersion extends StatefulWidget {
 }
 
 class _AppVersionState extends State<_AppVersion> {
-  late final Future<String?> _version = Native.appVersion(widget.app.component).catchError((_) => null);
+  /// Versions asked of Android, by app: asked once, so the popup drawn while the finger is
+  /// down and the one that takes over share it, and the second shows it at once.
+  static final _asked = <String, Future<String?>>{};
+  static final _known = <String, String?>{};
+
+  static void forget(String package) {
+    _asked.removeWhere((k, _) => k.startsWith('$package/'));
+    _known.removeWhere((k, _) => k.startsWith('$package/'));
+  }
+
+  late final Future<String?> _version = _asked[widget.app.component] ??= Native.appVersion(
+    widget.app.component,
+  ).catchError((_) => null).then((v) => _known[widget.app.component] = v);
 
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54);
     return FutureBuilder<String?>(
       future: _version,
+      initialData: _known[widget.app.component],
       builder: (context, snap) {
         final version = snap.data;
+        // One line, so the popup's height does not change when the version comes in.
         return Text(
           version == null ? widget.app.package : '${widget.app.package}  ·  $version',
           style: style,
-          maxLines: 2,
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
         );
       },

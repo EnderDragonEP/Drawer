@@ -110,7 +110,10 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     _sendLook();
     _loadApps();
     _changes = Native.packageChanges.listen((package) {
-      if (package != null) IconCache.instance.forget(package);
+      if (package != null) {
+        IconCache.instance.forget(package);
+        forgetAppVersions(package);
+      }
       // Installing sends several broadcasts in a row; reload once.
       _reload?.cancel();
       _reload = Timer(const Duration(milliseconds: 500), _loadApps);

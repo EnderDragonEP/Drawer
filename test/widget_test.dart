@@ -3,6 +3,7 @@ import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:drawer/ui/folder_view.dart';
+import 'package:drawer/ui/popup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -256,9 +257,27 @@ void main() {
       find.ancestor(of: find.text('Move to category'), matching: find.byType(Material)).first,
     );
     final tile = tester.getRect(find.text('WhatsApp').first);
-    expect(card.width, lessThanOrEqualTo(280));
+    expect(card.width, popupWidth);
     expect(card.bottom, lessThanOrEqualTo(tile.top)); // above it
     expect(tile.top - card.bottom, lessThan(80));
+  });
+
+  testWidgets('the long press popup keeps its size while its content comes in', (tester) async {
+    await tester.pumpWidget(DrawerApp(store: DrawerStore()));
+    await tester.pumpAndSettle();
+    Size card() => tester.getSize(
+      find.ancestor(of: find.text('Move to category'), matching: find.byType(Material)).first,
+    );
+    final hold = await tester.startGesture(tester.getCenter(find.text('WhatsApp')));
+    await tester.pump(const Duration(milliseconds: 600)); // long press: the popup drawn while held
+    await tester.pump();
+    final held = card();
+    await hold.up(); // the real popup takes over
+    await tester.pump();
+    expect(card(), held);
+    await tester.pumpAndSettle(); // the version has come in
+    expect(card(), held);
+    expect(held.width, popupWidth);
   });
 
   testWidgets('the long press menu opens while the finger is down; dragging closes it', (tester) async {

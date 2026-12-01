@@ -86,6 +86,9 @@ class MenuHold {
 
 const _barrier = Color(0x33000000);
 
+/// The popup's width (narrower on a screen that cannot fit it).
+const popupWidth = 264.0;
+
 /// The scale/fade origin: the anchor's centre, as an alignment of the whole screen.
 Alignment _origin(Rect anchor, Size screen) => Alignment(
   (anchor.center.dx / screen.width * 2 - 1).clamp(-1.0, 1.0),
@@ -214,7 +217,7 @@ class _PopupLayout extends SingleChildLayoutDelegate {
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints.loose(
     Size(
-      min(280, constraints.maxWidth - 2 * _margin),
+      min(popupWidth, constraints.maxWidth - 2 * _margin),
       max(0.0, constraints.maxHeight - insets.vertical - 2 * _margin),
     ),
   );
@@ -247,14 +250,13 @@ class _PopupCard extends StatelessWidget {
       elevation: 8,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
-        child: IntrinsicWidth(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-            ),
+      // A fixed width: sizing it to its content made it resize as the content came in.
+      child: SizedBox(
+        width: popupWidth,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
           ),
         ),
       ),
