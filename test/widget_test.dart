@@ -1,13 +1,17 @@
-import 'package:drawer/look.dart';
+import 'package:drawer/appearance.dart';
 import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:drawer/ui/folder_view.dart';
 import 'package:drawer/ui/popup.dart';
+import 'package:drawer/ui/settings_page.dart';
+import 'package:drawer/ui/sheets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 Map<String, Object> app(String package, String label) => {
   'component': '$package/.Main',
@@ -15,6 +19,25 @@ Map<String, Object> app(String package, String label) => {
   'label': label,
   'category': -1,
 };
+
+/// The app as main() runs it, with Liquid Glass following its light or dark theme.
+Widget drawer(DrawerStore store) => LiquidGlassWidgets.wrap(
+  brightnessResolver: Theme.maybeBrightnessOf,
+  child: DrawerApp(store: store),
+);
+
+/// Scrolls the Settings page on top until [f] is on screen.
+Future<void> reveal(WidgetTester tester, Finder f) async {
+  final page = find.descendant(of: find.byType(SettingsScaffold), matching: find.byType(Scrollable)).first;
+  await tester.scrollUntilVisible(f, 200, scrollable: page);
+  await tester.pumpAndSettle();
+}
+
+/// Taps the glass back button of the page on top.
+Future<void> back(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Back').last);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   final launched = <String>[];
@@ -47,8 +70,8 @@ void main() {
         case 'launch':
           launched.add((call.arguments as Map)['component'] as String);
           return true;
-        case 'pickBlurPicture':
-          return '/data/drawer/blur_1.png';
+        case 'pickWallpaperPicture':
+          return {'wallpaper': '/data/drawer/wallpaper_1.jpg', 'blurred': '/data/drawer/blur_1.png'};
         case 'blurPicture':
           blurAmounts.add((call.arguments as Map)['amount'] as int);
           return '/data/drawer/blur_2.png';
@@ -78,7 +101,7 @@ void main() {
 
   testWidgets('shows a category, switches with the bar, launches, searches', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
 
     // Icons are asked for in dp; Android picks the pixels (Flutter reads 1.0 at start).
@@ -108,9 +131,9 @@ void main() {
     expect(store.lastCategory, 'utility');
 
     // Search.
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.byIcon(CupertinoIcons.search));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'chr');
+    await tester.enterText(find.byType(EditableText), 'chr');
     await tester.pumpAndSettle();
     expect(find.text('Chrome'), findsOneWidget);
     expect(find.text('Termux'), findsNothing);
@@ -118,7 +141,7 @@ void main() {
 
   testWidgets('search by index shows the apps under a letter, from every category', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
@@ -136,7 +159,7 @@ void main() {
     expect(title.top, greaterThan(300));
     expect(app.top - title.bottom, lessThan(90));
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
     await tester.pumpAndSettle();
     expect(find.text('Communication'), findsOneWidget);
     expect(find.text('WhatsApp'), findsOneWidget);
@@ -148,7 +171,7 @@ void main() {
 
   testWidgets('Move icons down puts a short category at the bottom', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     expect(store.moveIconsDown, isTrue);
     final down = tester.getTopLeft(find.text('WhatsApp')).dy;
@@ -161,7 +184,7 @@ void main() {
 
   testWidgets('Stack apps from bottom puts the first row at the bottom', (tester) async {
     final store = DrawerStore()..columns = 3;
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     store.setApps([
       for (var i = 0; i < 5; i++)
@@ -196,7 +219,7 @@ void main() {
 
     Future<DrawerStore> open(WidgetTester tester) async {
       final store = DrawerStore();
-      await tester.pumpWidget(DrawerApp(store: store));
+      await tester.pumpWidget(drawer(store));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 5)); // let the first-run message go
       await tester.pumpAndSettle();
@@ -255,7 +278,7 @@ void main() {
   });
 
   testWidgets('the long press menu shows the package name and version', (tester) async {
-    await tester.pumpWidget(DrawerApp(store: DrawerStore()));
+    await tester.pumpWidget(drawer(DrawerStore()));
     await tester.pumpAndSettle();
     await tester.longPress(find.text('WhatsApp'));
     await tester.pumpAndSettle();
@@ -267,7 +290,7 @@ void main() {
     expect(find.byTooltip('App info'), findsOneWidget);
 
     // A small popup next to the icon, as in Smart Launcher, not a bottom sheet.
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(SheetBody), findsNothing);
     final card = tester.getRect(
       find.ancestor(of: find.text('Move to category'), matching: find.byType(Material)).first,
     );
@@ -278,7 +301,7 @@ void main() {
   });
 
   testWidgets('the long press popup keeps its size while its content comes in', (tester) async {
-    await tester.pumpWidget(DrawerApp(store: DrawerStore()));
+    await tester.pumpWidget(drawer(DrawerStore()));
     await tester.pumpAndSettle();
     Size card() => tester.getSize(
       find.ancestor(of: find.text('Move to category'), matching: find.byType(Material)).first,
@@ -297,7 +320,7 @@ void main() {
 
   testWidgets('the long press menu opens while the finger is down; dragging closes it', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
@@ -329,29 +352,30 @@ void main() {
 
   testWidgets('Settings in the menu holds the layout options', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Right'));
     await tester.pumpAndSettle();
     expect(store.barPosition, BarPosition.right);
-    await tester.ensureVisible(find.text('Gesture support'));
+    final page = find.descendant(of: find.byType(SettingsScaffold), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Gesture support'), 300, scrollable: page);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gesture support'));
     await tester.pumpAndSettle();
     expect(store.gestures, isFalse);
-    await tester.ensureVisible(find.text('Import from Smart Launcher'));
+    await tester.scrollUntilVisible(find.text('Import from Smart Launcher'), 300, scrollable: page);
     expect(find.text('Import from Smart Launcher'), findsOneWidget);
   });
 
   testWidgets('Add folder in the menu opens a new, empty folder', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add folder'));
     await tester.pumpAndSettle();
@@ -368,18 +392,17 @@ void main() {
 
     await tester.tap(add);
     await tester.pumpAndSettle();
-    // Search the list, tick a result, close the search, tick another: both stay ticked.
-    final picker = find.byType(AlertDialog);
-    await tester.tap(find.descendant(of: picker, matching: find.byIcon(Icons.search)));
+    // Search the list, tick a result, clear the search, tick another: both stay ticked.
+    final search = find.descendant(of: find.byType(GlassSearchBar), matching: find.byType(EditableText));
+    await tester.enterText(search, 'fire');
     await tester.pumpAndSettle();
-    await tester.enterText(find.descendant(of: picker, matching: find.byType(TextField)), 'fire');
+    expect(find.text('Chrome'), findsNothing);
+    await tester.tap(find.text('Firefox'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: picker, matching: find.text('Chrome')), findsNothing);
-    await tester.tap(find.descendant(of: picker, matching: find.text('Firefox')));
+    expect(find.text('Add 1'), findsOneWidget);
+    await tester.enterText(search, '');
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: picker, matching: find.byIcon(Icons.close)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: picker, matching: find.text('Chrome')));
+    await tester.tap(find.text('Chrome'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add 2'));
     await tester.pumpAndSettle();
@@ -389,7 +412,7 @@ void main() {
 
   testWidgets('scrolling a category moves the painted grid without painting it again', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     store.setApps([
       for (var i = 0; i < 80; i++)
@@ -398,7 +421,7 @@ void main() {
     await tester.pumpAndSettle();
     // No blurred label shadows: Impeller would blur them again on every frame.
     final label = tester.widget<Text>(find.text('Chat 1'));
-    expect(label.style!.shadows!.every((s) => s.blurRadius == 0), isTrue);
+    expect((label.style!.shadows ?? const <Shadow>[]).every((s) => s.blurRadius == 0), isTrue);
 
     final grid = tester.renderObject<RenderRepaintBoundary>(
       find.ancestor(of: find.text('Chat 1'), matching: find.byType(RepaintBoundary)).first,
@@ -418,7 +441,7 @@ void main() {
     final store = DrawerStore()..sort = SortMode.color;
     List<String> internet() => [for (final i in store.items('internet')) i.label];
 
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     expect(internet(), ['Firefox', 'Chrome']); // by colour before any icon has loaded
     await tester.pumpAndSettle();
     expect(iconsAsked, containsAll(iconColors.keys)); // every icon is loaded in the background
@@ -427,7 +450,7 @@ void main() {
 
   testWidgets('tapping the title opens the quick menu', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Communication'));
     await tester.pumpAndSettle();
@@ -452,7 +475,7 @@ void main() {
 
   testWidgets('a folder opens next to its icon, or in the middle with Center folders', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
@@ -481,7 +504,7 @@ void main() {
 
   testWidgets('the title bar sits right above the list and follows its height', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     double gap() =>
         tester.getTopLeft(find.text('WhatsApp')).dy - tester.getBottomLeft(find.text('Communication')).dy;
@@ -515,44 +538,62 @@ void main() {
     expect(gap(), lessThan(90));
   });
 
-  testWidgets('Theme: a style preset reaches Android, and dark text the labels', (tester) async {
+  testWidgets('Appearance: Dark, Tinted glass and the glass quality reach the App page', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
-    expect(windowLooks.last, {'background': const Look().background});
+    // Automatic, and the test's system is light: Android tones the wallpaper down for light.
+    expect(store.appearance.mode, AppearanceMode.automatic);
+    expect(windowLooks.last, {'background': const Appearance().windowColor(Brightness.light)});
+    expect(tester.widget<Text>(find.text('WhatsApp')).style!.color, const Color(0xFF000000));
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Frosted glass'));
-    await tester.pumpAndSettle();
-    final frosted = Look.presets['Frosted glass']!;
-    expect(store.look.matches(frosted), isTrue);
-    expect(windowLooks.last, {'background': frosted.background});
-
-    await tester.drag(find.text('Accent color'), const Offset(0, -400)); // scroll the sheet
+    await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
-    expect(store.look.darkText, isTrue);
-    expect(tester.widget<Text>(find.text('WhatsApp')).style!.color, store.look.text);
+    expect(store.appearance.mode, AppearanceMode.dark);
+    expect(find.text('Automatic'), findsOneWidget);
+    await reveal(tester, find.text('Tinted'));
+    await tester.tap(find.text('Tinted'));
+    await tester.pumpAndSettle();
+    expect(store.appearance.glass, GlassLook.tinted);
+    await reveal(tester, find.text('Fast'));
+    await tester.tap(find.text('Fast'));
+    await tester.pumpAndSettle();
+    expect(store.appearance.level, GlassLevel.fast);
+    // The glass theme the app's widgets get.
+    final theme = GlassTheme.of(tester.element(find.text('Fast')));
+    expect(theme.data.dark.quality, GlassQuality.minimal);
+
+    // Back on the App page: white labels, and Android tones the wallpaper down for dark.
+    await back(tester);
+    await back(tester);
+    expect(windowLooks.last, {'background': const Appearance().windowColor(Brightness.dark)});
+    expect(tester.widget<Text>(find.text('WhatsApp')).style!.color, CupertinoColors.white);
+
+    // Automatic again: follows the system.
+    store.setAppearance(store.appearance.copyWith(mode: AppearanceMode.automatic));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text('WhatsApp')).style!.color, const Color(0xFF000000));
   });
 
   testWidgets('choosing an icon pack loads the icons again from it', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     expect(iconPacksAsked.toSet(), {null}); // the apps' own icons
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Icon pack'));
     await tester.pumpAndSettle();
+    expect(find.text('Icon Pack Studio'), findsOneWidget);
     expect(find.text('System icons'), findsOneWidget);
     iconPacksAsked.clear();
     await tester.tap(find.text('Icon Pack Studio'));
@@ -564,49 +605,60 @@ void main() {
     store.setIconPack(null);
   });
 
-  testWidgets('Blur: a chosen picture of the wallpaper, blurred, goes behind the drawer', (tester) async {
+  testWidgets('Wallpaper: a chosen picture goes behind the glass, blurred when asked', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     Finder picture(String path) => find.byWidgetPredicate(
       (w) => w is Image && w.image is FileImage && (w.image as FileImage).file.path == path,
     );
+    expect(find.byType(Image), findsNothing); // the real wallpaper shows: nothing is drawn
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme'));
+    await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
-    await tester.drag(find.text('Accent color'), const Offset(0, -300)); // scroll the sheet
-    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Choose'));
     await tester.tap(find.text('Choose'));
     await tester.pumpAndSettle();
-    expect(store.look.blurImage, '/data/drawer/blur_1.png');
-    expect(store.look.blur, isTrue);
-    expect(picture('/data/drawer/blur_1.png'), findsOneWidget);
+    expect(store.appearance.wallpaper, '/data/drawer/wallpaper_1.jpg');
+    expect(store.appearance.blurredWallpaper, '/data/drawer/blur_1.png');
+    expect(store.appearance.blur, isFalse);
+    expect(find.text('Change'), findsOneWidget);
 
-    // Stronger: Android blurs the kept picture again, into a new file.
-    final strength = find.descendant(
-      of: find.ancestor(of: find.text('Strength'), matching: find.byType(Row)).first,
-      matching: find.byType(Slider),
-    );
-    await tester.ensureVisible(strength);
+    // Blur on, then stronger: Android blurs the kept picture again, into a new file.
+    await reveal(tester, find.text('Blur'));
+    await tester.tap(find.text('Blur'));
     await tester.pumpAndSettle();
+    expect(store.appearance.blur, isTrue);
+    final strength = find.byType(GlassSlider);
+    await reveal(tester, strength);
     await tester.drag(strength, const Offset(60, 0));
     await tester.pumpAndSettle();
     expect(blurAmounts, isNotEmpty);
-    expect(store.look.blurImage, '/data/drawer/blur_2.png');
-    expect(picture('/data/drawer/blur_2.png'), findsOneWidget);
+    expect(store.appearance.blurAmount, blurAmounts.last);
+    expect(store.appearance.blurredWallpaper, '/data/drawer/blur_2.png');
 
-    store.setLook(store.look.copyWith(blur: false));
+    // Behind the App page: the blurred picture, then the sharp one with Blur off.
+    await back(tester);
+    await back(tester);
+    expect(picture('/data/drawer/blur_2.png'), findsOneWidget);
+    store.setAppearance(store.appearance.copyWith(blur: false));
     await tester.pumpAndSettle();
     expect(picture('/data/drawer/blur_2.png'), findsNothing);
+    expect(picture('/data/drawer/wallpaper_1.jpg'), findsOneWidget);
+
+    // Removed: the real wallpaper again.
+    store.setAppearance(store.appearance.withoutWallpaper());
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     expect(find.text('Utilities'), findsNothing); // on Communication, labels off
     store.setCategoryLabels(true);
@@ -615,15 +667,19 @@ void main() {
   });
 
   testWidgets('menu changes sorting and opens category editing', (tester) async {
+    // A phone's screen (1080 x 2340 pixels).
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
     final store = DrawerStore();
-    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
     expect(find.text('Add category'), findsOneWidget);
     // Add folder and Add category come first, side by side.
-    final sorting = tester.getTopLeft(find.text('Sorting')).dy;
+    final sorting = tester.getTopLeft(find.text('SORTING')).dy;
     final addFolder = tester.getTopLeft(find.text('Add folder'));
     final addCategory = tester.getTopLeft(find.text('Add category'));
     expect(addFolder.dy, lessThan(sorting));
@@ -635,12 +691,112 @@ void main() {
     // Compact: the layout options are in Settings, not here.
     expect(find.text('Gesture support'), findsNothing);
     expect(find.text('Import from Smart Launcher'), findsNothing);
-    // About 410 dp: under half a phone screen (it was capped at 80% before, and scrolled).
-    expect(tester.getSize(find.byType(BottomSheet)).height, lessThan(420));
+    // Under half the screen, and at its bottom, within reach of the thumb.
+    final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final sheet = tester.getRect(find.byType(SheetBody));
+    expect(sheet.height, lessThan(screen / 2));
+    expect(sheet.bottom, greaterThan(screen - 40));
 
     await tester.tap(find.text('Edit categories'));
     await tester.pumpAndSettle();
-    expect(find.text('Add category'), findsOneWidget);
+    expect(find.text('Edit categories'), findsOneWidget); // the page's title
+    expect(find.bySemanticsLabel('Add category'), findsOneWidget);
     expect(find.text('Utilities'), findsOneWidget);
+  });
+
+  testWidgets('hiding an app from its popup, then bringing it back from Hidden apps', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide'));
+    await tester.pumpAndSettle();
+    expect(store.hiddenApps.map((a) => a.label), ['WhatsApp']);
+    expect(find.text('WhatsApp'), findsNothing);
+    // A glass toast, at the top.
+    final message = find.text('WhatsApp is hidden. Menu › Hidden apps brings it back.');
+    expect(message, findsOneWidget);
+    expect(tester.getTopLeft(message).dy, lessThan(200));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(message, findsNothing);
+
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hidden apps'));
+    await tester.pumpAndSettle();
+    expect(find.text('WhatsApp'), findsOneWidget);
+    await tester.tap(find.text('Make visible'));
+    await tester.pumpAndSettle();
+    expect(store.hiddenApps, isEmpty);
+    expect(find.text("You didn't hide any icon yet"), findsOneWidget);
+  });
+
+  testWidgets('renaming a folder in a glass dialog', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    final folder = store.createFolder('phone', name: 'Chats', apps: ['com.whatsapp/.Main']);
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Chats'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 apps'), findsOneWidget);
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDialog), findsOneWidget);
+    expect(find.text('Folder name'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(of: find.byType(GlassDialog), matching: find.byType(EditableText)),
+      'Talk',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(store.folders[folder.id]!.name, 'Talk');
+    expect(find.byType(GlassDialog), findsNothing);
+    expect(find.text('Talk'), findsOneWidget);
+
+    // Cancel keeps the name.
+    await tester.longPress(find.text('Talk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(store.folders[folder.id]!.name, 'Talk');
+  });
+
+  testWidgets('removing an empty category asks first, in a glass dialog', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    final id = store.addCategory(label: 'Empty').id;
+    final before = store.categories.length;
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit categories'));
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Empty'));
+    await tester.tap(find.text('Empty'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 items'), findsWidgets);
+    await tester.tap(find.text('Remove "Empty" category'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove "Empty" category?'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(store.category(id), isNull);
+    expect(store.categories.length, before - 1);
+    expect(find.text('Empty'), findsNothing);
   });
 }

@@ -1,0 +1,760 @@
+import 'dart:io';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import '../appearance.dart';
+import '../categories.dart';
+import '../native.dart';
+import '../store.dart';
+import 'sheets.dart';
+
+/// Opens Settings: pages as iOS's Settings app.
+Future<void> openSettings(BuildContext context, DrawerStore store) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsPage(store: store)));
+
+/// A page of settings, as in iOS: a glass back button, a large title, and grouped lists on
+/// the grouped background.
+class SettingsScaffold extends StatelessWidget {
+  const SettingsScaffold({super.key, required this.title, required this.children, this.action});
+  final String title;
+  final List<Widget> children;
+
+  /// A button at the top right.
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final media = MediaQuery.of(context);
+    // iOS's grouped background.
+    final background = palette.dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: background,
+        body: Stack(
+          children: [
+            ListView(
+              padding: EdgeInsets.fromLTRB(16, media.padding.top + 56, 16, media.padding.bottom + 32),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+                ...children,
+              ],
+            ),
+            // As iOS's scroll edge: what scrolls up fades out under the buttons.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: media.padding.top + 64,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        background,
+                        background.withValues(alpha: 0.85),
+                        background.withValues(alpha: 0),
+                      ],
+                      stops: const [0, 0.6, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // The buttons stay in place, floating over the page, as on iOS.
+            Positioned(
+              left: 16,
+              right: 16,
+              top: media.padding.top + 6,
+              child: Row(
+                children: [
+                  GlassIconButton(
+                    semanticLabel: 'Back',
+                    icon: Icon(CupertinoIcons.chevron_back, color: palette.text),
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                  const Spacer(),
+                  ?action,
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A setting's icon, as iOS's: a white symbol on a coloured rounded square.
+Widget settingIcon(IconData icon, Color color) => Container(
+  width: 30,
+  height: 30,
+  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+  child: Icon(icon, color: CupertinoColors.white, size: 19),
+);
+
+/// A row that opens another page.
+Widget _link(Widget icon, String title, String? value, VoidCallback onTap) => Builder(
+  builder: (context) => GlassListTile(
+    leading: icon,
+    title: Text(title),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (value != null)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Palette.of(context).dim, fontSize: 16),
+            ),
+          ),
+        const SizedBox(width: 6),
+        GlassListTile.chevron,
+      ],
+    ),
+    onTap: onTap,
+  ),
+);
+
+/// A setting turned on and off with a switch; tapping the row flips it too.
+Widget toggle(String title, bool value, ValueChanged<bool>? onChanged, {String? description, Widget? icon}) =>
+    GlassListTile(
+      leading: icon,
+      title: Text(title),
+      subtitle: description == null ? null : Text(description),
+      trailing: GlassSwitch(value: value, onChanged: onChanged, semanticLabel: title),
+      onTap: onChanged == null ? null : () => onChanged(!value),
+    );
+
+/// A setting with a few choices, as a segmented control under its title.
+Widget _choice<T extends Enum>(
+  String title,
+  List<T> values,
+  String Function(T) label,
+  T selected,
+  ValueChanged<T> onSelected, {
+  Widget? icon,
+}) => Builder(
+  builder: (context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            if (icon != null) ...[icon, const SizedBox(width: 16)],
+            Text(title, style: TextStyle(fontSize: 17, color: Palette.of(context).text)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        GlassSegmentedControl(
+          segments: [for (final v in values) GlassSegment(label: label(v))],
+          selectedIndex: values.indexOf(selected),
+          onSegmentSelected: (i) => onSelected(values[i]),
+        ),
+      ],
+    ),
+  ),
+);
+
+// ---- Settings ------------------------------------------------------------------------------
+
+/// ⋯ › Settings: how the App page looks and behaves.
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key, required this.store});
+  final DrawerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => SettingsScaffold(
+        title: 'Settings',
+        children: [
+          section([
+            _link(
+              settingIcon(CupertinoIcons.circle_lefthalf_fill, CupertinoColors.systemBlue),
+              'Appearance',
+              store.appearance.mode.label,
+              () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => AppearancePage(store: store))),
+            ),
+            _link(
+              settingIcon(CupertinoIcons.square_grid_2x2_fill, CupertinoColors.systemPurple),
+              'Icon pack',
+              store.iconPack == null ? 'System icons' : store.iconPackLabel ?? store.iconPack!,
+              () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => IconPackPage(store: store))),
+            ),
+          ]),
+          section(header: 'Layout', [
+            GlassListTile(
+              leading: settingIcon(CupertinoIcons.square_grid_3x2_fill, CupertinoColors.systemIndigo),
+              title: const Text('Columns'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${store.columns}', style: TextStyle(fontSize: 17, color: Palette.of(context).dim)),
+                  const SizedBox(width: 12),
+                  GlassStepper(
+                    value: store.columns.toDouble(),
+                    min: 3,
+                    max: 7,
+                    onChanged: (v) => store.setColumns(v.round()),
+                  ),
+                ],
+              ),
+            ),
+            _choice(
+              'Category bar position',
+              BarPosition.values,
+              (p) => p.label,
+              store.barPosition,
+              store.setBarPosition,
+              icon: settingIcon(CupertinoIcons.sidebar_left, CupertinoColors.systemTeal),
+            ),
+            toggle(
+              'Stack apps from bottom',
+              store.stackFromBottom,
+              store.setStackFromBottom,
+              description: 'The first apps are in the bottom row, and the rows fill upwards',
+              icon: settingIcon(CupertinoIcons.arrow_down_to_line, CupertinoColors.systemGreen),
+            ),
+            toggle(
+              'Move icons down',
+              store.moveIconsDown,
+              store.setMoveIconsDown,
+              description: 'Brings the icons closer to your thumb to reach them more easily',
+              icon: settingIcon(CupertinoIcons.arrow_down_circle_fill, CupertinoColors.systemOrange),
+            ),
+            toggle(
+              'Title bar above the app list',
+              store.titleAboveList,
+              store.setTitleAboveList,
+              description: 'The title moves with the list; off, it stays at the top of the screen',
+              icon: settingIcon(CupertinoIcons.textformat, CupertinoColors.systemPink),
+            ),
+            toggle(
+              'Icon labels',
+              store.showLabels,
+              store.setShowLabels,
+              description: "Show each app's name under its icon",
+              icon: settingIcon(CupertinoIcons.tag_fill, CupertinoColors.systemRed),
+            ),
+            toggle(
+              'Categories label',
+              store.categoryLabels,
+              store.setCategoryLabels,
+              description: "Show the category's name under its icon",
+              icon: settingIcon(CupertinoIcons.text_badge_checkmark, CupertinoColors.systemYellow),
+            ),
+            toggle(
+              'Center folders',
+              store.centerFolders,
+              store.setCenterFolders,
+              description: 'Folders open in the middle of the screen instead of next to their icon',
+              icon: settingIcon(CupertinoIcons.folder_fill, CupertinoColors.systemBlue),
+            ),
+          ]),
+          section(header: 'Gestures', [
+            toggle(
+              'Search apps by index',
+              store.searchByIndex,
+              store.setSearchByIndex,
+              description: 'Slide along the A to Z strip to find apps by their first letter',
+              icon: settingIcon(CupertinoIcons.textformat_abc, CupertinoColors.systemGrey),
+            ),
+            toggle(
+              'Gesture support',
+              store.gestures,
+              store.setGestures,
+              description: 'Pull the drawer down to close it',
+              icon: settingIcon(CupertinoIcons.hand_draw_fill, CupertinoColors.systemGreen),
+            ),
+          ]),
+          section(header: 'Smart Launcher', [
+            _link(
+              settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemOrange),
+              'Import from Smart Launcher',
+              null,
+              () => importFromSmartLauncher(Navigator.of(context).context, store),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+// ---- Appearance ----------------------------------------------------------------------------
+
+/// Settings › Appearance, as iOS's Display & Brightness: light or dark, the Liquid Glass
+/// look, the picture of the wallpaper behind the glass, and how much work the glass does.
+class AppearancePage extends StatelessWidget {
+  const AppearancePage({super.key, required this.store});
+  final DrawerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final a = store.appearance;
+        void set(Appearance v) => store.setAppearance(v);
+        final system = MediaQuery.platformBrightnessOf(context);
+        final shown = switch (a.mode) {
+          AppearanceMode.light => Brightness.light,
+          AppearanceMode.dark => Brightness.dark,
+          AppearanceMode.automatic => system,
+        };
+        return SettingsScaffold(
+          title: 'Appearance',
+          children: [
+            section(header: 'Appearance', [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _Preview(
+                      label: 'Light',
+                      brightness: Brightness.light,
+                      appearance: a,
+                      selected: shown == Brightness.light,
+                      onTap: () => set(a.copyWith(mode: AppearanceMode.light)),
+                    ),
+                    _Preview(
+                      label: 'Dark',
+                      brightness: Brightness.dark,
+                      appearance: a,
+                      selected: shown == Brightness.dark,
+                      onTap: () => set(a.copyWith(mode: AppearanceMode.dark)),
+                    ),
+                  ],
+                ),
+              ),
+              toggle(
+                'Automatic',
+                a.mode == AppearanceMode.automatic,
+                (on) => set(
+                  a.copyWith(
+                    mode: on
+                        ? AppearanceMode.automatic
+                        : system == Brightness.dark
+                        ? AppearanceMode.dark
+                        : AppearanceMode.light,
+                  ),
+                ),
+                description: 'Light or dark as the rest of your phone',
+              ),
+            ]),
+            section(
+              header: 'Liquid Glass',
+              footer:
+                  'Clear glass lets more of the wallpaper through. Tinted glass is more opaque, '
+                  'so text and icons stand out more.',
+              [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (final g in GlassLook.values)
+                        _Preview(
+                          label: g.label,
+                          brightness: shown,
+                          appearance: a.copyWith(glass: g),
+                          selected: a.glass == g,
+                          onTap: () => set(a.copyWith(glass: g)),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            section(
+              header: 'Wallpaper',
+              footer:
+                  'The glass bends and blurs a picture of your wallpaper: Android does not let '
+                  'apps see the wallpaper itself.',
+              [
+                _WallpaperRow(store: store),
+                toggle(
+                  'Blur',
+                  a.blur && a.blurredWallpaper != null,
+                  a.wallpaper == null ? null : (v) => set(a.copyWith(blur: v)),
+                  description: 'A blurred picture of your wallpaper behind the drawer',
+                ),
+                if (a.wallpaper != null && a.blur) _BlurStrength(store: store),
+                toggle('Dark Appearance Dims Wallpaper', a.dimInDark, (v) => set(a.copyWith(dimInDark: v))),
+              ],
+            ),
+            section(
+              header: 'Glass quality',
+              footer:
+                  'Best is the full Liquid Glass, with light bending at its edges. Balanced and '
+                  'Fast are lighter glass, for a smoother drawer on slower phones.',
+              [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: GlassSegmentedControl(
+                    segments: [for (final l in GlassLevel.values) GlassSegment(label: l.label)],
+                    selectedIndex: a.level.index,
+                    onSegmentSelected: (i) => set(a.copyWith(level: GlassLevel.values[i])),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A small picture of the App page in one appearance, with its name and a tick circle under
+/// it, as iOS's Light and Dark choices.
+class _Preview extends StatelessWidget {
+  const _Preview({
+    required this.label,
+    required this.brightness,
+    required this.appearance,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Brightness brightness;
+  final Appearance appearance;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final dark = brightness == Brightness.dark;
+    final tinted = appearance.glass == GlassLook.tinted;
+    final glass = dark ? Color(tinted ? 0xD91C1C1E : 0x4D1C1C1E) : Color(tinted ? 0xE6F8F8F8 : 0x59FFFFFF);
+    final ink = dark ? CupertinoColors.white : const Color(0xFF000000);
+    final picture = appearance.background;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Column(
+          children: [
+            Container(
+              width: 84,
+              height: 168,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: palette.text.withValues(alpha: 0.15)),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (picture != null)
+                    Image.file(File(picture), fit: BoxFit.cover, cacheWidth: 200)
+                  else
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: dark
+                              ? const [Color(0xFF1B2A6B), Color(0xFF5B2A86), Color(0xFF0E0E1A)]
+                              : const [Color(0xFF8EC5FC), Color(0xFFE0C3FC), Color(0xFFFDE2C8)],
+                        ),
+                      ),
+                    ),
+                  ColoredBox(color: appearance.pictureOverlay(brightness)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(width: 34, height: 6, color: ink.withValues(alpha: 0.85)),
+                        const SizedBox(height: 10),
+                        Expanded(
+                          child: GridView.count(
+                            crossAxisCount: 4,
+                            mainAxisSpacing: 5,
+                            crossAxisSpacing: 5,
+                            physics: const NeverScrollableScrollPhysics(),
+                            children: [
+                              for (var i = 0; i < 16; i++)
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: ink.withValues(alpha: 0.55),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        // The category bar, as glass.
+                        Container(
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: glass,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: CupertinoColors.white.withValues(alpha: 0.35),
+                              width: 0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(label, style: TextStyle(fontSize: 15, color: palette.text)),
+            const SizedBox(height: 6),
+            Icon(
+              selected ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+              color: selected ? palette.accent : palette.dim,
+              size: 24,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The picture of the wallpaper: a thumbnail, and a button to choose (or change) it.
+class _WallpaperRow extends StatelessWidget {
+  const _WallpaperRow({required this.store});
+  final DrawerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final a = store.appearance;
+    final path = a.wallpaper;
+    return GlassListTile(
+      leading: Container(
+        width: 30,
+        height: 52,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: palette.wash, borderRadius: BorderRadius.circular(6)),
+        child: path == null
+            ? Icon(CupertinoIcons.photo, size: 18, color: palette.dim)
+            : Image.file(File(path), fit: BoxFit.cover, cacheWidth: 90),
+      ),
+      title: const Text('Wallpaper picture'),
+      subtitle: Text(
+        path == null
+            ? 'Take a screenshot of your home screen (or use your wallpaper image), then choose it'
+            : 'Choose another picture when your wallpaper changes',
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (path != null)
+            IconButton(
+              tooltip: 'Remove picture',
+              color: CupertinoColors.systemRed,
+              icon: const Icon(CupertinoIcons.trash, size: 20),
+              onPressed: () => store.setAppearance(store.appearance.withoutWallpaper()),
+            ),
+          CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(44, 32),
+            onPressed: () => _choosePicture(context, store),
+            child: Text(path == null ? 'Choose' : 'Change', style: TextStyle(color: palette.accent)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lets the user pick a picture of their wallpaper, and keeps it with a blurred copy.
+Future<void> _choosePicture(BuildContext context, DrawerStore store) async {
+  final root = Navigator.of(context).context;
+  try {
+    final picture = await Native.pickWallpaperPicture(store.appearance.blurAmount);
+    if (picture == null) return;
+    store.setAppearance(
+      store.appearance.copyWith(wallpaper: picture.wallpaper, blurredWallpaper: picture.blurred),
+    );
+  } on PlatformException catch (e) {
+    if (root.mounted) toast(root, e.message ?? 'Could not use that picture.', type: GlassToastType.error);
+  }
+}
+
+/// How strong the blur is, 0 to 100. The picture is blurred again (by Android, from the kept
+/// copy) when the finger lifts.
+class _BlurStrength extends StatefulWidget {
+  const _BlurStrength({required this.store});
+  final DrawerStore store;
+
+  @override
+  State<_BlurStrength> createState() => _BlurStrengthState();
+}
+
+class _BlurStrengthState extends State<_BlurStrength> {
+  late double _value = widget.store.appearance.blurAmount.toDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Row(
+        children: [
+          Icon(CupertinoIcons.drop, size: 18, color: palette.dim),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: GlassSlider(
+                value: _value,
+                max: 100,
+                onChanged: (v) => setState(() => _value = v),
+                onChangeEnd: (v) async {
+                  final store = widget.store;
+                  final amount = v.round();
+                  store.setAppearance(store.appearance.copyWith(blurAmount: amount));
+                  final path = await Native.blurPicture(amount).catchError((Object _) => null);
+                  if (path != null) store.setAppearance(store.appearance.copyWith(blurredWallpaper: path));
+                },
+              ),
+            ),
+          ),
+          Icon(CupertinoIcons.drop_fill, size: 22, color: palette.dim),
+        ],
+      ),
+    );
+  }
+}
+
+// ---- Icon packs ----------------------------------------------------------------------------
+
+/// Settings › Icon pack: the apps' own icons, or an installed icon pack.
+class IconPackPage extends StatefulWidget {
+  const IconPackPage({super.key, required this.store});
+  final DrawerStore store;
+
+  @override
+  State<IconPackPage> createState() => _IconPackPageState();
+}
+
+class _IconPackPageState extends State<IconPackPage> {
+  late final Future<List<IconPackInfo>> _packs = Native.iconPacks().catchError(
+    (Object _) => <IconPackInfo>[],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final store = widget.store;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => FutureBuilder<List<IconPackInfo>>(
+        future: _packs,
+        builder: (context, snap) {
+          final palette = Palette.of(context);
+          final packs = snap.data ?? const <IconPackInfo>[];
+          Widget option(String? package, String label, String? subtitle) => GlassListTile(
+            title: Text(label),
+            subtitle: subtitle == null ? null : Text(subtitle),
+            trailing: store.iconPack == package
+                ? Icon(CupertinoIcons.checkmark, color: palette.accent, size: 20)
+                : null,
+            onTap: () => store.setIconPack(package, label: label),
+          );
+          return SettingsScaffold(
+            title: 'Icon pack',
+            children: [
+              section(
+                footer: snap.connectionState == ConnectionState.done && packs.isEmpty
+                    ? 'No icon packs are installed. Icon packs from the Play Store work here.'
+                    : null,
+                [
+                  option(null, 'System icons', null),
+                  for (final p in packs)
+                    option(p.package, p.label, p.generator ? 'Styles each icon (Icon Pack Studio)' : null),
+                ],
+              ),
+              if (snap.connectionState != ConnectionState.done) const CupertinoActivityIndicator(),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ---- Categories ----------------------------------------------------------------------------
+
+/// ⋯ › Edit categories: drag them into order; tap one to rename it, change its icon or
+/// remove it.
+class EditCategoriesPage extends StatelessWidget {
+  const EditCategoriesPage({super.key, required this.store});
+  final DrawerStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => SettingsScaffold(
+        title: 'Edit categories',
+        action: GlassIconButton(
+          semanticLabel: 'Add category',
+          icon: Icon(CupertinoIcons.plus, color: Palette.of(context).text),
+          onPressed: () => addCategory(context, store),
+        ),
+        children: [
+          GlassEditScope(
+            initialMode: GlassEditMode.active,
+            child: GlassReorderableList.grouped(
+              surfaceStyle: GlassSurfaceStyle.solid,
+              itemCount: store.categories.length,
+              onReorderItem: store.reorderCategories,
+              itemBuilder: (context, i) {
+                final c = store.categories[i];
+                return GlassListTile(
+                  key: ValueKey(c.id),
+                  leading: Icon(categoryIcon(c.icon), color: Palette.of(context).accent),
+                  title: Text(c.label),
+                  subtitle: Text('${store.countIn(c.id)} items'),
+                  canReorder: true,
+                  reorderIndex: i,
+                  onTap: () => showCategoryMenu(context, store, c.id),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

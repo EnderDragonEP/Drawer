@@ -1,24 +1,25 @@
 # Drawer
 
-An app drawer that works like Smart Launcher 6's App page, in Flutter. Android only, no
-plugins: the native side is one Kotlin file.
+An app drawer that works like Smart Launcher 6's App page, in Flutter, with an iOS-style
+Liquid Glass look ([liquid_glass_widgets](https://pub.dev/packages/liquid_glass_widgets)).
+Android only, no plugins: the native side is a few Kotlin files.
 
 ## Layout and flow
 
-- **Title bar:** each category's name, search, and the ⋮ menu. As in Smart Launcher, it sits
+- **Title bar:** each category's name, search, and the ⋯ menu. As in Smart Launcher, it sits
   right above the category's icons and moves with them: at the bottom when the category is
   short (with Move icons down on), and pinned to the top, with the icons scrolling under it,
   when it's long. Turn off **Title bar above the app list** in Settings to keep one bar at the
   top of the screen instead. Tap the name for the
-  quick menu, a text popup as in Smart Launcher: Add (folder, category), Sorting, Category bar,
+  quick menu, a text popup as in Smart Launcher (a glass menu with iOS submenus here): Add (folder, category), Sorting, Category bar,
   Hidden apps and Settings. Long press the name to edit the category.
 - **Grid:** the category's apps and folders. Two settings work as in Smart Launcher. **Move
   icons down** (on by default) puts a category that doesn't fill the screen at the bottom,
   near your thumb. **Stack apps from bottom** (off by default) mirrors the grid: the first row
   is at the bottom and the rows fill upward.
 - **Category bar:** a row of category icons at the bottom (or a column on the left or right,
-  in ⋮ › Settings › Category bar position). Tap one to open it,
-  long press it to rename it, change its icon or remove it. **⋮ › Add category** adds one.
+  in ⋯ › Settings › Category bar position). Tap one to open it,
+  long press it to rename it, change its icon or remove it. **⋯ › Add category** adds one.
   Swipe sideways on the grid to move to the next or previous category.
 - The drawer is drawn over your wallpaper and opens on the last category you used.
 - **Gesture support** (on by default): pull the drawer down to close it. Pull down at the top
@@ -43,12 +44,12 @@ Launcher asks its server where apps go. This app works offline instead
 4. Utilities for anything left.
 
 New apps are sorted as they are installed. A built-in category you removed is not brought
-back. **⋮ › Reorder apps in categories** sorts everything again.
+back. **⋯ › Reorder apps in categories** sorts everything again.
 **Add category › (a built-in one)** offers to move in the apps that belong there.
 
 ## Search by index
 
-A strip of letters runs along the grid's edge (⋮ › Settings › Search apps by index, on by default). It
+A strip of letters runs along the grid's edge (⋯ › Settings › Search apps by index, on by default). It
 shows only the letters that have apps. Touch it or slide along it, and Drawer shows every app
 under that letter, from all categories, with a bubble showing the letter under your finger.
 As on a category page, the letter's title bar sits right above its apps. The apps stay on
@@ -56,7 +57,7 @@ screen after you lift your finger. Back, ✕, a category or launching an app
 returns to the grid. Accented letters are filed under their plain letter (É under E). Anything
 else, such as digits or Chinese names, goes under #.
 
-## Sorting within a category (⋮ › Sorting)
+## Sorting within a category (⋯ › Sorting)
 
 By name · By install time (newest first) · By usage (launches from this drawer) · By icon
 color · Custom. Icon colors are kept between sessions (`colors.json`), so a category sorted
@@ -67,7 +68,7 @@ screen.
 ## Folders
 
 - Long press an app, then **Add to folder** (a new folder or an existing one), or use
-  **⋮ › Add folder** and the **+** at the top right of the open folder. The list it opens
+  **⋯ › Add folder** and the **+** at the top right of the open folder. The list it opens
   has a 🔍 button to search it, and apps stay ticked while you search.
 - Drag an app onto a folder to put it in.
 - Tap a folder to open it. It opens next to its icon, as in Smart Launcher: it sits over the
@@ -78,7 +79,7 @@ screen.
 
 ## Importing from Smart Launcher
 
-**⋮ › Settings › Import from Smart Launcher**, then pick a Smart Launcher 6 backup (`.slbk`, made in Smart
+**⋯ › Settings › Import from Smart Launcher**, then pick a Smart Launcher 6 backup (`.slbk`, made in Smart
 Launcher's backup settings). Its categories, folders, icon order and hidden apps replace the
 ones here, and its launch counts are added, so By usage starts out useful. The order is taken
 exactly as Smart Launcher shows it, and sorting becomes Custom. Apps the backup doesn't mention
@@ -92,27 +93,32 @@ web apps and archived apps, because Drawer doesn't list those.
 `SmartLauncherBackup.kt` reads the database out of the backup, and `lib/smart_launcher.dart`
 explains what its tables mean.
 
-## Theme
+## Appearance (Liquid Glass)
 
-**⋮ › Settings › Theme**:
-- **Style presets**, after Smart Launcher's App page styles: Classic (the default), Frosted
-  glass (light tint, blurred wallpaper), Opaque glass, Acrylic (tinted) and Material (solid).
-- **Accent color**, used in the selected category, chips, switches and buttons.
-- **Background**: the color over the wallpaper and its opacity.
-- **Blur**, done as Smart Launcher does it. Android doesn't let apps read the wallpaper, so
+The bars, buttons, menus, sheets, dialogs and folders are Liquid Glass, as on iOS 26: glass
+that bends and blurs what is behind it, with sheets and dialogs, grouped settings lists,
+switches, sliders and toasts to match. **⋯ › Settings › Appearance** is laid out like iOS's
+Display & Brightness:
+- **Appearance:** Light or Dark (with a small picture of each), or **Automatic**, which
+  follows the phone. Text, icons, glass and Settings follow it.
+- **Liquid Glass:** **Clear** (see-through) or **Tinted** (more opaque, for legibility), as
+  in iOS 26.1.
+- **Wallpaper:** Android draws the wallpaper outside Flutter, where the glass can't see it,
+  and apps may not read it. So, as Smart Launcher does, Drawer works from a picture of it:
   take a screenshot of your home screen (or use your wallpaper image) and choose it under
-  **Wallpaper picture**. Android blurs a small copy once, and the drawer shows it behind
-  everything, with the background color over it. **Strength** blurs the saved copy again.
-- **Folder background**: color and opacity.
-- **Text and icons**: light or dark.
+  **Wallpaper picture**. The drawer draws it behind the glass. **Blur** shows a blurred copy
+  instead (Android blurs a small copy once; the slider blurs it again), and **Dark
+  Appearance Dims Wallpaper** darkens it in dark mode. Without a picture the real wallpaper
+  shows, toned down for light or dark by Android itself (`MainActivity.kt`), which keeps the
+  colour for the next start so the drawer opens looking right before Flutter draws.
+- **Glass quality:** Best (the full glass), Balanced or Fast (lighter glass for slower
+  phones).
 
-Android draws the background color itself (`MainActivity.kt`) and keeps it for the next start,
-so the drawer opens looking right before Flutter draws. `WallpaperBlur.kt` makes the blurred
-picture.
+`WallpaperPicture.kt` keeps the picture (as big as the screen) and its blurred copy.
 
 ## Icon packs
 
-**⋮ › Settings › Icon pack** lists the installed icon packs. It reads them the way Smart
+**⋯ › Settings › Icon pack** lists the installed icon packs. It reads them the way Smart
 Launcher does (`IconPacks.kt`):
 - **Standard (ADW-style) packs**, the kind most Play Store packs are: their `appfilter.xml`
   maps apps to the pack's icons. Apps the pack doesn't cover are drawn on its background
@@ -143,14 +149,14 @@ A private space (Android 15) is not listed: Android shows it only to the default
   package and version (each on its own line), with an App info button. Below are Add to folder, Move to category and
   Hide, then Uninstall, set apart. The popup opens while your finger is still down: lift it and
   the popup stays, move it and the popup closes so you can drag the icon. Folders have the same
-  kind of popup (Rename, Move to category, Remove folder). **⋮ › Hidden apps** shows hidden
+  kind of popup (Rename, Move to category, Remove folder). **⋯ › Hidden apps** shows hidden
   apps again.
-- **The ⋮ menu** is compact, so it all sits near the bottom of the screen. It has **Add
-  folder** and **Add category** at the top, sorting chips, then Edit categories, Reorder,
-  Hidden apps and **Settings**. Settings has the layout options (columns, category bar
-  position, Stack apps from bottom, Move icons down, Title bar above the app list, icon
-  labels, Categories label, Search apps by index, Gesture support, Center folders), Theme,
-  Icon pack, and Import from Smart Launcher.
+- **The ⋯ menu** is compact, so it all sits near the bottom of the screen. It has **Add
+  folder** and **Add category** at the top, sorting capsules, then Edit categories, Reorder,
+  Hidden apps and **Settings**. Settings is a set of pages as in iOS's Settings app: Appearance,
+  Icon pack, the layout options (columns, category bar position, Stack apps from bottom, Move
+  icons down, Title bar above the app list, Icon labels, Categories label, Center folders),
+  Search apps by index, Gesture support, and Import from Smart Launcher.
 
 ## Code
 
@@ -166,7 +172,11 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/ui/drawer_page.dart` | The App page: top bar, category pager, category bar, search |
 | `lib/ui/tiles.dart` | Icons, folder icons, draggable tiles, the grid |
 | `lib/ui/folder_view.dart` | An open folder |
-| `lib/ui/sheets.dart` | Menus, pickers and the category editor |
+| `lib/appearance.dart` | The appearance settings, the Liquid Glass theme they make, and the text colours |
+| `lib/ui/popup.dart` | The long press popup next to an icon, and the glass of menus and folders |
+| `lib/ui/sheets.dart` | Menus, sheets, dialogs, toasts, pickers and the quick menu |
+| `lib/ui/settings_page.dart` | Settings, Appearance, Icon pack and Edit categories pages |
+| `android/.../WallpaperPicture.kt` | Keeps the picture of the wallpaper and blurs a copy |
 
 ## Icon
 

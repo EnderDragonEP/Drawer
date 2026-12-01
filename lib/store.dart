@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'categories.dart';
-import 'look.dart';
+import 'appearance.dart';
 import 'native.dart';
 
 enum SortMode {
@@ -156,8 +156,8 @@ class DrawerStore extends ChangeNotifier {
   /// The title bar sits right above the app list and moves with it (else at the top).
   bool titleAboveList = true;
 
-  /// Colours, background and blur.
-  Look look = const Look();
+  /// Light or dark, the Liquid Glass look, and the picture of the wallpaper behind it.
+  Appearance appearance = const Appearance();
 
   /// The icon pack's package, or null for the apps' own icons, and its name.
   String? iconPack;
@@ -208,7 +208,10 @@ class DrawerStore extends ChangeNotifier {
     gestures = (j['gestures'] as bool?) ?? true;
     centerFolders = (j['centerFolders'] as bool?) ?? false;
     titleAboveList = (j['titleAboveList'] as bool?) ?? true;
-    look = j['look'] is Map ? Look.fromJson((j['look']! as Map).cast()) : const Look();
+    // The old theme ("look") is not carried over: Liquid Glass replaced it.
+    appearance = j['appearance'] is Map
+        ? Appearance.fromJson((j['appearance']! as Map).cast())
+        : const Appearance();
     iconPack = j['iconPack'] as String?;
     iconPackLabel = j['iconPackLabel'] as String?;
     IconCache.instance.setPack(iconPack);
@@ -235,7 +238,7 @@ class DrawerStore extends ChangeNotifier {
     'gestures': gestures,
     'centerFolders': centerFolders,
     'titleAboveList': titleAboveList,
-    'look': look.toJson(),
+    'appearance': appearance.toJson(),
     'iconPack': iconPack,
     'iconPackLabel': iconPackLabel,
   };
@@ -929,9 +932,9 @@ class DrawerStore extends ChangeNotifier {
     _changed();
   }
 
-  void setLook(Look v) {
-    if (v == look) return;
-    look = v;
+  void setAppearance(Appearance v) {
+    if (v == appearance) return;
+    appearance = v;
     _changed();
   }
 }

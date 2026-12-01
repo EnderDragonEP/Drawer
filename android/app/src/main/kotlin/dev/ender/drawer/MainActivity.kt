@@ -75,10 +75,10 @@ class MainActivity : FlutterActivity() {
                     getSharedPreferences("look", MODE_PRIVATE).edit().putInt("background", background).apply()
                     result.success(null)
                 }
-                "pickBlurPicture" -> pickPicture(result, call.argument<Int>("amount") ?: 50)
+                "pickWallpaperPicture" -> pickPicture(result, call.argument<Int>("amount") ?: 50)
                 "blurPicture" -> {
                     val amount = call.argument<Int>("amount") ?: 50
-                    background(result) { WallpaperBlur.blur(this, amount) }
+                    background(result) { WallpaperPicture.blur(this, amount) }
                 }
                 else -> result.notImplemented()
             }
@@ -107,7 +107,7 @@ class MainActivity : FlutterActivity() {
     private var pendingPicture: MethodChannel.Result? = null
     private var pictureAmount = 50
 
-    /** Lets the user pick a picture of their wallpaper; answers with the blurred copy's path. */
+    /** Lets the user pick a picture of their wallpaper; answers with its copies' paths. */
     private fun pickPicture(result: MethodChannel.Result, amount: Int) {
         pendingPicture?.success(null)
         pendingPicture = result
@@ -145,7 +145,7 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             } else {
                 val amount = pictureAmount
-                background(result) { WallpaperBlur.importPicture(this, uri, amount) }
+                background(result) { WallpaperPicture.importPicture(this, uri, amount) }
             }
             return
         }

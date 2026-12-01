@@ -1,9 +1,11 @@
 import 'dart:math';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../look.dart';
+import '../appearance.dart';
 import '../store.dart';
+import 'popup.dart';
 import 'sheets.dart';
 import 'tiles.dart';
 
@@ -57,7 +59,7 @@ class FolderView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = Look.of(context);
+    final palette = Palette.of(context);
     final screen = MediaQuery.sizeOf(context);
     return ListenableBuilder(
       listenable: store,
@@ -76,93 +78,96 @@ class FolderView extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             child: Align(
               alignment: alignment,
-              child: Material(
-                color: look.folderColor,
-                borderRadius: BorderRadius.circular(28),
-                clipBehavior: Clip.antiAlias,
-                child: SizedBox(
-                  width: min(screen.width - 32, 420),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // The name in the middle (tap to rename), the add button top right.
-                        Row(
-                          children: [
-                            const SizedBox(width: 48),
-                            Expanded(
-                              child: Center(
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(12),
-                                  onTap: () async {
-                                    final name = await textPrompt(
-                                      context,
-                                      title: 'Folder name',
-                                      initial: folder.name,
-                                    );
-                                    if (name != null) store.renameFolder(folder.id, name);
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                    child: Text(
-                                      folder.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: look.text,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w500,
+              // A floating glass card (iOS 26): it refracts the icons and wallpaper behind it.
+              child: MenuGlass(
+                radius: 34,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: SizedBox(
+                    width: min(screen.width - 32, 420),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // The name in the middle (tap to rename), the add button top right.
+                          Row(
+                            children: [
+                              const SizedBox(width: 48),
+                              Expanded(
+                                child: Center(
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () async {
+                                      final name = await textPrompt(
+                                        context,
+                                        title: 'Folder name',
+                                        initial: folder.name,
+                                      );
+                                      if (name != null) store.renameFolder(folder.id, name);
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                      child: Text(
+                                        folder.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: palette.text,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                            IconButton(
-                              tooltip: 'Add apps',
-                              color: look.text,
-                              icon: const Icon(Icons.add),
-                              onPressed: () => _addApps(context, folder),
-                            ),
-                          ],
-                        ),
-                        if (apps.isEmpty)
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
-                            child: Column(
-                              children: [
-                                Text(
-                                  'This folder is empty',
-                                  style: TextStyle(color: look.text, fontSize: 16),
-                                ),
-                                SizedBox(height: 6),
-                                Text(
-                                  'Tap the "+" button to start adding icons here',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: look.dim),
-                                ),
-                              ],
-                            ),
+                              // Plain, not a glass button: no glass inside glass.
+                              IconButton(
+                                tooltip: 'Add apps',
+                                color: palette.accent,
+                                icon: const Icon(CupertinoIcons.plus),
+                                onPressed: () => _addApps(context, folder),
+                              ),
+                            ],
                           ),
-                        if (apps.isNotEmpty)
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxHeight: screen.height * 0.55),
-                            child: ItemGrid(
-                              columns: 4,
-                              fill: false,
-                              padding: const EdgeInsets.all(4),
-                              count: apps.length,
-                              tileBuilder: (context, i, width) => ItemTile(
-                                store: store,
-                                item: AppItem(apps[i]),
-                                width: width,
-                                categoryId: folder.category,
-                                folderId: folder.id,
+                          if (apps.isEmpty)
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'This folder is empty',
+                                    style: TextStyle(color: palette.text, fontSize: 16),
+                                  ),
+                                  SizedBox(height: 6),
+                                  Text(
+                                    'Tap the "+" button to start adding icons here',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: palette.dim),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                      ],
+                          if (apps.isNotEmpty)
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxHeight: screen.height * 0.55),
+                              child: ItemGrid(
+                                columns: 4,
+                                fill: false,
+                                padding: const EdgeInsets.all(4),
+                                count: apps.length,
+                                tileBuilder: (context, i, width) => ItemTile(
+                                  store: store,
+                                  item: AppItem(apps[i]),
+                                  width: width,
+                                  categoryId: folder.category,
+                                  folderId: folder.id,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

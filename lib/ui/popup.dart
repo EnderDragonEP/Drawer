@@ -1,6 +1,10 @@
 import 'dart:math';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import '../appearance.dart';
 
 /// A small menu card next to a rectangle on screen (the icon that was long pressed), as Smart
 /// Launcher's icon popup: above the icon when there is room, else below, centred on it and
@@ -44,24 +48,39 @@ Future<void> showPopup(
   return Future.value();
 }
 
-/// A menu item: an icon and a label. It closes the popup ([popup] is its context), then runs
-/// [action].
-Widget popupItem(BuildContext popup, IconData icon, String label, VoidCallback action) => InkWell(
-  onTap: () {
-    Navigator.pop(popup);
-    action();
-  },
-  child: Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-    child: Row(
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: 14),
-        Flexible(child: Text(label, style: const TextStyle(fontSize: 15))),
-      ],
+/// A menu item, as on iOS: the label, then its icon at the end; red when [destructive]. It
+/// closes the popup ([popup] is its context), then runs [action].
+Widget popupItem(
+  BuildContext popup,
+  IconData icon,
+  String label,
+  VoidCallback action, {
+  bool destructive = false,
+}) {
+  final color = destructive ? CupertinoColors.systemRed : null;
+  return InkWell(
+    onTap: () {
+      Navigator.pop(popup);
+      action();
+    },
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label, style: TextStyle(fontSize: 16, color: color)),
+          ),
+          const SizedBox(width: 12),
+          Icon(icon, size: 20, color: color),
+        ],
+      ),
     ),
-  ),
-);
+  );
+}
+
+/// Between groups of rows in a popup: a band rather than a line, as in iOS's menus.
+Widget popupGap(BuildContext context) =>
+    Container(height: 8, color: Palette.of(context).text.withValues(alpha: 0.07));
 
 /// A long press menu opened with the finger still down. It shows at once; [cancel] closes it
 /// when the finger moves on to drag the item, and [release] keeps it open when the finger
@@ -245,20 +264,40 @@ class _PopupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      elevation: 8,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      // A fixed width: sizing it to its content made it resize as the content came in.
-      child: SizedBox(
-        width: popupWidth,
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    // A Liquid Glass platter, as iOS's context menus; its rows are plain (no glass in glass).
+    return MenuGlass(
+      radius: 26,
+      child: Material(
+        type: MaterialType.transparency,
+        // A fixed width: sizing it to its content made it resize as the content came in.
+        child: SizedBox(
+          width: popupWidth,
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The glass of a menu or folder: Liquid Glass with a thicker tint over it, so the text on it
+/// stays readable over a busy wallpaper, as iOS's menus.
+class MenuGlass extends StatelessWidget {
+  const MenuGlass({super.key, required this.radius, required this.child});
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassContainer(
+      shape: LiquidRoundedSuperellipse(borderRadius: radius),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(radius),
+        child: ColoredBox(color: Palette.of(context).menu, child: child),
       ),
     );
   }

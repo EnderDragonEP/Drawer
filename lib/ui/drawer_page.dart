@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../categories.dart';
 import '../native.dart';
-import '../look.dart';
+import '../appearance.dart';
 import '../store.dart';
 import 'sheets.dart';
 import 'tiles.dart';
@@ -108,7 +110,6 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     IconCache.instance.onColor = store.iconColor;
     // Apps from last time are already in the store: show them now, refresh behind.
     _sync();
-    _sendLook();
     _loadApps();
     _changes = Native.packageChanges.listen((package) {
       if (package != null) {
@@ -149,8 +150,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     }
     if (store.justSorted && mounted) {
       store.justSorted = false;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Done! Your apps are now sorted into categories.')));
+      toast(context, 'Done! Your apps are now sorted into categories.');
     }
   }
 
@@ -159,18 +159,16 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     return i < 0 ? 0 : i;
   }
 
-  void _onStore() {
-    setState(_sync);
-    _sendLook();
-  }
+  void _onStore() => setState(_sync);
 
-  /// Android draws the background and blur behind the App page: tell it when they change.
-  Look? _sentLook;
-  void _sendLook() {
-    final look = store.look;
-    if (look == _sentLook) return;
-    _sentLook = look;
-    Native.setWindowLook(look.background).catchError((Object e) => debugPrint('$e'));
+  /// Without a picture of the wallpaper, Android draws the real one behind the App page,
+  /// toned down for light or dark: tell it when that changes.
+  int? _sentWindowColor;
+  void _sendWindowColor(Brightness brightness) {
+    final color = store.appearance.windowColor(brightness);
+    if (color == _sentWindowColor) return;
+    _sentWindowColor = color;
+    Native.setWindowLook(color).catchError((Object e) => debugPrint('$e'));
   }
 
   /// Keeps the same category on screen when categories are added, removed or reordered.
@@ -229,6 +227,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    _sendWindowColor(brightness);
     final bar = _CategoryBar(store: store, current: _current, onOpen: _openCategory);
     final letter = store.searchByIndex ? _letter : null;
     final grid = Row(
@@ -238,53 +238,62 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
           _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
       ],
     );
-    return PopScope(
-      canPop: !_searching && letter == null,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _searching ? _closeSearch() : _closeLetter();
-      },
-      child: Scaffold(
-        // The dim over the wallpaper is the window's own background (styles.xml), so it is
-        // there before Flutter draws.
-        backgroundColor: Colors.transparent,
-        resizeToAvoidBottomInset: true,
-        body: _behind(
-          SafeArea(
-            child: _pullToClose(
-              Column(
-                children: [
-                  // Category pages have their own title bar, just above their icons.
-                  // Category pages and index results have their title bar just above their icons,
-                  // unless it is set to stay at the top.
-                  if (_searching || !store.titleAboveList) _titleBar(),
-                  Expanded(
-                    child: !store.loaded || _pages == null
-                        ? const Center(child: CircularProgressIndicator())
-                        : _searching
-                        ? _searchResults()
-                        : switch (store.barPosition) {
-                            BarPosition.left => Row(
-                              children: [
-                                bar,
-                                Expanded(child: grid),
-                              ],
-                            ),
-                            BarPosition.right => Row(
-                              children: [
-                                Expanded(child: grid),
-                                bar,
-                              ],
-                            ),
-                            BarPosition.bottom => Column(
-                              children: [
-                                Expanded(child: grid),
-                                bar,
-                              ],
-                            ),
-                          },
-                  ),
-                ],
+    final dark = brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Status bar icons that read on the light or dark appearance.
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+      ),
+      child: PopScope(
+        canPop: !_searching && letter == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          _searching ? _closeSearch() : _closeLetter();
+        },
+        // The glass refracts the picture of the wallpaper drawn behind it (Android draws the
+        // real wallpaper outside Flutter, where glass cannot see it).
+        child: GlassPage(
+          background: _background(brightness),
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            resizeToAvoidBottomInset: true,
+            body: SafeArea(
+              child: _pullToClose(
+                Column(
+                  children: [
+                    // Category pages have their own title bar, just above their icons.
+                    // Category pages and index results have their title bar just above their icons,
+                    // unless it is set to stay at the top.
+                    if (_searching || !store.titleAboveList) _titleBar(),
+                    Expanded(
+                      child: !store.loaded || _pages == null
+                          ? const Center(child: CupertinoActivityIndicator(radius: 14))
+                          : _searching
+                          ? _searchResults()
+                          : switch (store.barPosition) {
+                              BarPosition.left => Row(
+                                children: [
+                                  bar,
+                                  Expanded(child: grid),
+                                ],
+                              ),
+                              BarPosition.right => Row(
+                                children: [
+                                  Expanded(child: grid),
+                                  bar,
+                                ],
+                              ),
+                              BarPosition.bottom => Column(
+                                children: [
+                                  Expanded(child: grid),
+                                  bar,
+                                ],
+                              ),
+                            },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -293,28 +302,22 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     );
   }
 
-  /// What is behind the App page: the window's own colour over the wallpaper, or, with Blur,
-  /// a blurred picture of the wallpaper with the theme's colour over it. The same widgets are
-  /// built either way, so turning it on or off keeps scroll positions.
-  Widget _behind(Widget page) {
-    final look = Look.of(context);
-    final picture = look.backgroundPicture;
+  /// The picture of the wallpaper (blurred, with Blur), dimmed in dark appearance; null
+  /// without one, when the real wallpaper shows through the window.
+  Widget? _background(Brightness brightness) {
+    final a = store.appearance;
+    final picture = a.background;
+    if (picture == null) return null;
     return Stack(
+      fit: StackFit.expand,
       children: [
-        Positioned.fill(
-          child: picture == null
-              ? const SizedBox.shrink()
-              : Image.file(
-                  File(picture),
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  filterQuality: FilterQuality.medium,
-                ),
+        Image.file(
+          File(picture),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
         ),
-        Positioned.fill(
-          child: picture == null ? const SizedBox.shrink() : ColoredBox(color: look.backgroundColor),
-        ),
-        Positioned.fill(child: page),
+        ColoredBox(color: a.pictureOverlay(brightness)),
       ],
     );
   }
@@ -347,84 +350,83 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   }
 
   /// A category page's title bar ([categoryId]), or, while searching, the bar above the
-  /// results: the name (tap for the quick menu), search, and the ⋮ menu.
+  /// results. As on iOS: a large title (tap it for the quick menu, a glass pull-down; long
+  /// press it for the category's own menu) and round glass buttons for search and the ⋮ menu.
   Widget _titleBar([String? categoryId]) {
-    final look = Look.of(context);
+    final palette = Palette.of(context);
     final letter = store.searchByIndex ? _letter : null;
     final page = categoryId ?? _current;
     final title = letter ?? store.category(page ?? '')?.label ?? '';
+    if (_searching) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        child: GlassSearchBar(
+          controller: _query,
+          autofocus: true,
+          placeholder: 'Search apps',
+          showsCancelButton: true,
+          cancelButtonAlwaysVisible: true,
+          onCancel: _closeSearch,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (q) {
+            final hits = store.search(q);
+            if (hits.isNotEmpty) {
+              store.launch(hits.first);
+              _closeSearch();
+            }
+          },
+        ),
+      );
+    }
+    final heading = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: palette.text, fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5),
+    );
     return SizedBox(
-      height: 56,
+      height: 64,
       child: Row(
         children: [
-          const SizedBox(width: 20),
+          const SizedBox(width: 18),
+          // The title takes the room the buttons leave, and is cut short only past it.
           Expanded(
-            child: _searching
-                ? TextField(
-                    controller: _query,
-                    autofocus: true,
-                    style: TextStyle(color: look.text, fontSize: 18),
-                    cursorColor: look.text,
-                    textInputAction: TextInputAction.go,
-                    decoration: InputDecoration(
-                      hintText: 'Search apps',
-                      hintStyle: TextStyle(color: look.dim),
-                      border: InputBorder.none,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (q) {
-                      final hits = store.search(q);
-                      if (hits.isNotEmpty) {
-                        store.launch(hits.first);
-                        _closeSearch();
-                      }
-                    },
-                  )
-                : QuickMenu(
-                    store: store,
-                    currentCategory: page,
-                    openCategory: _openCategory,
-                    // Tap: the quick menu; long press: the category's own menu.
-                    builder: (open) => GestureDetector(
-                      onTap: letter != null ? null : open,
-                      onLongPress: page == null ? null : () => showCategoryMenu(context, store, page),
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 150),
-                        layoutBuilder: (current, previous) =>
-                            Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                        child: Text(
-                          title,
-                          key: ValueKey(title),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: look.text, fontSize: 24, fontWeight: FontWeight.w500),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: letter != null || page == null
+                  ? heading
+                  : GestureDetector(
+                      onLongPress: () => showCategoryMenu(context, store, page),
+                      child: QuickMenu(
+                        store: store,
+                        currentCategory: page,
+                        openCategory: _openCategory,
+                        trigger: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(child: heading),
+                            const SizedBox(width: 6),
+                            Icon(CupertinoIcons.chevron_down, size: 16, color: palette.dim),
+                          ],
                         ),
                       ),
                     ),
-                  ),
+            ),
           ),
-          IconButton(
-            color: look.text,
-            tooltip: _searching || letter != null ? 'Close search' : 'Search',
-            icon: Icon(_searching || letter != null ? Icons.close : Icons.search),
-            onPressed: () {
-              if (_searching) {
-                _closeSearch();
-              } else if (letter != null) {
-                _closeLetter();
-              } else {
-                setState(() => _searching = true);
-              }
-            },
+          const SizedBox(width: 8),
+          GlassIconButton(
+            semanticLabel: letter != null ? 'Close search' : 'Search',
+            icon: Icon(letter != null ? CupertinoIcons.xmark : CupertinoIcons.search, color: palette.text),
+            onPressed: () => letter != null ? _closeLetter() : setState(() => _searching = true),
           ),
-          IconButton(
-            color: look.text,
-            tooltip: 'Menu',
-            icon: const Icon(Icons.more_vert),
+          const SizedBox(width: 8),
+          GlassIconButton(
+            semanticLabel: 'Menu',
+            icon: Icon(CupertinoIcons.ellipsis, color: palette.text),
             onPressed: () =>
                 showDrawerMenu(context, store, currentCategory: page, openCategory: _openCategory),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 14),
         ],
       ),
     );
@@ -433,7 +435,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   /// The apps under an index letter, from every category.
   /// As a category page: the letter's title bar right above its apps, as one block.
   Widget _letterResults(String letter) {
-    final look = Look.of(context);
+    final palette = Palette.of(context);
     final apps = store.appsUnder(letter);
     return Column(
       mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -442,7 +444,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
         if (apps.isEmpty)
           Padding(
             padding: const EdgeInsets.all(32),
-            child: Text('No apps', style: TextStyle(color: look.dim)),
+            child: Text('No apps', style: TextStyle(color: palette.dim)),
           )
         else
           Flexible(
@@ -480,12 +482,12 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   }
 
   Widget _searchResults() {
-    final look = Look.of(context);
+    final palette = Palette.of(context);
     final hits = store.search(_query.text);
     if (_query.text.trim().isEmpty) return const SizedBox.expand();
     if (hits.isEmpty) {
       return Center(
-        child: Text('No apps found', style: TextStyle(color: look.dim)),
+        child: Text('No apps found', style: TextStyle(color: palette.dim)),
       );
     }
     return ItemGrid(
@@ -532,75 +534,77 @@ class _IndexStripState extends State<_IndexStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final look = Look.of(context);
+    final palette = Palette.of(context);
     final letters = widget.letters;
     if (letters.isEmpty) return const SizedBox(width: 24);
     return SizedBox(
-      width: 24,
+      width: 26,
       child: LayoutBuilder(
         builder: (context, box) {
-          final cell = min(20.0, box.maxHeight / letters.length);
+          final cell = min(20.0, (box.maxHeight - 16) / letters.length);
           final height = cell * letters.length;
           final touch = _touch;
           return Center(
-            child: SizedBox(
-              height: height,
-              // Claims vertical drags, so sliding along the strip does not pull the drawer.
-              child: GestureDetector(
-                onVerticalDragStart: (_) {},
-                child: Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: (e) => _at(e.localPosition.dy, height),
-                  onPointerMove: (e) => _at(e.localPosition.dy, height),
-                  onPointerUp: (_) => _lift(),
-                  onPointerCancel: (_) => _lift(),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Column(
-                        children: [
-                          for (final l in letters)
-                            SizedBox(
-                              height: cell,
-                              child: Center(
+            // On a slim glass capsule.
+            child: GlassContainer(
+              shape: const LiquidRoundedSuperellipse(borderRadius: 13),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: SizedBox(
+                height: height,
+                // Claims vertical drags, so sliding along the strip does not pull the drawer.
+                child: GestureDetector(
+                  onVerticalDragStart: (_) {},
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) => _at(e.localPosition.dy, height),
+                    onPointerMove: (e) => _at(e.localPosition.dy, height),
+                    onPointerUp: (_) => _lift(),
+                    onPointerCancel: (_) => _lift(),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Column(
+                          children: [
+                            for (final l in letters)
+                              SizedBox(
+                                height: cell,
+                                child: Center(
+                                  child: Text(
+                                    l,
+                                    style: TextStyle(
+                                      fontSize: min(11, cell * 0.75),
+                                      height: 1,
+                                      fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
+                                      color: l == widget.current ? palette.text : palette.dim,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (touch != null && widget.current != null)
+                          Positioned(
+                            right: 32,
+                            top: touch - 28,
+                            child: IgnorePointer(
+                              child: Container(
+                                width: 56,
+                                height: 56,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
                                 child: Text(
-                                  l,
+                                  widget.current!,
                                   style: TextStyle(
-                                    fontSize: min(11, cell * 0.75),
-                                    height: 1,
-                                    fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
-                                    color: l == widget.current ? look.text : look.dim,
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: CupertinoColors.white,
                                   ),
                                 ),
                               ),
                             ),
-                        ],
-                      ),
-                      if (touch != null && widget.current != null)
-                        Positioned(
-                          right: 32,
-                          top: touch - 28,
-                          child: IgnorePointer(
-                            child: Container(
-                              width: 56,
-                              height: 56,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                widget.current!,
-                                style: TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).colorScheme.onPrimary,
-                                ),
-                              ),
-                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -626,7 +630,7 @@ class _CategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = Look.of(context);
+    final palette = Palette.of(context);
     final items = store.items(categoryId);
     return Column(
       mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -638,13 +642,13 @@ class _CategoryGrid extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('This category is empty', style: TextStyle(color: look.text, fontSize: 18)),
+                Text('This category is empty', style: TextStyle(color: palette.text, fontSize: 18)),
                 SizedBox(height: 8),
                 Text(
                   "Drag icons from other categories onto this category's icon to fill it. "
                   "If you don't need it anymore, you can safely remove it.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: look.dim),
+                  style: TextStyle(color: palette.dim),
                 ),
               ],
             ),
@@ -678,34 +682,29 @@ class _CategoryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final horizontal = store.barPosition == BarPosition.bottom;
     final axis = horizontal ? Axis.horizontal : Axis.vertical;
-    const gap = 8.0;
-    return SizedBox(
-      width: horizontal ? null : (store.categoryLabels ? 72 : 60),
-      height: horizontal ? (store.categoryLabels ? 76 : 60) : null,
-      child: LayoutBuilder(
-        // Centred when the icons fit, scrolling when they do not.
-        builder: (context, box) => SingleChildScrollView(
-          scrollDirection: axis,
-          padding: horizontal
-              ? const EdgeInsets.symmetric(horizontal: gap)
-              : const EdgeInsets.symmetric(vertical: gap),
-          child: ConstrainedBox(
-            constraints: horizontal
-                ? BoxConstraints(minWidth: box.maxWidth - 2 * gap)
-                : BoxConstraints(minHeight: box.maxHeight - 2 * gap),
-            child: Flex(
-              direction: axis,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [for (final c in store.categories) _button(context, c)],
-            ),
-          ),
+    final buttons = Flex(
+      direction: axis,
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final c in store.categories) _button(context, c)],
+    );
+    // A glass capsule around the icons, as iOS's tab bar: it hugs them, and scrolls when they
+    // do not fit.
+    return Padding(
+      padding: horizontal
+          ? const EdgeInsets.fromLTRB(12, 4, 12, 10)
+          : const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+      child: Center(
+        child: GlassContainer(
+          shape: const LiquidRoundedSuperellipse(borderRadius: 30),
+          padding: const EdgeInsets.all(4),
+          child: SingleChildScrollView(scrollDirection: axis, child: buttons),
         ),
       ),
     );
   }
 
   Widget _button(BuildContext context, Category c) {
-    final look = Look.of(context);
+    final palette = Palette.of(context);
     final selected = c.id == current;
     return DragTarget<DragPayload>(
       onWillAcceptWithDetails: (d) => d.data.folderId == null && store.categoryOfKey(d.data.key) != c.id,
@@ -721,12 +720,12 @@ class _CategoryBar extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: hovering
-                ? look.accentColor.withValues(alpha: 0.55)
+                ? palette.accent.withValues(alpha: 0.35)
                 : selected
-                ? look.accentColor.withValues(alpha: 0.32)
+                ? palette.accent.withValues(alpha: 0.16)
                 : Colors.transparent,
           ),
-          child: Icon(categoryIcon(c.icon), size: 24, color: lit ? look.text : look.dim),
+          child: Icon(categoryIcon(c.icon), size: 24, color: lit ? palette.accent : palette.text),
         );
         final labelled = store.categoryLabels;
         return Tooltip(
@@ -750,7 +749,7 @@ class _CategoryBar extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 10, color: lit ? look.text : look.dim),
+                          style: TextStyle(fontSize: 10, color: lit ? palette.accent : palette.dim),
                         ),
                       ],
                     ),

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drawer/look.dart';
+import 'package:drawer/appearance.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:flutter/painting.dart';
@@ -193,12 +193,18 @@ void main() {
     final file = File('${dir.path}/drawer.json');
     s.createFolder('internet', name: 'Web', apps: [chrome.component]);
     s.renameCategory('utility', 'Tools');
-    s.setLook(
-      Look.presets['Acrylic']!.copyWith(
-        accent: 0xFFFF8A65,
-        darkText: true,
-        blurImage: '/x/blur_1.png',
+    s.setAppearance(
+      const Appearance(
+        mode: AppearanceMode.dark,
+        glass: GlassLook.tinted,
+        level: GlassLevel.balanced,
+        wallpaper: '/x/wallpaper_1.jpg',
+        blurredWallpaper: '/x/blur_1.png',
+        wallpaperId: 7,
+        dimInDark: false,
+        blur: true,
         blurAmount: 70,
+        askOnWallpaperChange: false,
       ),
     );
     s.setSort(SortMode.custom);
@@ -208,7 +214,8 @@ void main() {
     await again.load();
     again.setApps([chrome, firefox, brave, whatsapp, termux]);
     expect(again.category('utility')!.label, 'Tools');
-    expect(again.look, s.look);
+    expect(again.appearance, s.appearance);
+    expect(again.appearance.background, '/x/blur_1.png');
     expect(again.sort, SortMode.custom);
     expect(labels(again, 'internet'), labels(s, 'internet'));
     expect(again.justSorted, isFalse);

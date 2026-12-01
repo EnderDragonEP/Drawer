@@ -8,8 +8,10 @@ environment:
 
 # No plugins: the Android side is one Kotlin file (MainActivity.kt).
 dependencies:
+  cupertino_icons: ^2.0.0
   flutter:
     sdk: flutter
+  liquid_glass_widgets: ^1.23.0
 
 dev_dependencies:
   flutter_test:

@@ -97,9 +97,11 @@ class Native {
       _apps.invokeMethod('setWindowLook', {'background': background});
 
   /// Lets the user pick a picture of their wallpaper (a screenshot of the home screen, or the
-  /// wallpaper image); returns the path of a blurred copy, or null if none was picked.
-  static Future<String?> pickBlurPicture(int amount) =>
-      _apps.invokeMethod<String>('pickBlurPicture', {'amount': amount});
+  /// wallpaper image); returns the paths of its copy and of a copy blurred by [amount], or null
+  /// if none was picked.
+  static Future<WallpaperPicture?> pickWallpaperPicture(int amount) async => WallpaperPicture._from(
+    await _apps.invokeMapMethod<String, Object?>('pickWallpaperPicture', {'amount': amount}),
+  );
 
   /// Blurs the picked picture again, by [amount] (0 to 100); returns the new copy's path.
   static Future<String?> blurPicture(int amount) =>
@@ -211,5 +213,17 @@ class IconCache {
   /// until the new icon says otherwise, so colour sorting does not move it meanwhile.
   void forget(String package) {
     _images.removeWhere((k, _) => k.startsWith('$package/'));
+  }
+}
+
+/// The files of a picture of the wallpaper: as big as the screen, and blurred.
+class WallpaperPicture {
+  const WallpaperPicture(this.wallpaper, this.blurred);
+  final String wallpaper;
+  final String? blurred;
+
+  static WallpaperPicture? _from(Map<String, Object?>? m) {
+    final wallpaper = m?['wallpaper'] as String?;
+    return wallpaper == null ? null : WallpaperPicture(wallpaper, m!['blurred'] as String?);
   }
 }
