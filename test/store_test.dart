@@ -9,6 +9,7 @@ import 'dart:ui' show Brightness;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 AppInfo app(String package, String label, {int installed = 0}) =>
     AppInfo(component: '$package/.Main', package: package, label: label, installed: installed);
@@ -191,6 +192,22 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('the glass goes from clear to tinted; the middle is the glass as it comes', () {
+    const regular = Appearance();
+    expect(regular.tint, tintRegular);
+    expect(regular.glassTheme.light.settings!.glassColor, GlassThemeSettings.ios27Light.glassColor);
+    expect(regular.glassTheme.dark.settings!.frostOpacity, GlassThemeSettings.ios27Dark.frostOpacity);
+    double alpha(double tint) => Appearance(tint: tint).glassTheme.light.settings!.glassColor!.a;
+    expect(alpha(tintClear), lessThan(alpha(0.25)));
+    expect(alpha(0.25), lessThan(alpha(tintRegular)));
+    expect(alpha(tintRegular), lessThan(alpha(0.75)));
+    expect(alpha(0.75), lessThan(alpha(tintTinted)));
+    // From before the slider: Clear was the glass as it comes, Tinted the most opaque.
+    expect(Appearance.fromJson({'glass': 'clear'}).tint, tintRegular);
+    expect(Appearance.fromJson({'glass': 'tinted'}).tint, tintTinted);
+    expect(Appearance.fromJson(const Appearance(tint: 0.3).toJson()).tint, 0.3);
+  });
+
   test('Best glass needs a picture of the wallpaper; without one it is Balanced', () {
     const best = Appearance();
     expect(best.quality, GlassLevel.balanced.quality);
@@ -236,7 +253,7 @@ void main() {
     s.setAppearance(
       const Appearance(
         mode: AppearanceMode.dark,
-        glass: GlassLook.tinted,
+        tint: 0.8,
         level: GlassLevel.balanced,
         wallpaper: '/x/wallpaper_1.jpg',
         blurredWallpaper: '/x/blur_1.png',

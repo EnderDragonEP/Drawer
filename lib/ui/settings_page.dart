@@ -373,24 +373,13 @@ class AppearancePage extends StatelessWidget {
             section(
               header: 'Liquid Glass',
               footer:
-                  'Clear glass lets more of the wallpaper through. Tinted glass is more opaque, '
-                  'so text and icons stand out more.',
+                  'Clear is more transparent and tinted increases opacity, adding contrast to '
+                  'content and controls.',
               [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      for (final g in GlassLook.values)
-                        _Preview(
-                          label: g.label,
-                          brightness: shown,
-                          appearance: a.copyWith(glass: g),
-                          selected: a.glass == g,
-                          onTap: () => set(a.copyWith(glass: g)),
-                        ),
-                    ],
-                  ),
+                _GlassSample(appearance: a, brightness: shown),
+                _GlassTint(
+                  tint: a.tint,
+                  onChanged: (v) => set(a.copyWith(tint: v)),
                 ),
               ],
             ),
@@ -472,8 +461,19 @@ class _Preview extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final dark = brightness == Brightness.dark;
-    final tinted = appearance.glass == GlassLook.tinted;
-    final glass = dark ? Color(tinted ? 0xD91C1C1E : 0x4D1C1C1E) : Color(tinted ? 0xE6F8F8F8 : 0x59FFFFFF);
+    final glass = dark
+        ? tintBetween(
+            appearance.tint,
+            const Color(0x1F1C1C1E),
+            const Color(0x4D1C1C1E),
+            const Color(0xD91C1C1E),
+          )
+        : tintBetween(
+            appearance.tint,
+            const Color(0x1FFFFFFF),
+            const Color(0x59FFFFFF),
+            const Color(0xE6F8F8F8),
+          );
     final ink = dark ? CupertinoColors.white : const Color(0xFF000000);
     final picture = appearance.background;
     return Semantics(
@@ -674,6 +674,122 @@ Future<void> _choosePicture(BuildContext context, DrawerStore store) async {
     store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
   } on PlatformException catch (e) {
     if (root.mounted) toast(root, e.message ?? 'Could not use that picture.', type: GlassToastType.error);
+  }
+}
+
+/// Real glass over the wallpaper's picture (or a stand-in for it), to see what the slider
+/// under it does, as in iOS 27's Liquid Glass setting.
+class _GlassSample extends StatelessWidget {
+  const _GlassSample({required this.appearance, required this.brightness});
+  final Appearance appearance;
+  final Brightness brightness;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final dark = brightness == Brightness.dark;
+    final picture = appearance.background;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: SizedBox(
+          height: 150,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (picture != null)
+                Image.file(File(picture), fit: BoxFit.cover, cacheWidth: 800)
+              else
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: dark
+                          ? const [Color(0xFF1B2A6B), Color(0xFF5B2A86), Color(0xFF0E0E1A)]
+                          : const [Color(0xFF8EC5FC), Color(0xFFE0C3FC), Color(0xFFFDE2C8)],
+                    ),
+                  ),
+                ),
+              ColoredBox(color: appearance.pictureOverlay(brightness)),
+              // Glass again, though the card this is on is solid.
+              InheritedGlassSurfaceStyle(
+                surfaceStyle: GlassSurfaceStyle.glass,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        GlassContainer(
+                          useOwnLayer: true,
+                          shape: const LiquidOval(),
+                          width: 44,
+                          height: 44,
+                          child: Icon(CupertinoIcons.line_horizontal_3_decrease, color: palette.text),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: GlassContainer(
+                            useOwnLayer: true,
+                            shape: const LiquidRoundedSuperellipse(borderRadius: 22),
+                            height: 44,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Row(
+                              children: [
+                                Icon(CupertinoIcons.search, size: 20, color: palette.text),
+                                const SizedBox(width: 8),
+                                Text('Search', style: TextStyle(fontSize: 17, color: palette.dim)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS 27's Liquid Glass slider: clear at the left, tinted at the right. The glass changes as
+/// the thumb moves; near the middle, the glass as it comes, the thumb settles on it.
+class _GlassTint extends StatelessWidget {
+  const _GlassTint({required this.tint, required this.onChanged});
+  final double tint;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Row(
+        children: [
+          Icon(CupertinoIcons.square_on_square, size: 20, color: palette.dim),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Semantics(
+                label: 'Glass opacity, from clear to tinted',
+                child: GlassSlider(
+                  key: const ValueKey('glass tint'),
+                  value: tint,
+                  onChanged: (v) => onChanged((v - tintRegular).abs() < 0.04 ? tintRegular : v),
+                ),
+              ),
+            ),
+          ),
+          Icon(CupertinoIcons.square_fill_on_square_fill, size: 20, color: palette.dim),
+        ],
+      ),
+    );
   }
 }
 

@@ -56,8 +56,10 @@ ThemeData _theme(Brightness brightness, Color tint) => ThemeData(
   ),
 );
 
-/// One Liquid Glass theme per combination of settings, made once.
-final _glassThemes = <(GlassLook, GlassQuality?), GlassThemeData>{};
+/// The Liquid Glass theme of the settings it was last made for: made again only when they
+/// change, so nothing rebuilds because of it otherwise.
+(double, GlassQuality?)? _glassThemeOf;
+late GlassThemeData _glassTheme;
 
 class DrawerApp extends StatelessWidget {
   const DrawerApp({super.key, required this.store});
@@ -71,7 +73,11 @@ class DrawerApp extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final a = store.appearance;
-        final glass = _glassThemes[(a.glass, a.quality)] ??= a.glassTheme;
+        if (_glassThemeOf != (a.tint, a.quality)) {
+          _glassThemeOf = (a.tint, a.quality);
+          _glassTheme = a.glassTheme;
+        }
+        final glass = _glassTheme;
         return MaterialApp(
           title: 'Drawer',
           debugShowCheckedModeBanner: false,
@@ -80,7 +86,7 @@ class DrawerApp extends StatelessWidget {
           darkTheme: _dark,
           color: Colors.transparent,
           builder: (context, child) => GlassLookScope(
-            look: a.glass,
+            tint: a.tint,
             // A Material over everything gives the text style to what the glass widgets put
             // on the navigator's overlay, such as toasts, which otherwise had none (Flutter's
             // yellow-underlined fallback).

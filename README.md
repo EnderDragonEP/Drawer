@@ -101,8 +101,11 @@ switches, sliders and toasts to match. **⋯ › Settings › Appearance** is la
 Display & Brightness:
 - **Appearance:** Light or Dark (with a small picture of each), or **Automatic**, which
   follows the phone. Text, icons, glass and Settings follow it.
-- **Liquid Glass:** **Clear** (see-through) or **Tinted** (more opaque, for legibility), as
-  in iOS 26.1.
+- **Liquid Glass:** a slider, as in iOS 27, from clear (more transparent) at the left to
+  tinted (more opaque, adding contrast to content and controls) at the right, under a sample
+  of real glass over your wallpaper. The middle, where the thumb settles, is the glass as it
+  comes. It changes the glass itself (`Appearance.tint`); the Blur slider below it is a
+  different thing, and blurs the wallpaper behind the drawer.
 - **Wallpaper:** Android draws the wallpaper outside Flutter, where the glass can't see it,
   and apps may not read it. So, as Smart Launcher does, Drawer captures it: **Capture** opens
   a screen with nothing on it but the wallpaper (not even the status and navigation bars),

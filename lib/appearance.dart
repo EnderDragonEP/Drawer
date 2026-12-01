@@ -18,15 +18,18 @@ enum AppearanceMode {
   };
 }
 
-/// iOS's Liquid Glass setting: Clear is the see-through glass, Tinted is more opaque, for
-/// legibility.
-enum GlassLook {
-  clear('Clear'),
-  tinted('Tinted');
+/// Three stops of iOS 27's Liquid Glass slider, as [Appearance.tint]: the clearest glass,
+/// the glass as it comes (the default), and the most opaque.
+const tintClear = 0.0, tintRegular = 0.5, tintTinted = 1.0;
 
-  const GlassLook(this.label);
-  final String label;
-}
+/// A colour for a [tint] from 0 to 1: [clear] at 0, [regular] at 0.5, [tinted] at 1.
+Color tintBetween(double tint, Color clear, Color regular, Color tinted) => tint <= tintRegular
+    ? Color.lerp(clear, regular, tint * 2)!
+    : Color.lerp(regular, tinted, (tint - tintRegular) * 2)!;
+
+double _between(double tint, double clear, double regular, double tinted) => tint <= tintRegular
+    ? clear + (regular - clear) * tint * 2
+    : regular + (tinted - regular) * (tint - tintRegular) * 2;
 
 /// How much work the glass does: Best is the full Liquid Glass (refraction, highlights),
 /// Balanced a lighter single-pass glass, Fast a plain blur.
@@ -48,7 +51,7 @@ enum GlassLevel {
 class Appearance {
   const Appearance({
     this.mode = AppearanceMode.automatic,
-    this.glass = GlassLook.clear,
+    this.tint = tintRegular,
     this.level = GlassLevel.best,
     this.wallpaper,
     this.blurredWallpaper,
@@ -60,7 +63,10 @@ class Appearance {
   });
 
   final AppearanceMode mode;
-  final GlassLook glass;
+
+  /// How opaque the glass is, as iOS 27's Liquid Glass slider: from 0, clear (more
+  /// transparent), to 1, tinted (more opaque, adding contrast to content and controls).
+  final double tint;
   final GlassLevel level;
 
   /// A picture of the wallpaper (a file). Android draws the wallpaper outside Flutter, where
@@ -103,15 +109,28 @@ class Appearance {
   GlassQuality? get quality =>
       level == GlassLevel.best && wallpaper == null ? GlassLevel.balanced.quality : level.quality;
 
-  /// The Liquid Glass theme: iOS 27 glass, see-through (Clear) or more opaque (Tinted).
+  /// The Liquid Glass theme: iOS 27 glass, as see-through or as opaque as [tint] says. The
+  /// middle is the glass as it comes; clearer glass has less of its colour and frost over
+  /// what is behind it, tinted glass more.
   GlassThemeData get glassTheme {
-    final tinted = glass == GlassLook.tinted;
-    final light = tinted
-        ? GlassThemeSettings.ios27Light.copyWith(glassColor: const Color(0xD9F8F8F8), frostOpacity: 0.85)
-        : GlassThemeSettings.ios27Light;
-    final dark = tinted
-        ? GlassThemeSettings.ios27Dark.copyWith(glassColor: const Color(0x8C1C1C1E), frostOpacity: 0.85)
-        : GlassThemeSettings.ios27Dark;
+    final light = GlassThemeSettings.ios27Light.copyWith(
+      glassColor: tintBetween(
+        tint,
+        const Color(0x1FF8F8F8),
+        GlassThemeSettings.ios27Light.glassColor!,
+        const Color(0xD9F8F8F8),
+      ),
+      frostOpacity: _between(tint, 0.1, GlassThemeSettings.ios27Light.frostOpacity!, 0.85),
+    );
+    final dark = GlassThemeSettings.ios27Dark.copyWith(
+      glassColor: tintBetween(
+        tint,
+        const Color(0x08FFFFFF),
+        GlassThemeSettings.ios27Dark.glassColor!,
+        const Color(0x8C1C1C1E),
+      ),
+      frostOpacity: _between(tint, 0.15, GlassThemeSettings.ios27Dark.frostOpacity!, 0.85),
+    );
     return GlassThemeData(
       light: GlassThemeVariant.ios27Light.copyWith(settings: light, quality: quality),
       dark: GlassThemeVariant.ios27Dark.copyWith(settings: dark, quality: quality),
@@ -120,7 +139,7 @@ class Appearance {
 
   Appearance copyWith({
     AppearanceMode? mode,
-    GlassLook? glass,
+    double? tint,
     GlassLevel? level,
     String? wallpaper,
     String? blurredWallpaper,
@@ -131,7 +150,7 @@ class Appearance {
     bool? askOnWallpaperChange,
   }) => Appearance(
     mode: mode ?? this.mode,
-    glass: glass ?? this.glass,
+    tint: tint ?? this.tint,
     level: level ?? this.level,
     wallpaper: wallpaper ?? this.wallpaper,
     blurredWallpaper: blurredWallpaper ?? this.blurredWallpaper,
@@ -146,7 +165,7 @@ class Appearance {
   /// [id].
   Appearance withWallpaper(String wallpaper, String? blurred, int? id) => Appearance(
     mode: mode,
-    glass: glass,
+    tint: tint,
     level: level,
     wallpaper: wallpaper,
     blurredWallpaper: blurred,
@@ -160,7 +179,7 @@ class Appearance {
   /// This appearance without a picture of the wallpaper: the real one shows instead.
   Appearance withoutWallpaper() => Appearance(
     mode: mode,
-    glass: glass,
+    tint: tint,
     level: level,
     dimInDark: dimInDark,
     blurAmount: blurAmount,
@@ -169,7 +188,7 @@ class Appearance {
 
   Map<String, Object?> toJson() => {
     'mode': mode.name,
-    'glass': glass.name,
+    'tint': tint,
     'level': level.name,
     'wallpaper': wallpaper,
     'blurredWallpaper': blurredWallpaper,
@@ -184,7 +203,11 @@ class Appearance {
     const d = Appearance();
     return Appearance(
       mode: AppearanceMode.values.asNameMap()[j['mode']] ?? d.mode,
-      glass: GlassLook.values.asNameMap()[j['glass']] ?? d.glass,
+      // Before the slider there were two choices: Clear, the glass as it comes, and Tinted.
+      tint: ((j['tint'] as num?)?.toDouble() ?? (j['glass'] == 'tinted' ? tintTinted : d.tint)).clamp(
+        0.0,
+        1.0,
+      ),
       level: GlassLevel.values.asNameMap()[j['level']] ?? d.level,
       wallpaper: j['wallpaper'] as String?,
       blurredWallpaper: j['blurredWallpaper'] as String?,
@@ -200,7 +223,7 @@ class Appearance {
   bool operator ==(Object other) =>
       other is Appearance &&
       other.mode == mode &&
-      other.glass == glass &&
+      other.tint == tint &&
       other.level == level &&
       other.wallpaper == wallpaper &&
       other.blurredWallpaper == blurredWallpaper &&
@@ -213,7 +236,7 @@ class Appearance {
   @override
   int get hashCode => Object.hash(
     mode,
-    glass,
+    tint,
     level,
     wallpaper,
     blurredWallpaper,
@@ -225,13 +248,13 @@ class Appearance {
   );
 }
 
-/// Gives the widgets below the Liquid Glass look (Clear or Tinted).
+/// Gives the widgets below how opaque the glass is ([Appearance.tint]).
 class GlassLookScope extends InheritedWidget {
-  const GlassLookScope({super.key, required this.look, required super.child});
-  final GlassLook look;
+  const GlassLookScope({super.key, required this.tint, required super.child});
+  final double tint;
 
   @override
-  bool updateShouldNotify(GlassLookScope oldWidget) => look != oldWidget.look;
+  bool updateShouldNotify(GlassLookScope oldWidget) => tint != oldWidget.tint;
 }
 
 /// Tells the widgets below, which sit straight on the wallpaper, whether it is dark there
@@ -247,9 +270,11 @@ class WallpaperTone extends InheritedWidget {
 /// The colours text and icons take, from the light or dark appearance (iOS's label colours).
 @immutable
 class Palette {
-  const Palette._(this.dark, this.tinted);
+  const Palette._(this.dark, this.tint);
   final bool dark;
-  final bool tinted;
+
+  /// How opaque the glass is ([Appearance.tint]).
+  final double tint;
 
   /// For text and icons straight on the wallpaper (the title, icon labels), not on glass:
   /// light on a dark wallpaper and dark on a light one, whatever the appearance, as iOS's
@@ -258,12 +283,12 @@ class Palette {
   static Palette onWallpaper(BuildContext context, {bool? tone}) {
     final palette = of(context);
     final dark = tone ?? context.dependOnInheritedWidgetOfExactType<WallpaperTone>()?.dark;
-    return dark == null || dark == palette.dark ? palette : Palette._(dark, palette.tinted);
+    return dark == null || dark == palette.dark ? palette : Palette._(dark, palette.tint);
   }
 
   static Palette of(BuildContext context) => Palette._(
     Theme.of(context).brightness == Brightness.dark,
-    context.dependOnInheritedWidgetOfExactType<GlassLookScope>()?.look == GlassLook.tinted,
+    context.dependOnInheritedWidgetOfExactType<GlassLookScope>()?.tint ?? tintRegular,
   );
 
   /// Text and icons (iOS label).
@@ -279,6 +304,8 @@ class Palette {
   Color get wash => text.withValues(alpha: 0.14);
 
   /// Over the glass of menus and folders, which have text on them: a thicker glass, as iOS's
-  /// menus, thicker still when Tinted.
-  Color get menu => dark ? Color(tinted ? 0xD91C1C1E : 0x8C1C1C1E) : Color(tinted ? 0xE6F8F8F8 : 0x99FFFFFF);
+  /// menus, thinner or thicker as the glass is clearer or more tinted.
+  Color get menu => dark
+      ? tintBetween(tint, const Color(0x661C1C1E), const Color(0x8C1C1C1E), const Color(0xD91C1C1E))
+      : tintBetween(tint, const Color(0x66FFFFFF), const Color(0x99FFFFFF), const Color(0xE6F8F8F8));
 }

@@ -577,10 +577,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.appearance.mode, AppearanceMode.dark);
     expect(find.text('Automatic'), findsOneWidget);
-    await reveal(tester, find.text('Tinted'));
-    await tester.tap(find.text('Tinted'));
+    // The Liquid Glass slider, as iOS 27's: clear at the left, tinted at the right.
+    final slider = find.byKey(const ValueKey('glass tint'));
+    await reveal(tester, slider);
+    expect(store.appearance.tint, tintRegular);
+    await tester.drag(slider, const Offset(600, 0));
     await tester.pumpAndSettle();
-    expect(store.appearance.glass, GlassLook.tinted);
+    expect(store.appearance.tint, tintTinted);
+    expect(GlassTheme.of(tester.element(slider)).data.dark.settings!.glassColor, const Color(0x8C1C1C1E));
+    await tester.drag(slider, const Offset(-900, 0));
+    await tester.pumpAndSettle();
+    expect(store.appearance.tint, tintClear);
+    expect(GlassTheme.of(tester.element(slider)).data.dark.settings!.glassColor!.a, lessThan(0.05));
     await reveal(tester, find.text('Fast'));
     await tester.tap(find.text('Fast'));
     await tester.pumpAndSettle();
