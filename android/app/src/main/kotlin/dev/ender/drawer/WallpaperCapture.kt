@@ -67,15 +67,22 @@ class WallpaperCaptureActivity : Activity() {
     }
 
     private fun hideSystemBars() {
+        // The window's top view has to exist first: in onCreate it doesn't yet, and asking for
+        // the bars' controller without it throws (Android 17).
+        val decor = window.decorView
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-            window.insetsController?.let {
-                it.hide(WindowInsets.Type.systemBars())
-                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            try {
+                window.setDecorFitsSystemWindows(false)
+                decor.windowInsetsController?.let {
+                    it.hide(WindowInsets.Type.systemBars())
+                    it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            } catch (_: Exception) {
+                // Bars left showing are better than no capture at all.
             }
         } else {
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+            decor.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
                 or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
