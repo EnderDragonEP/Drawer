@@ -2,6 +2,7 @@ import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -282,6 +283,29 @@ void main() {
     await tester.pumpAndSettle();
     expect([for (final a in store.folderApps(folder)) a.label], ['Chrome']);
     expect(find.text('This folder is empty'), findsNothing);
+  });
+
+  testWidgets('scrolling a category moves the painted grid without painting it again', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    store.setApps([
+      for (var i = 0; i < 80; i++)
+        AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+    ]);
+    await tester.pumpAndSettle();
+    // No blurred label shadows: Impeller would blur them again on every frame.
+    final label = tester.widget<Text>(find.text('Chat 1'));
+    expect(label.style!.shadows!.every((s) => s.blurRadius == 0), isTrue);
+
+    final grid = tester.renderObject<RenderRepaintBoundary>(
+      find.ancestor(of: find.byType(Wrap).first, matching: find.byType(RepaintBoundary)).first,
+    );
+    grid.debugResetMetrics();
+    await tester.drag(find.text('Chat 1'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(grid.debugAsymmetricPaintCount, greaterThan(0)); // the scroll view repainted, moving it
+    expect(grid.debugSymmetricPaintCount, 0); // the tiles were not painted again
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

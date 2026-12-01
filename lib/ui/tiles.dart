@@ -12,7 +12,9 @@ const _labelStyle = TextStyle(
   color: Colors.white,
   fontSize: 12,
   height: 1.2,
-  shadows: [Shadow(blurRadius: 3, color: Colors.black54)],
+  // A hard shadow: Impeller (Flutter's renderer) has no raster cache, so a blurred one is
+  // blurred again for every label on every frame, which made scrolling lag.
+  shadows: [Shadow(offset: Offset(0, 1), color: Color(0x99000000))],
 );
 
 /// An app's icon, loaded from Android the first time it is shown.
@@ -335,7 +337,11 @@ class ItemGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final width = ((box.maxWidth - padding.horizontal) / columns).floorToDouble();
-        final wrap = Wrap(children: [for (var i = 0; i < count; i++) tileBuilder(context, i, width)]);
+        // Its own layer: scrolling then moves the painted grid instead of painting every tile
+        // again on every frame (a SingleChildScrollView does not do this on its own).
+        final wrap = RepaintBoundary(
+          child: Wrap(children: [for (var i = 0; i < count; i++) tileBuilder(context, i, width)]),
+        );
         if (!fill) return SingleChildScrollView(padding: padding, child: wrap);
         // Space that does not scroll, so icons never go up into it.
         final top = moveDown ? (box.maxHeight * movedDown).floorToDouble() : 0.0;
