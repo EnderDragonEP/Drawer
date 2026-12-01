@@ -72,6 +72,31 @@ void main() {
     expect(find.text('Termux'), findsNothing);
   });
 
+  testWidgets('search by index shows the apps under a letter, from every category', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+
+    // On Communication; Chrome is in Internet.
+    expect(find.text('Chrome'), findsNothing);
+    await tester.tap(find.text('C'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chrome'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsNothing);
+    expect(find.text('C'), findsNWidgets(2)); // the strip, and the title
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text('Communication'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsOneWidget);
+
+    store.setSearchByIndex(false);
+    await tester.pumpAndSettle();
+    expect(find.text('C'), findsNothing);
+  });
+
   testWidgets('category names show in the bar only when turned on', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(DrawerApp(store: store));

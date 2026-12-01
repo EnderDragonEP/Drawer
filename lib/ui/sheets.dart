@@ -552,6 +552,13 @@ Future<void> showDrawerMenu(
               value: store.categoryLabels,
               onChanged: store.setCategoryLabels,
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.sort_by_alpha),
+              title: const Text('Search apps by index'),
+              subtitle: const Text('Slide along the A to Z strip to find apps by their first letter'),
+              value: store.searchByIndex,
+              onChanged: store.setSearchByIndex,
+            ),
           ],
         ),
       ),

@@ -32,6 +32,15 @@ New apps are sorted as they are installed. A built-in category you removed is no
 back. **⋮ › Reorder apps in categories** sorts everything again.
 **Add category › (a built-in one)** offers to move in the apps that belong there.
 
+## Search by index
+
+A strip of letters runs along the grid's edge (⋮ › Search apps by index, on by default). It
+shows only the letters that have apps. Touch it or slide along it, and Drawer shows every app
+under that letter, from all categories, with a bubble showing the letter under your finger.
+The apps stay on screen after you lift your finger. Back, ✕, a category or launching an app
+returns to the grid. Accented letters are filed under their plain letter (É under E). Anything
+else, such as digits or Chinese names, goes under #.
+
 ## Sorting within a category (⋮ › Sorting)
 
 By name · By install time (newest first) · By usage (launches from this drawer) · By icon

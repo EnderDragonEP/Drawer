@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../categories.dart';
 import '../native.dart';
@@ -24,6 +26,9 @@ class _DrawerPageState extends State<DrawerPage> {
   PageController? _pages;
   String? _current;
   bool _searching = false;
+
+  /// The index letter whose apps are shown, while searching by index.
+  String? _letter;
   final _query = TextEditingController();
   StreamSubscription<String?>? _changes;
   Timer? _reload;
@@ -92,6 +97,7 @@ class _DrawerPageState extends State<DrawerPage> {
   }
 
   void _openCategory(String id) {
+    _closeLetter();
     final pages = _pages;
     if (pages == null || !pages.hasClients) return;
     final to = _indexOf(id);
@@ -110,6 +116,12 @@ class _DrawerPageState extends State<DrawerPage> {
     store.setLastCategory(id);
   }
 
+  void _openLetter(String letter) => setState(() => _letter = letter);
+
+  void _closeLetter() {
+    if (_letter != null) setState(() => _letter = null);
+  }
+
   void _closeSearch() {
     FocusScope.of(context).unfocus();
     setState(() {
@@ -121,10 +133,19 @@ class _DrawerPageState extends State<DrawerPage> {
   @override
   Widget build(BuildContext context) {
     final bar = _CategoryBar(store: store, current: _current, onOpen: _openCategory);
+    final letter = store.searchByIndex ? _letter : null;
+    final grid = Row(
+      children: [
+        Expanded(child: letter != null ? _letterResults(letter) : _pager()),
+        if (store.searchByIndex)
+          _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
+      ],
+    );
     return PopScope(
-      canPop: !_searching,
+      canPop: !_searching && letter == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _closeSearch();
+        if (didPop) return;
+        _searching ? _closeSearch() : _closeLetter();
       },
       child: Scaffold(
         backgroundColor: Colors.black.withValues(alpha: 0.55),
@@ -142,18 +163,18 @@ class _DrawerPageState extends State<DrawerPage> {
                         BarPosition.left => Row(
                           children: [
                             bar,
-                            Expanded(child: _pager()),
+                            Expanded(child: grid),
                           ],
                         ),
                         BarPosition.right => Row(
                           children: [
-                            Expanded(child: _pager()),
+                            Expanded(child: grid),
                             bar,
                           ],
                         ),
                         BarPosition.bottom => Column(
                           children: [
-                            Expanded(child: _pager()),
+                            Expanded(child: grid),
                             bar,
                           ],
                         ),
@@ -167,7 +188,8 @@ class _DrawerPageState extends State<DrawerPage> {
   }
 
   Widget _topBar() {
-    final title = store.category(_current ?? '')?.label ?? '';
+    final letter = store.searchByIndex ? _letter : null;
+    final title = letter ?? store.category(_current ?? '')?.label ?? '';
     return SizedBox(
       height: 56,
       child: Row(
@@ -217,9 +239,17 @@ class _DrawerPageState extends State<DrawerPage> {
           ),
           IconButton(
             color: Colors.white,
-            tooltip: _searching ? 'Close search' : 'Search',
-            icon: Icon(_searching ? Icons.close : Icons.search),
-            onPressed: () => _searching ? _closeSearch() : setState(() => _searching = true),
+            tooltip: _searching || letter != null ? 'Close search' : 'Search',
+            icon: Icon(_searching || letter != null ? Icons.close : Icons.search),
+            onPressed: () {
+              if (_searching) {
+                _closeSearch();
+              } else if (letter != null) {
+                _closeLetter();
+              } else {
+                setState(() => _searching = true);
+              }
+            },
           ),
           IconButton(
             color: Colors.white,
@@ -230,6 +260,28 @@ class _DrawerPageState extends State<DrawerPage> {
           ),
           const SizedBox(width: 4),
         ],
+      ),
+    );
+  }
+
+  /// The apps under an index letter, from every category.
+  Widget _letterResults(String letter) {
+    final apps = store.appsUnder(letter);
+    if (apps.isEmpty) {
+      return const Center(
+        child: Text('No apps', style: TextStyle(color: Colors.white70)),
+      );
+    }
+    return ItemGrid(
+      columns: store.columns,
+      count: apps.length,
+      stackFromBottom: store.stackFromBottom,
+      tileBuilder: (context, i, width) => ItemTile(
+        store: store,
+        item: AppItem(apps[i]),
+        width: width,
+        draggable: false,
+        onOpened: _closeLetter,
       ),
     );
   }
@@ -261,6 +313,111 @@ class _DrawerPageState extends State<DrawerPage> {
         width: width,
         draggable: false,
         onOpened: _closeSearch,
+      ),
+    );
+  }
+}
+
+/// "Search apps by index": the strip of index letters beside the grid. Touching or sliding
+/// along it picks a letter; a bubble shows it under the finger.
+class _IndexStrip extends StatefulWidget {
+  const _IndexStrip({required this.letters, required this.current, required this.onLetter});
+  final List<String> letters;
+  final String? current;
+  final ValueChanged<String> onLetter;
+
+  @override
+  State<_IndexStrip> createState() => _IndexStripState();
+}
+
+class _IndexStripState extends State<_IndexStrip> {
+  /// Where the finger is on the strip, while it is down.
+  double? _touch;
+
+  void _at(double y, double height) {
+    final n = widget.letters.length;
+    final letter = widget.letters[(y / height * n).floor().clamp(0, n - 1)];
+    setState(() => _touch = y.clamp(0, height));
+    if (letter != widget.current) {
+      HapticFeedback.selectionClick();
+      widget.onLetter(letter);
+    }
+  }
+
+  void _lift() => setState(() => _touch = null);
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = widget.letters;
+    if (letters.isEmpty) return const SizedBox(width: 24);
+    return SizedBox(
+      width: 24,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final cell = min(20.0, box.maxHeight / letters.length);
+          final height = cell * letters.length;
+          final touch = _touch;
+          return Center(
+            child: SizedBox(
+              height: height,
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (e) => _at(e.localPosition.dy, height),
+                onPointerMove: (e) => _at(e.localPosition.dy, height),
+                onPointerUp: (_) => _lift(),
+                onPointerCancel: (_) => _lift(),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Column(
+                      children: [
+                        for (final l in letters)
+                          SizedBox(
+                            height: cell,
+                            child: Center(
+                              child: Text(
+                                l,
+                                style: TextStyle(
+                                  fontSize: min(11, cell * 0.75),
+                                  height: 1,
+                                  fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
+                                  color: l == widget.current ? Colors.white : Colors.white60,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (touch != null && widget.current != null)
+                      Positioned(
+                        right: 32,
+                        top: touch - 28,
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 56,
+                            height: 56,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              widget.current!,
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

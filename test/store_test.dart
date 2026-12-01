@@ -98,6 +98,18 @@ void main() {
     expect(s.removedCategories, contains('phone'));
   });
 
+  test('search by index files apps under their first letter', () {
+    expect(DrawerStore.indexLetter('Chrome'), 'C');
+    expect(DrawerStore.indexLetter('  firefox'), 'F');
+    expect(DrawerStore.indexLetter('Élan'), 'E');
+    expect(DrawerStore.indexLetter('9GAG'), '#');
+    expect(DrawerStore.indexLetter('美廉社'), '#');
+    expect(s.indexLetters, ['B', 'C', 'F', 'T', 'W']);
+    s.hide(firefox.component);
+    expect(s.indexLetters, ['B', 'C', 'T', 'W']);
+    expect([for (final a in s.appsUnder('C')) a.label], ['Chrome']);
+  });
+
   test('hidden apps are left out', () {
     s.hide(brave.component);
     expect(labels(s, 'internet'), ['Chrome', 'Firefox']);

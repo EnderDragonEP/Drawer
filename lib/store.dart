@@ -128,6 +128,9 @@ class DrawerStore extends ChangeNotifier {
   /// Category names under their icons in the category bar.
   bool categoryLabels = false;
 
+  /// The A to Z strip beside the grid that finds apps by their first letter.
+  bool searchByIndex = true;
+
   // ---- Loading and saving ----
 
   Future<void> load() async {
@@ -167,6 +170,7 @@ class DrawerStore extends ChangeNotifier {
     stackFromBottom = (j['stackFromBottom'] as bool?) ?? true;
     showLabels = (j['showLabels'] as bool?) ?? true;
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
+    searchByIndex = (j['searchByIndex'] as bool?) ?? true;
   }
 
   Map<String, Object?> toJson() => {
@@ -185,6 +189,7 @@ class DrawerStore extends ChangeNotifier {
     'stackFromBottom': stackFromBottom,
     'showLabels': showLabels,
     'categoryLabels': categoryLabels,
+    'searchByIndex': searchByIndex,
   };
 
   Timer? _saveTimer;
@@ -395,6 +400,57 @@ class DrawerStore extends ChangeNotifier {
     });
     return hits;
   }
+
+  // ---- Search by index ----
+
+  static const _letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+  /// Accented Latin letters, filed under their plain letter.
+  static const _accents = {
+    'A': 'ÀÁÂÃÄÅĀĂĄ',
+    'C': 'ÇĆĈĊČ',
+    'D': 'ĎĐ',
+    'E': 'ÈÉÊËĒĔĖĘĚ',
+    'G': 'ĜĞĠĢ',
+    'I': 'ÌÍÎÏĨĪĬĮİ',
+    'L': 'ĹĻĽĿŁ',
+    'N': 'ÑŃŅŇ',
+    'O': 'ÒÓÔÕÖØŌŎŐ',
+    'R': 'ŔŖŘ',
+    'S': 'ŚŜŞŠ',
+    'T': 'ŢŤŦ',
+    'U': 'ÙÚÛÜŨŪŬŮŰŲ',
+    'Y': 'ÝŸŶ',
+    'Z': 'ŹŻŽ',
+  };
+
+  /// The index letter an app is under: A to Z by its first letter, or # for anything else
+  /// (digits, symbols, other scripts).
+  static String indexLetter(String label) {
+    final t = label.trim();
+    if (t.isEmpty) return '#';
+    final c = t[0].toUpperCase();
+    if (_letters.contains(c)) return c;
+    for (final e in _accents.entries) {
+      if (e.value.contains(c)) return e.key;
+    }
+    return '#';
+  }
+
+  /// The index letters that have apps, A to Z, then #.
+  List<String> get indexLetters {
+    final have = {for (final a in visibleApps) indexLetter(a.label)};
+    return [
+      for (final l in '$_letters#'.split(''))
+        if (have.contains(l)) l,
+    ];
+  }
+
+  /// Visible apps under an index letter, from every category, by name.
+  List<AppInfo> appsUnder(String letter) => [
+    for (final a in visibleApps)
+      if (indexLetter(a.label) == letter) a,
+  ];
 
   List<AppInfo> get hiddenApps => [
     for (final c in hidden)
@@ -723,6 +779,11 @@ class DrawerStore extends ChangeNotifier {
 
   void setCategoryLabels(bool v) {
     categoryLabels = v;
+    _changed();
+  }
+
+  void setSearchByIndex(bool v) {
+    searchByIndex = v;
     _changed();
   }
 }
