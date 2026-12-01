@@ -1,4 +1,5 @@
 import 'package:drawer/main.dart';
+import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -117,6 +118,78 @@ void main() {
     final up = tester.getTopLeft(find.text('WhatsApp')).dy;
     // The test screen is 600 high; the grid area is most of it.
     expect(down - up, greaterThan(100));
+  });
+
+  group('pulling the drawer down closes it', () {
+    late int closed;
+    setUp(() {
+      closed = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') closed++;
+          return null;
+        },
+      );
+    });
+
+    Future<DrawerStore> open(WidgetTester tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(DrawerApp(store: store));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+      await tester.pumpAndSettle();
+      return store;
+    }
+
+    testWidgets('from a grid that fits, or the top bar', (tester) async {
+      await open(tester);
+      await tester.drag(find.text('WhatsApp'), const Offset(0, 40)); // a little: springs back
+      await tester.pumpAndSettle();
+      expect(closed, 0);
+      expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(40));
+
+      await tester.drag(find.text('WhatsApp'), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(closed, 1);
+
+      // Android puts the drawer in the background; it is back in place for next time.
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(40));
+
+      await tester.drag(find.text('Communication'), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(closed, 2);
+    });
+
+    testWidgets('from the top of a grid that scrolls', (tester) async {
+      final store = await open(tester);
+      store.setApps([
+        for (var i = 0; i < 80; i++)
+          AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+      ]);
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Chat 1'), const Offset(0, 250));
+      await tester.pumpAndSettle();
+      expect(closed, 1);
+    });
+
+    testWidgets('not when Gesture support is off', (tester) async {
+      final store = await open(tester);
+      store.setGestures(false);
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('WhatsApp'), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(closed, 0);
+    });
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

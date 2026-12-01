@@ -566,6 +566,13 @@ Future<void> showDrawerMenu(
               value: store.searchByIndex,
               onChanged: store.setSearchByIndex,
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.swipe_down_outlined),
+              title: const Text('Gesture support'),
+              subtitle: const Text('Pull the drawer down to close it'),
+              value: store.gestures,
+              onChanged: store.setGestures,
+            ),
           ],
         ),
       ),

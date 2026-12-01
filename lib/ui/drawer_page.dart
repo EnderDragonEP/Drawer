@@ -20,7 +20,7 @@ class DrawerPage extends StatefulWidget {
   State<DrawerPage> createState() => _DrawerPageState();
 }
 
-class _DrawerPageState extends State<DrawerPage> {
+class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   DrawerStore get store => widget.store;
 
   PageController? _pages;
@@ -33,9 +33,75 @@ class _DrawerPageState extends State<DrawerPage> {
   StreamSubscription<String?>? _changes;
   Timer? _reload;
 
+  // ---- Gesture support: pull the drawer down to close it ----
+
+  /// How far the drawer is pulled down, in logical pixels; it follows the finger.
+  final _pull = ValueNotifier<double>(0);
+
+  /// Animates [_pull] back up, or down and out, when the finger lifts.
+  late final AnimationController _settle =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 200))..addListener(
+        () => _pull.value =
+            _settleFrom + (_settleTo - _settleFrom) * Curves.easeOutCubic.transform(_settle.value),
+      );
+  double _settleFrom = 0, _settleTo = 0;
+
+  /// Past this, letting go closes the drawer.
+  static const _closeAt = 100.0;
+
+  bool get _gestures => store.gestures && !_searching;
+
+  void _drag(double dy) {
+    if (!_gestures) return;
+    if (_settle.isAnimating) _settle.stop();
+    final was = _pull.value;
+    _pull.value = max(0, was + dy);
+    if (was < _closeAt && _pull.value >= _closeAt) HapticFeedback.lightImpact();
+  }
+
+  void _release(double velocity) {
+    final pull = _pull.value;
+    if (pull <= 0) return;
+    if (pull >= _closeAt || (velocity > 800 && pull > 16)) {
+      _animatePull(MediaQuery.sizeOf(context).height).then((_) => SystemNavigator.pop());
+    } else {
+      _animatePull(0);
+    }
+  }
+
+  TickerFuture _animatePull(double to) {
+    _settleFrom = _pull.value;
+    _settleTo = to;
+    return _settle.forward(from: 0);
+  }
+
+  /// Overscrolling a grid at its top pulls the drawer; scrolling back up undoes it.
+  bool _onScroll(ScrollNotification n) {
+    if (!_gestures || n.metrics.axis != Axis.vertical) return false;
+    if (n is OverscrollNotification && n.dragDetails != null) {
+      if (n.overscroll < 0 || _pull.value > 0) _drag(-n.overscroll);
+    } else if (n is ScrollUpdateNotification && n.dragDetails != null && _pull.value > 0) {
+      final delta = n.scrollDelta ?? 0;
+      if (delta > 0) _drag(-delta);
+    } else if (n is ScrollEndNotification) {
+      _release(n.dragDetails?.primaryVelocity ?? 0);
+    }
+    return false;
+  }
+
+  // Once the drawer is in the background, put it back in place for next time.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      _settle.stop();
+      _pull.value = 0;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     store.addListener(_onStore);
     IconCache.instance.onColor = store.iconColorsChanged;
     // Apps from last time are already in the store: show them now, refresh behind.
@@ -51,6 +117,9 @@ class _DrawerPageState extends State<DrawerPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _settle.dispose();
+    _pull.dispose();
     store.removeListener(_onStore);
     _changes?.cancel();
     _reload?.cancel();
@@ -158,36 +227,65 @@ class _DrawerPageState extends State<DrawerPage> {
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: true,
         body: SafeArea(
-          child: Column(
-            children: [
-              _topBar(),
-              Expanded(
-                child: !store.loaded || _pages == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : _searching
-                    ? _searchResults()
-                    : switch (store.barPosition) {
-                        BarPosition.left => Row(
-                          children: [
-                            bar,
-                            Expanded(child: grid),
-                          ],
-                        ),
-                        BarPosition.right => Row(
-                          children: [
-                            Expanded(child: grid),
-                            bar,
-                          ],
-                        ),
-                        BarPosition.bottom => Column(
-                          children: [
-                            Expanded(child: grid),
-                            bar,
-                          ],
-                        ),
-                      },
-              ),
-            ],
+          child: _pullToClose(
+            Column(
+              children: [
+                _topBar(),
+                Expanded(
+                  child: !store.loaded || _pages == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : _searching
+                      ? _searchResults()
+                      : switch (store.barPosition) {
+                          BarPosition.left => Row(
+                            children: [
+                              bar,
+                              Expanded(child: grid),
+                            ],
+                          ),
+                          BarPosition.right => Row(
+                            children: [
+                              Expanded(child: grid),
+                              bar,
+                            ],
+                          ),
+                          BarPosition.bottom => Column(
+                            children: [
+                              Expanded(child: grid),
+                              bar,
+                            ],
+                          ),
+                        },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Pulling down closes the drawer: overscrolling a grid at its top, or dragging anywhere
+  /// that does not scroll (the top bar, empty space, the category bar). The same widgets are
+  /// built whether it is on or not, so turning it off keeps scroll positions.
+  Widget _pullToClose(Widget child) {
+    final on = _gestures;
+    return GestureDetector(
+      onVerticalDragUpdate: on ? (d) => _drag(d.delta.dy) : null,
+      onVerticalDragEnd: on ? (d) => _release(d.primaryVelocity ?? 0) : null,
+      onVerticalDragCancel: on ? () => _release(0) : null,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: ScrollConfiguration(
+          // The drawer itself moves at the top edge, instead of the content stretching.
+          behavior: ScrollConfiguration.of(context).copyWith(overscroll: !on),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _pull,
+            child: child,
+            builder: (context, pull, child) => Transform.translate(
+              offset: Offset(0, pull),
+              child: Opacity(opacity: (1 - pull / 400).clamp(0.2, 1.0), child: child),
+            ),
           ),
         ),
       ),
@@ -368,59 +466,63 @@ class _IndexStripState extends State<_IndexStrip> {
           return Center(
             child: SizedBox(
               height: height,
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) => _at(e.localPosition.dy, height),
-                onPointerMove: (e) => _at(e.localPosition.dy, height),
-                onPointerUp: (_) => _lift(),
-                onPointerCancel: (_) => _lift(),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Column(
-                      children: [
-                        for (final l in letters)
-                          SizedBox(
-                            height: cell,
-                            child: Center(
+              // Claims vertical drags, so sliding along the strip does not pull the drawer.
+              child: GestureDetector(
+                onVerticalDragStart: (_) {},
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (e) => _at(e.localPosition.dy, height),
+                  onPointerMove: (e) => _at(e.localPosition.dy, height),
+                  onPointerUp: (_) => _lift(),
+                  onPointerCancel: (_) => _lift(),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Column(
+                        children: [
+                          for (final l in letters)
+                            SizedBox(
+                              height: cell,
+                              child: Center(
+                                child: Text(
+                                  l,
+                                  style: TextStyle(
+                                    fontSize: min(11, cell * 0.75),
+                                    height: 1,
+                                    fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
+                                    color: l == widget.current ? Colors.white : Colors.white60,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (touch != null && widget.current != null)
+                        Positioned(
+                          right: 32,
+                          top: touch - 28,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 56,
+                              height: 56,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary,
+                                shape: BoxShape.circle,
+                              ),
                               child: Text(
-                                l,
+                                widget.current!,
                                 style: TextStyle(
-                                  fontSize: min(11, cell * 0.75),
-                                  height: 1,
-                                  fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
-                                  color: l == widget.current ? Colors.white : Colors.white60,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).colorScheme.onPrimary,
                                 ),
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                    if (touch != null && widget.current != null)
-                      Positioned(
-                        right: 32,
-                        top: touch - 28,
-                        child: IgnorePointer(
-                          child: Container(
-                            width: 56,
-                            height: 56,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              widget.current!,
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).colorScheme.onPrimary,
-                              ),
-                            ),
-                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

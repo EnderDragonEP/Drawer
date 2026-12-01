@@ -134,6 +134,9 @@ class DrawerStore extends ChangeNotifier {
   /// The A to Z strip beside the grid that finds apps by their first letter.
   bool searchByIndex = true;
 
+  /// Pulling the drawer down closes it.
+  bool gestures = true;
+
   // ---- Loading and saving ----
 
   Future<void> load() async {
@@ -175,6 +178,7 @@ class DrawerStore extends ChangeNotifier {
     showLabels = (j['showLabels'] as bool?) ?? true;
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
+    gestures = (j['gestures'] as bool?) ?? true;
   }
 
   Map<String, Object?> toJson() => {
@@ -195,6 +199,7 @@ class DrawerStore extends ChangeNotifier {
     'showLabels': showLabels,
     'categoryLabels': categoryLabels,
     'searchByIndex': searchByIndex,
+    'gestures': gestures,
   };
 
   Timer? _saveTimer;
@@ -825,6 +830,11 @@ class DrawerStore extends ChangeNotifier {
 
   void setSearchByIndex(bool v) {
     searchByIndex = v;
+    _changed();
+  }
+
+  void setGestures(bool v) {
+    gestures = v;
     _changed();
   }
 }
