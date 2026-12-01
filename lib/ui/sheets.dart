@@ -752,6 +752,7 @@ Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
             SwitchListTile(
               secondary: const Icon(Icons.label_outline),
               title: const Text('Icon labels'),
+              subtitle: const Text("Show each app's name under its icon"),
               value: store.showLabels,
               onChanged: store.setShowLabels,
             ),
