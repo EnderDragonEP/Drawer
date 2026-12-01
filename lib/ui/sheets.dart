@@ -40,8 +40,9 @@ void toast(BuildContext context, String message, {GlassToastType type = GlassToa
   GlassToast.show(host, message: message, type: type, position: GlassToastPosition.top);
 }
 
-/// Opens a Liquid Glass sheet from the bottom, as tall as what is in it. Its rows are solid
-/// (no glass on glass), as in iOS's sheets.
+/// Opens a Liquid Glass sheet from the bottom, as tall as what is in it. Its rows sit straight
+/// on its glass ([sheetSection]), and its buttons are plain wells, not glass of their own (no
+/// glass on glass), as in iOS's sheets.
 Future<T?> _sheet<T>(
   BuildContext context,
   List<Widget> Function(BuildContext sheet) children, {
@@ -95,7 +96,69 @@ class SheetBody extends StatelessWidget {
   }
 }
 
-/// A group of rows on a card, as iOS's inset grouped lists.
+/// A group of rows in a glass sheet: straight on the sheet's glass, with hairlines between
+/// them, as iOS 26's sheets and menus, rather than on a solid card ([section]), which hid the
+/// glass behind an opaque white or black panel.
+Widget sheetSection(List<Widget> children, {String? header, String? footer}) =>
+    _SheetSection(header: header, footer: footer, children: children);
+
+class _SheetSection extends StatelessWidget {
+  const _SheetSection({required this.children, this.header, this.footer});
+  final List<Widget> children;
+  final String? header;
+  final String? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final note = TextStyle(fontSize: 13, color: palette.dim);
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      final row = children[i];
+      rows.add(row);
+      if (i < children.length - 1) {
+        // Under the text, past the icon, as in iOS's lists.
+        final indent = row is GlassListTile && row.leading != null ? 56.0 : 16.0;
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(left: indent),
+            child: Container(height: 0.5, color: palette.text.withValues(alpha: 0.14)),
+          ),
+        );
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (header != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Text(header!.toUpperCase(), style: note),
+            ),
+          // The rows' press highlight keeps to rounded corners, as the card's did.
+          ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: rows,
+            ),
+          ),
+          if (footer != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Text(footer!, style: note),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A group of rows on a card, as iOS's inset grouped lists, for the solid Settings pages.
 Widget section(List<Widget> children, {String? header, String? footer}) => Padding(
   padding: const EdgeInsets.only(bottom: 14),
   child: GlassGroupedSection(
@@ -248,7 +311,7 @@ Future<String?> pickCategory(
     context,
     title: title,
     (sheet) => [
-      section([
+      sheetSection([
         for (final c in store.categories)
           if (c.id != exclude)
             GlassListTile(
@@ -558,7 +621,7 @@ Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) asy
           root,
           title: 'Add to folder',
           (sheet) => [
-            section([
+            sheetSection([
               GlassListTile(
                 leading: Icon(CupertinoIcons.folder_badge_plus, color: Palette.of(sheet).accent),
                 title: const Text('New folder'),
@@ -654,7 +717,7 @@ Future<void> showCategoryMenu(BuildContext context, DrawerStore store, String ca
     root,
     title: c.label,
     (sheet) => [
-      section(footer: '${store.countIn(c.id)} items', [
+      sheetSection(footer: '${store.countIn(c.id)} items', [
         _action(sheet, CupertinoIcons.pencil, 'Rename', () async {
           final name = await textPrompt(root, title: 'Category name', initial: c.label);
           if (name != null) store.renameCategory(c.id, name);
@@ -664,7 +727,7 @@ Future<void> showCategoryMenu(BuildContext context, DrawerStore store, String ca
           if (icon != null) store.setCategoryIcon(c.id, icon);
         }),
       ]),
-      section([
+      sheetSection([
         _action(
           sheet,
           CupertinoIcons.trash,
@@ -709,7 +772,7 @@ Future<String?> addCategory(BuildContext context, DrawerStore store) async {
     root,
     title: 'Add category',
     (sheet) => [
-      section([
+      sheetSection([
         GlassListTile(
           leading: Icon(CupertinoIcons.plus_circle, color: Palette.of(sheet).accent),
           title: const Text('Custom category'),
@@ -718,7 +781,7 @@ Future<String?> addCategory(BuildContext context, DrawerStore store) async {
         ),
       ]),
       if (missing.isNotEmpty)
-        section(header: 'Suggested', [
+        sheetSection(header: 'Suggested', [
           for (final d in missing)
             GlassListTile(
               leading: Icon(categoryIcon(d.icon), color: Palette.of(sheet).accent),
@@ -796,7 +859,7 @@ Future<void> showDrawerMenu(
             _label(sheet, 'Sorting'),
             _SortPicker(store: store),
             const SizedBox(height: 14),
-            section([
+            sheetSection([
               _action(sheet, CupertinoIcons.square_list, 'Edit categories', () {
                 Navigator.of(root)
                     .push(MaterialPageRoute<void>(builder: (_) => EditCategoriesPage(store: store)));
@@ -935,7 +998,7 @@ Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
               ),
             );
           }
-          return section([
+          return sheetSection([
             for (final a in apps)
               GlassListTile(
                 leading: AppIcon(a.component, size: 36),
