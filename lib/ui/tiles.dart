@@ -246,7 +246,13 @@ class ItemTile extends StatelessWidget {
         if (folderId != null) Navigator.of(ctx).maybePop();
         onOpened?.call();
       case FolderItem(:final folder):
-        openFolder(ctx, store, folder.id);
+        final box = ctx.findRenderObject() as RenderBox?;
+        openFolder(
+          ctx,
+          store,
+          folder.id,
+          from: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+        );
     }
   }
 

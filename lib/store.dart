@@ -149,6 +149,9 @@ class DrawerStore extends ChangeNotifier {
   /// Pulling the drawer down closes it.
   bool gestures = true;
 
+  /// Folders open in the middle of the screen instead of next to their icon.
+  bool centerFolders = false;
+
   // ---- Loading and saving ----
 
   Future<void> load() async {
@@ -192,6 +195,7 @@ class DrawerStore extends ChangeNotifier {
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
     gestures = (j['gestures'] as bool?) ?? true;
+    centerFolders = (j['centerFolders'] as bool?) ?? false;
   }
 
   Map<String, Object?> toJson() => {
@@ -213,6 +217,7 @@ class DrawerStore extends ChangeNotifier {
     'categoryLabels': categoryLabels,
     'searchByIndex': searchByIndex,
     'gestures': gestures,
+    'centerFolders': centerFolders,
   };
 
   Timer? _saveTimer;
@@ -879,6 +884,11 @@ class DrawerStore extends ChangeNotifier {
 
   void setGestures(bool v) {
     gestures = v;
+    _changed();
+  }
+
+  void setCenterFolders(bool v) {
+    centerFolders = v;
     _changed();
   }
 }

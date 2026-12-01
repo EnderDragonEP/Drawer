@@ -804,6 +804,13 @@ Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
               value: store.gestures,
               onChanged: store.setGestures,
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.center_focus_strong_outlined),
+              title: const Text('Center folders'),
+              subtitle: const Text('Folders open in the middle of the screen instead of next to their icon'),
+              value: store.centerFolders,
+              onChanged: store.setCenterFolders,
+            ),
             const Divider(),
             _row(
               sheet,

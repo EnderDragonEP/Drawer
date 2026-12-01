@@ -1,6 +1,7 @@
 import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
+import 'package:drawer/ui/folder_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -387,6 +388,35 @@ void main() {
     await tester.tap(find.text('Folder'));
     await tester.pumpAndSettle();
     expect(find.text('This folder is empty'), findsOneWidget);
+  });
+
+  testWidgets('a folder opens next to its icon, or in the middle with Center folders', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(DrawerApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+    store.createFolder('phone', name: 'Chats', apps: ['com.whatsapp/.Main']);
+    await tester.pumpAndSettle();
+    final screen = tester.getSize(find.byType(Scaffold).first);
+    final icon = tester.getCenter(find.text('Chats'));
+    expect(icon.dx, lessThan(screen.width / 3)); // bottom left
+    expect(icon.dy, greaterThan(screen.height / 2));
+
+    Offset panel() =>
+        tester.getCenter(find.descendant(of: find.byType(FolderView), matching: find.byType(Material)).first);
+    await tester.tap(find.text('Chats'));
+    await tester.pumpAndSettle();
+    expect(panel().dx, lessThan(screen.width / 2 - 50));
+    expect(panel().dy, greaterThan(screen.height / 2 + 20));
+    await tester.tapAt(const Offset(780, 20)); // outside: closes
+    await tester.pumpAndSettle();
+
+    store.setCenterFolders(true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chats'));
+    await tester.pumpAndSettle();
+    expect((panel().dx - screen.width / 2).abs(), lessThan(2));
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {

@@ -65,7 +65,9 @@ screen.
   **⋮ › Add folder** and the **+** at the top right of the open folder. The list it opens
   has a 🔍 button to search it, and apps stay ticked while you search.
 - Drag an app onto a folder to put it in.
-- Tap a folder to open it. Tap its name to rename it, and drag inside it to reorder.
+- Tap a folder to open it. It opens next to its icon, as in Smart Launcher: it sits over the
+  icon, leans toward whichever edge the icon is near, and grows out of it. **Center folders**
+  in Settings opens them in the middle instead. Tap its name to rename it, and drag inside it to reorder.
 - Long press a folder to rename it, move it to another category, or remove it (its apps go
   back into the category).
 
