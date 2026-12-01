@@ -68,7 +68,7 @@ screen.
 
 ## Importing from Smart Launcher
 
-**⋮ › Import from Smart Launcher**, then pick a Smart Launcher 6 backup (`.slbk`, made in Smart
+**⋮ › Settings › Import from Smart Launcher**, then pick a Smart Launcher 6 backup (`.slbk`, made in Smart
 Launcher's backup settings). Its categories, folders, icon order and hidden apps replace the
 ones here, and its launch counts are added, so By usage starts out useful. The order is taken
 exactly as Smart Launcher shows it, and sorting becomes Custom. Apps the backup doesn't mention
@@ -104,9 +104,9 @@ A private space (Android 15) is not listed: Android shows it only to the default
   apps again.
 - **The ⋮ menu** is compact, so it all sits near the bottom of the screen. It has **Add
   folder** and **Add category** at the top, sorting chips, then Edit categories, Reorder,
-  Import, Hidden apps and **Settings**. Settings has the layout options: columns, category
-  bar position, Stack apps from bottom, Move icons down, icon labels, Categories label,
-  Search apps by index and Gesture support.
+  Hidden apps and **Settings**. Settings has the layout options (columns, category bar
+  position, Stack apps from bottom, Move icons down, icon labels, Categories label, Search
+  apps by index and Gesture support), and Import from Smart Launcher.
 
 ## Code
 

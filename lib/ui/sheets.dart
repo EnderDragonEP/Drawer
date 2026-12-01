@@ -636,12 +636,6 @@ Future<void> showDrawerMenu(
             }),
             _row(
               sheet,
-              Icons.move_to_inbox_outlined,
-              'Import from Smart Launcher',
-              () => importFromSmartLauncher(root, store),
-            ),
-            _row(
-              sheet,
               Icons.visibility_off_outlined,
               'Hidden apps (${store.hiddenApps.length})',
               () => showHiddenApps(root, store),
@@ -668,8 +662,9 @@ Widget _row(BuildContext sheet, IconData icon, String label, VoidCallback action
 
 /// ⋮ › Settings: how the App page looks and behaves.
 Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
+  final root = _stable(context);
   return _sheet(
-    _stable(context),
+    root,
     (sheet) => [
       ListenableBuilder(
         listenable: store,
@@ -750,6 +745,13 @@ Future<void> showDrawerSettings(BuildContext context, DrawerStore store) {
               subtitle: const Text('Pull the drawer down to close it'),
               value: store.gestures,
               onChanged: store.setGestures,
+            ),
+            const Divider(),
+            _row(
+              sheet,
+              Icons.move_to_inbox_outlined,
+              'Import from Smart Launcher',
+              () => importFromSmartLauncher(root, store),
             ),
           ],
         ),

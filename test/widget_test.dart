@@ -251,6 +251,8 @@ void main() {
     await tester.tap(find.text('Gesture support'));
     await tester.pumpAndSettle();
     expect(store.gestures, isFalse);
+    await tester.ensureVisible(find.text('Import from Smart Launcher'));
+    expect(find.text('Import from Smart Launcher'), findsOneWidget);
   });
 
   testWidgets('Add folder in the menu opens a new, empty folder', (tester) async {
@@ -295,6 +297,7 @@ void main() {
     expect(store.sort, SortMode.install);
     // Compact: the layout options are in Settings, not here.
     expect(find.text('Gesture support'), findsNothing);
+    expect(find.text('Import from Smart Launcher'), findsNothing);
     // About 410 dp: under half a phone screen (it was capped at 80% before, and scrolled).
     expect(tester.getSize(find.byType(BottomSheet)).height, lessThan(420));
 
