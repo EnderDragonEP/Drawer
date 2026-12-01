@@ -260,15 +260,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     _sendWindowColor(brightness);
-    final bar = _CategoryBar(store: store, current: _current, onOpen: _openCategory);
     final letter = store.searchByIndex ? _letter : null;
-    final grid = Row(
-      children: [
-        Expanded(child: letter != null ? _letterResults(letter) : _pager()),
-        if (store.searchByIndex)
-          _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
-      ],
-    );
     final dark = brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Status bar icons that read on the light or dark appearance.
@@ -286,47 +278,68 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
         // real wallpaper outside Flutter, where glass cannot see it).
         child: GlassPage(
           background: _background(brightness),
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            resizeToAvoidBottomInset: true,
-            body: SafeArea(
-              child: _pullToClose(
-                Column(
-                  children: [
-                    // Category pages have their own title bar, just above their icons.
-                    // Category pages and index results have their title bar just above their icons,
-                    // unless it is set to stay at the top.
-                    if (_searching || !store.titleAboveList) _titleBar(),
-                    Expanded(
-                      child: !store.loaded || _pages == null
-                          ? const Center(child: CupertinoActivityIndicator(radius: 14))
-                          : _searching
-                          ? _searchResults()
-                          : switch (store.barPosition) {
-                              BarPosition.left => Row(
-                                children: [
-                                  bar,
-                                  Expanded(child: grid),
-                                ],
-                              ),
-                              BarPosition.right => Row(
-                                children: [
-                                  Expanded(child: grid),
-                                  bar,
-                                ],
-                              ),
-                              BarPosition.bottom => Column(
-                                children: [
-                                  Expanded(child: grid),
-                                  bar,
-                                ],
-                              ),
-                            },
-                    ),
-                  ],
-                ),
+          // The glass reads what is behind it from the frame itself (Impeller's backdrop).
+          // Sampling copied the whole picture again, for each glass surface, on every frame
+          // that something moved: more than the rest of the frame cost.
+          enableBackgroundSampling: false,
+          // The page's glass (title bar buttons, index strip, category bar) sits side by
+          // side over the picture, never over each other, so it can share one read of the
+          // backdrop: each glass surface's own read ends the GPU's pass and saves and reloads
+          // the whole screen.
+          child: GlassBackdropGroup(child: _scaffold()),
+        ),
+      ),
+    );
+  }
+
+  Widget _scaffold() {
+    final letter = store.searchByIndex ? _letter : null;
+    final bar = _CategoryBar(store: store, current: _current, onOpen: _openCategory);
+    final grid = Row(
+      children: [
+        Expanded(child: letter != null ? _letterResults(letter) : _pager()),
+        if (store.searchByIndex)
+          _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
+      ],
+    );
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
+        child: _pullToClose(
+          Column(
+            children: [
+              // Category pages have their own title bar, just above their icons.
+              // Category pages and index results have their title bar just above their icons,
+              // unless it is set to stay at the top.
+              if (_searching || !store.titleAboveList) _titleBar(),
+              Expanded(
+                child: !store.loaded || _pages == null
+                    ? const Center(child: CupertinoActivityIndicator(radius: 14))
+                    : _searching
+                    ? _searchResults()
+                    : switch (store.barPosition) {
+                        BarPosition.left => Row(
+                          children: [
+                            bar,
+                            Expanded(child: grid),
+                          ],
+                        ),
+                        BarPosition.right => Row(
+                          children: [
+                            Expanded(child: grid),
+                            bar,
+                          ],
+                        ),
+                        BarPosition.bottom => Column(
+                          children: [
+                            Expanded(child: grid),
+                            bar,
+                          ],
+                        ),
+                      },
               ),
-            ),
+            ],
           ),
         ),
       ),
