@@ -191,6 +191,45 @@ class DrawerStore extends ChangeNotifier {
     return light < 0.35;
   }
 
+  /// The phone's colours, for Material You, once found (see [refreshAccent]); kept, so that
+  /// they are there at the next start.
+  Accent? _phoneAccent;
+
+  /// Finds a picture's main colour, for [refreshAccent]; tests replace it.
+  Future<Accent?> Function(String path) pictureAccent = accentOfPicture;
+
+  /// The app's tint: iOS's blue, or with Material You the phone's colours (blue while they
+  /// are not known).
+  Accent get accent => appearance.materialYou ? _phoneAccent ?? Accent.blue : Accent.blue;
+
+  /// With Material You, finds the phone's colours again: they change with the wallpaper.
+  /// Android 12 and later has a palette of its own, made of the wallpaper (or picked in its
+  /// Wallpaper & style settings). Before that, Android 8.1 and later tells the wallpaper's
+  /// main colour, and Android 8.0 nothing: there it is the main colour of the picture of the
+  /// wallpaper behind the App page, if there is one. A palette is made of that colour as
+  /// Material does. Blue when there is nothing to go by.
+  Future<void> refreshAccent() async {
+    if (!appearance.materialYou) return;
+    final picture = appearance.wallpaper;
+    Accent? found;
+    try {
+      final colors = await Native.systemColors();
+      final light = colors?['light'], dark = colors?['dark'], seed = colors?['seed'];
+      if (light != null && dark != null) {
+        found = Accent(Color(light), Color(dark));
+      } else if (seed != null) {
+        found = Accent.fromSeed(Color(seed));
+      }
+    } catch (e) {
+      debugPrint('Could not read the system colours: $e');
+    }
+    if (found == null && picture != null) found = await pictureAccent(picture);
+    if (found == _phoneAccent) return;
+    _phoneAccent = found;
+    if (appearance.materialYou) notifyListeners();
+    _save();
+  }
+
   /// Measures the wallpaper picture if it is new.
   void _measureWallpaper() {
     final path = appearance.wallpaper;
@@ -262,6 +301,7 @@ class DrawerStore extends ChangeNotifier {
     final light = j['wallpaperLight'];
     _wallpaperLight = light is List ? [for (final v in light) (v as num).toDouble()] : null;
     _wallpaperLightOf = _wallpaperLight == null ? null : j['wallpaperLightOf'] as String?;
+    _phoneAccent = Accent.fromJson(j['accent']);
     iconPack = j['iconPack'] as String?;
     iconPackLabel = j['iconPackLabel'] as String?;
     IconCache.instance.setPack(iconPack);
@@ -291,6 +331,7 @@ class DrawerStore extends ChangeNotifier {
     'appearance': appearance.toJson(),
     'wallpaperLight': _wallpaperLight,
     'wallpaperLightOf': _wallpaperLightOf,
+    'accent': _phoneAccent?.toJson(),
     'iconPack': iconPack,
     'iconPackLabel': iconPackLabel,
   };
@@ -303,9 +344,16 @@ class DrawerStore extends ChangeNotifier {
     if (f == null) return;
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 400), () async {
-      final tmp = File('${f.path}.tmp');
-      await tmp.writeAsString(jsonEncode(toJson()));
-      await tmp.rename(f.path);
+      // A save that fails (its folder is gone, the disk is full) is not an error of the
+      // moment it happens to run in: the state is still here, and is saved again at the next
+      // change.
+      try {
+        final tmp = File('${f.path}.tmp');
+        await tmp.writeAsString(jsonEncode(toJson()));
+        await tmp.rename(f.path);
+      } on FileSystemException catch (e) {
+        debugPrint('Could not save ${f.path}: $e');
+      }
     });
   }
 
@@ -629,6 +677,21 @@ class DrawerStore extends ChangeNotifier {
 
   // ---- Using apps ----
 
+  /// Whether the drawer has left, for an app it opened or closed by a pull: nothing of it is
+  /// drawn until it is back (see [beforeLaunch]).
+  final away = ValueNotifier<bool>(false);
+
+  /// Whether the picture of the wallpaper is drawn by itself under everything: while the
+  /// drawer is away for an app it opened, and as it opens again, over the picture.
+  final backdrop = ValueNotifier<bool>(false);
+
+  /// Called, and waited for, before an app is opened; [launchFailed] when it then did not
+  /// open. The App page takes the drawer off screen there: what Android keeps of an app left
+  /// behind, a picture of its screen which it shows first when the app is back, is then
+  /// without the drawer, which can open again after it (see `_DrawerPageState._leave`).
+  Future<void> Function()? beforeLaunch;
+  VoidCallback? launchFailed;
+
   Future<void> launch(AppInfo app, {Rect? bounds}) async {
     launches[app.component] = (launches[app.component] ?? 0) + 1;
     _save();
@@ -637,7 +700,13 @@ class DrawerStore extends ChangeNotifier {
       // Re-sort after the app has opened, so icons do not jump under the finger.
       Future.delayed(const Duration(milliseconds: 600), notifyListeners);
     }
-    await Native.launch(app.component, bounds: bounds);
+    await beforeLaunch?.call();
+    var opened = false;
+    try {
+      opened = await Native.launch(app.component, bounds: bounds);
+    } finally {
+      if (!opened) launchFailed?.call();
+    }
   }
 
   void setLastCategory(String id) {
@@ -983,9 +1052,28 @@ class DrawerStore extends ChangeNotifier {
 
   void setAppearance(Appearance v) {
     if (v == appearance) return;
+    final recolor = v.materialYou && (!appearance.materialYou || v.wallpaper != appearance.wallpaper);
     appearance = v;
     _measureWallpaper();
     _changed();
+    if (recolor) refreshAccent();
+  }
+}
+
+/// The Material You tint for a picture (of the wallpaper): of its main colour, as Material
+/// finds it; null if the picture cannot be read.
+Future<Accent?> accentOfPicture(String path) async {
+  try {
+    final file = File(path);
+    if (!file.existsSync()) return null;
+    final picture = FileImage(file);
+    return Accent(
+      (await ColorScheme.fromImageProvider(provider: picture)).primary,
+      (await ColorScheme.fromImageProvider(provider: picture, brightness: Brightness.dark)).primary,
+    );
+  } catch (e) {
+    debugPrint('Could not find the colour of $path: $e');
+    return null;
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:drawer/appearance.dart';
 import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
+import 'package:drawer/ui/drawer_page.dart';
 import 'package:drawer/ui/folder_view.dart';
 import 'package:drawer/ui/glass.dart';
 import 'package:drawer/ui/popup.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 Map<String, Object> app(String package, String label) => {
   'component': '$package/.Main',
@@ -29,6 +31,44 @@ Future<void> reveal(WidgetTester tester, Finder f) async {
   await tester.scrollUntilVisible(f, 200, scrollable: page);
   await tester.pumpAndSettle();
 }
+
+/// The app's slot over each category in the bar, in the bar's order: where an icon is dropped
+/// on a category, and, as it lets touches through, where to tap the bar's tab under it.
+final slots = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategorySlot');
+
+/// What Android tells when Flutter's first frame on a new surface is on screen: at the start,
+/// and when the drawer is back from the background (see Native.onShown).
+Future<void> shown(WidgetTester tester) => tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+  'drawer/apps',
+  const StandardMethodCodec().encodeMethodCall(const MethodCall('shown')),
+  (_) {},
+);
+
+/// Android takes the drawer to the background, and brings it back.
+Future<void> awayAndBack(WidgetTester tester) async {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pump();
+}
+
+/// How much of the App page shows (it fades in as the drawer opens), and whether anything of
+/// the app is drawn at all (nothing once the drawer has left by itself).
+double pageOpacity(WidgetTester tester) => tester
+    .widget<Opacity>(find.descendant(of: find.byType(DrawerPage), matching: find.byType(Opacity)).first)
+    .opacity;
+bool drawn(WidgetTester tester) =>
+    tester
+        .widget<Opacity>(find.ancestor(of: find.byType(Navigator), matching: find.byType(Opacity)).first)
+        .opacity ==
+    1;
 
 /// Taps the glass back button of the page on top.
 Future<void> back(WidgetTester tester) async {
@@ -49,8 +89,11 @@ void main() {
   Object? capture;
   var captures = 0;
   String? crash;
+  // The colours Android has for Material You (see Native.systemColors).
+  var systemColors = <String, int>{};
 
   setUp(() {
+    systemColors = {};
     launched.clear();
     iconsAsked.clear();
     windowLooks.clear();
@@ -84,6 +127,8 @@ void main() {
           return report;
         case 'wallpaperId':
           return wallpaperNow;
+        case 'systemColors':
+          return systemColors;
         case 'captureWallpaper':
           captures++;
           final answer = capture;
@@ -131,9 +176,11 @@ void main() {
     await tester.pump(const Duration(seconds: 5)); // let the message go
     await tester.pumpAndSettle();
 
-    // Category bar.
-    await tester.tap(find.byIcon(Icons.public));
+    // Category bar: the package's tab bar.
+    expect(find.byType(GlassTabBar), findsOneWidget);
+    await tester.tap(slots.at(1));
     await tester.pumpAndSettle();
+    expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex, 1);
     expect(find.text('Internet'), findsOneWidget);
     expect(find.text('Chrome'), findsOneWidget);
 
@@ -146,6 +193,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Utilities'), findsOneWidget);
     expect(store.lastCategory, 'utility');
+    // The bar follows the pages: its pill goes to the category swiped to.
+    expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex, 2);
 
     // Search.
     await tester.tap(find.byIcon(CupertinoIcons.search));
@@ -254,22 +303,46 @@ void main() {
       await tester.drag(find.text('WhatsApp'), const Offset(0, 200));
       await tester.pumpAndSettle();
       expect(closed, 1);
+      // Nothing of it is drawn by then: the picture Android keeps of it is an empty one.
+      expect(drawn(tester), isFalse);
 
-      // Android puts the drawer in the background; it is back in place for next time.
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
+      // Android puts the drawer in the background. Back, it opens again once its first frame
+      // is on screen, and is in place.
+      await awayAndBack(tester);
+      expect(drawn(tester), isFalse);
+      await shown(tester);
+      await tester.pump();
+      expect(drawn(tester), isTrue);
+      expect(pageOpacity(tester), 0);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(pageOpacity(tester), inExclusiveRange(0, 1));
+      expect(tester.getTopLeft(find.text('Communication')).dy, greaterThan(rest)); // coming up
       await tester.pumpAndSettle();
+      expect(pageOpacity(tester), 1);
       expect(tester.getTopLeft(find.text('Communication')).dy, rest);
 
       await tester.drag(find.text('Communication'), const Offset(0, 200));
       await tester.pumpAndSettle();
       expect(closed, 2);
+      await awayAndBack(tester);
+      await shown(tester);
+      await tester.pumpAndSettle();
+
+      // Back closes it the same way: it goes down and away first.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(closed, 2);
+      expect(tester.getTopLeft(find.text('Communication')).dy, greaterThan(rest));
+      await tester.pumpAndSettle();
+      expect(closed, 3);
+      expect(drawn(tester), isFalse);
+      // Should Android leave it where it is, it comes back by itself, in place.
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pumpAndSettle();
+      expect(drawn(tester), isTrue);
+      expect(pageOpacity(tester), 1);
+      expect(tester.getTopLeft(find.text('Communication')).dy, rest);
     });
 
     testWidgets('from the top of a grid that scrolls', (tester) async {
@@ -350,12 +423,12 @@ void main() {
     await drag.moveBy(const Offset(0, -60));
     await tester.pumpAndSettle();
     expect(find.text('Move to category'), findsNothing); // dragging the icon instead
-    await drag.moveTo(tester.getCenter(find.byIcon(Icons.public))); // Internet, in the bar
+    await drag.moveTo(tester.getCenter(slots.at(1))); // Internet, in the bar
     await tester.pumpAndSettle();
     await drag.up();
     await tester.pumpAndSettle();
     expect(store.categoryOf('com.whatsapp/.Main'), 'internet');
-    await tester.tap(find.byIcon(Icons.call_outlined)); // back to Communication
+    await tester.tap(slots.at(0)); // back to Communication
     await tester.pumpAndSettle();
     store.moveToCategory('com.whatsapp/.Main', 'phone');
     await tester.pumpAndSettle();
@@ -609,6 +682,164 @@ void main() {
     expect(tester.widget<Text>(find.text('WhatsApp')).style!.color, const Color(0xFF000000));
   });
 
+  testWidgets("Material You tints the app with the phone's colours instead of blue", (tester) async {
+    // Android 12's own palette, as Kotlin sends it: ARGB in a signed 32 bit int.
+    const light = Color(0xFF6750A4), dark = Color(0xFFD0BCFF);
+    systemColors = {'light': light.toARGB32().toSigned(32), 'dark': dark.toARGB32().toSigned(32)};
+    final store = DrawerStore()
+      ..pictureAccent = (_) async => const Accent(Color(0xFF112233), Color(0xFF445566));
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    GlassTabBar bar() => tester.widget<GlassTabBar>(find.byType(GlassTabBar));
+    expect(store.accent, Accent.blue);
+    expect(bar().selectedIconColor, Accent.blue.light);
+
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Material You'));
+    await tester.pumpAndSettle();
+    expect(store.appearance.materialYou, isTrue);
+    expect(store.accent, const Accent(light, dark));
+    // It reaches the app's own colours, and the theme that the package's controls (and
+    // Cupertino's) take their tint from.
+    final row = tester.element(find.text('Material You'));
+    expect(Palette.of(row).accent, light);
+    expect(CupertinoTheme.of(row).primaryColor, light);
+    // Switches take it too: they are iOS's green otherwise.
+    GlassSwitch toggle() => tester.widget<GlassSwitch>(
+      find.descendant(
+        of: find.ancestor(of: find.text('Material You'), matching: find.byType(GlassListTile)),
+        matching: find.byType(GlassSwitch),
+      ),
+    );
+    expect(toggle().activeColor, light);
+    // And sliders, which are blue otherwise.
+    final slider = find.byKey(const ValueKey('glass tint'));
+    await reveal(tester, slider);
+    expect(tester.widget<GlassSlider>(slider).activeColor, light);
+    // Back up to the switch.
+    final page = find.descendant(of: find.byType(SettingsScaffold), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Material You'), -200, scrollable: page);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Material You'));
+    await tester.pumpAndSettle();
+    expect(toggle().activeColor, isNull);
+    expect(tester.widget<GlassSlider>(slider).activeColor, Accent.blue.light);
+    await tester.tap(find.text('Material You'));
+    await tester.pumpAndSettle();
+    await back(tester);
+    await back(tester);
+    expect(bar().selectedIconColor, light);
+    store.setAppearance(store.appearance.copyWith(mode: AppearanceMode.dark));
+    await tester.pumpAndSettle();
+    expect(bar().selectedIconColor, dark);
+    expect(CupertinoTheme.of(tester.element(find.byType(GlassTabBar))).primaryColor, dark);
+    store.setAppearance(store.appearance.copyWith(mode: AppearanceMode.light));
+
+    // The palette changes with the wallpaper: looked up again when the app comes back.
+    systemColors = {'light': 0xFF006E1C, 'dark': 0xFF78DC77};
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(bar().selectedIconColor, const Color(0xFF006E1C));
+
+    // Before Android 12 there is only the wallpaper's main colour: a palette is made of it.
+    systemColors = {'seed': const Color(0xFFB3261E).toARGB32().toSigned(32)};
+    await store.refreshAccent();
+    await tester.pumpAndSettle();
+    final made = Accent.fromSeed(const Color(0xFFB3261E));
+    expect(store.accent, made);
+    expect(made.light, isNot(made.dark));
+    expect(bar().selectedIconColor, made.light);
+
+    // On Android 8.0 not even that: the colour of the picture of the wallpaper, if there is
+    // one, and else blue.
+    systemColors = {};
+    await store.refreshAccent();
+    await tester.pumpAndSettle();
+    expect(store.accent, Accent.blue);
+    store.setAppearance(store.appearance.withWallpaper('/data/drawer/wallpaper_1.jpg', null, 1));
+    await tester.pumpAndSettle();
+    expect(store.accent, const Accent(Color(0xFF112233), Color(0xFF445566)));
+    expect(bar().selectedIconColor, const Color(0xFF112233));
+
+    // Off: blue again.
+    store.setAppearance(store.appearance.copyWith(materialYou: false));
+    await tester.pumpAndSettle();
+    expect(store.accent, Accent.blue);
+    expect(bar().selectedIconColor, Accent.blue.light);
+  });
+
+  testWidgets('the drawer opens with an animation at the start, and back from an app it opened', (
+    tester,
+  ) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pump();
+    // The start: the page fades in, its icons come up into place, the bar slides in.
+    expect(pageOpacity(tester), 0);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(pageOpacity(tester), inExclusiveRange(0, 1));
+    final rising = tester.getTopLeft(find.text('WhatsApp')).dy;
+    final sliding = tester.getTopLeft(find.byType(GlassTabBar)).dy;
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
+    final icon = tester.getTopLeft(find.text('WhatsApp')).dy;
+    final bar = tester.getTopLeft(find.byType(GlassTabBar)).dy;
+    expect(rising, greaterThan(icon));
+    expect(sliding, greaterThan(bar));
+
+    // Left for Home and back: as it was, with no opening (Android shows its picture of the
+    // drawer as it was first).
+    await awayAndBack(tester);
+    await shown(tester);
+    await tester.pump();
+    expect(drawn(tester), isTrue);
+    expect(pageOpacity(tester), 1);
+    expect(tester.getTopLeft(find.text('WhatsApp')).dy, icon);
+
+    // Opening an app: the drawer takes itself off screen first, then opens the app.
+    await tester.tap(find.text('WhatsApp'));
+    expect(launched, isEmpty);
+    await tester.pump();
+    expect(drawn(tester), isFalse);
+    expect(launched, ['com.whatsapp/.Main']);
+    // Back from it, the drawer opens again, once its first frame is on screen.
+    await awayAndBack(tester);
+    expect(drawn(tester), isFalse);
+    await shown(tester);
+    await tester.pump();
+    expect(drawn(tester), isTrue);
+    expect(pageOpacity(tester), 0);
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
+    expect(tester.getTopLeft(find.text('WhatsApp')).dy, icon);
+
+    // Should Android never tell, it opens a moment after it is back.
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    await awayAndBack(tester);
+    expect(drawn(tester), isFalse);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(drawn(tester), isTrue);
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
+
+    // An app that opens without covering the drawer (beside it, in a split screen): the
+    // drawer comes back by itself.
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    expect(drawn(tester), isFalse);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(drawn(tester), isTrue);
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
+  });
+
   testWidgets('choosing an icon pack loads the icons again from it', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
@@ -719,7 +950,7 @@ void main() {
     await tester.tap(find.text('Blur'));
     await tester.pumpAndSettle();
     expect(store.appearance.blur, isTrue);
-    final strength = find.byType(CupertinoSlider).last;
+    final strength = find.byType(GlassSlider).last;
     await reveal(tester, strength);
     await tester.drag(strength, const Offset(60, 0));
     await tester.pumpAndSettle();
@@ -742,6 +973,45 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
+  testWidgets("the App page's glass is the package's: read back together, or not at all without a picture", (
+    tester,
+  ) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    final bar = find.byType(GlassTabBar);
+    GlassIconButton glass() => tester.widget<GlassIconButton>(find.byType(GlassIconButton).first);
+    GlassTabBar tabs() => tester.widget<GlassTabBar>(bar);
+    GlassQuality? themed() => GlassTheme.of(tester.element(bar)).data.light.quality;
+    // All of the page's glass reads what is behind it together, once.
+    expect(find.ancestor(of: bar, matching: find.byType(GlassBackdropGroup)), findsOneWidget);
+    // No picture: the real wallpaper is outside Flutter. There is nothing to blur, so nothing
+    // is read back, and the glass is not the one that samples what is behind it.
+    expect(glass().settings!.blur, 0);
+    expect(glass().settings!.frost, 0);
+    expect(glass().quality, isNull);
+    expect(tabs().settings!.blur, 0);
+    expect(tabs().settings!.frost, 0);
+    expect(tabs().quality, isNull);
+    expect(themed(), GlassQuality.standard);
+
+    // A picture: the package's iOS 27 glass as it comes, at its full quality.
+    store.setAppearance(store.appearance.withWallpaper('/x/light.jpg', null, null));
+    await tester.pumpAndSettle();
+    expect(glass().settings, LiquidGlassSettings.ios27Light);
+    expect(glass().quality, GlassQuality.premium);
+    expect(tabs().settings, isNull); // the glass the package tuned for its bar
+    expect(tabs().quality, GlassQuality.premium);
+    expect(themed(), isNull); // each of the package's widgets at the quality it was made for
+
+    // Fast: the package's shader-free glass, for all of its widgets.
+    store.setAppearance(store.appearance.copyWith(level: GlassLevel.fast));
+    await tester.pumpAndSettle();
+    expect(glass().quality, isNull);
+    expect(tabs().quality, isNull);
+    expect(themed(), GlassQuality.minimal);
+  });
+
   testWidgets('the category bar shares its length among all categories, and never scrolls', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
@@ -750,94 +1020,145 @@ void main() {
     await tester.pumpAndSettle();
     store.setCategoryLabels(true);
     await tester.pumpAndSettle();
-    final slots = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategorySlot');
+    final bar = find.byType(GlassTabBar); // along the bottom
+    final side = find.byType(GlassSegmentedControl); // at a side
+    int open() => tester.widget<GlassTabBar>(bar).selectedIndex;
 
-    void check(BarPosition position) {
+    /// The slots: one over each category, all the same size, one after the other along the
+    /// bar ([of]) and inside it.
+    void check(BarPosition position, Finder of) {
       final rects = [for (final e in slots.evaluate()) tester.getRect(find.byWidget(e.widget))];
       expect(rects, hasLength(store.categories.length));
-      final bar = tester.getRect(
-        find
-            .descendant(
-              of: find.ancestor(of: slots.first, matching: find.byType(Stack)).first,
-              matching: find.byType(Glass),
-            )
-            .first,
-      );
+      final around = tester.getRect(of).inflate(0.01);
       final horizontal = position == BarPosition.bottom;
-      for (final r in rects) {
-        expect(bar.contains(r.topLeft) && bar.contains(r.bottomRight - const Offset(0.01, 0.01)), isTrue);
-        // All the same size.
+      for (final (i, r) in rects.indexed) {
+        expect(around.contains(r.topLeft) && around.contains(r.bottomRight), isTrue);
         expect(horizontal ? r.width : r.height, closeTo(horizontal ? rects[0].width : rects[0].height, 0.01));
+        if (i > 0) {
+          expect(
+            horizontal ? r.left : r.top,
+            closeTo(horizontal ? rects[i - 1].right : rects[i - 1].bottom, 0.01),
+          );
+        }
       }
-      expect(find.ancestor(of: slots.first, matching: find.byType(Scrollable)), findsNothing);
+      expect(find.ancestor(of: of, matching: find.byType(Scrollable)), findsNothing);
     }
 
-    check(BarPosition.bottom);
-    expect(find.text('Utilities'), findsOneWidget); // there is room for names
+    check(BarPosition.bottom, bar);
+    expect(side, findsNothing);
+    expect(tester.widget<GlassTabBar>(bar).tabs, hasLength(store.categories.length));
+    expect(find.text('Utilities'), findsWidgets); // there is room for names
     final few = tester.getSize(slots.first).width;
+    // The slots share all of the bar, inside the margins it keeps around itself.
+    final whole = tester.widget<GlassTabBar>(bar);
+    expect(
+      few * store.categories.length,
+      closeTo(tester.getSize(bar).width - 2 * whole.horizontalPadding, 0.01),
+    );
+    expect(tester.getSize(slots.first).height, whole.barHeight);
 
     for (var i = 0; i < 30; i++) {
       store.addCategory(label: 'Extra $i');
     }
     await tester.pumpAndSettle();
-    check(BarPosition.bottom);
+    check(BarPosition.bottom, bar);
+    expect(tester.widget<GlassTabBar>(bar).tabs, hasLength(store.categories.length));
     expect(tester.getSize(slots.first).width, lessThan(few));
-    // Too narrow for names: icons alone, their names on a long press of the mouse.
+    // Too narrow for names: icons alone, and smaller.
     expect(find.text('Utilities'), findsNothing);
-    final icon = tester.widget<Icon>(find.descendant(of: slots.first, matching: find.byType(Icon)));
-    expect(icon.size, lessThan(24));
+    expect(tester.widget<GlassTabBar>(bar).iconSize, lessThan(24));
 
-    // The open one sits on a pill; opening another carries the pill under it.
-    Rect pill() => tester.getRect(
-      find
-          .descendant(
-            of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Pill'),
-            matching: find.byType(IgnorePointer),
-          )
-          .first,
-    );
+    // Tapping a category opens it, and the bar's pill goes there.
     await tester.tap(slots.at(5));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 16));
-    await tester.pump(const Duration(milliseconds: 60));
-    // On its way, lifted: taller than the bar's slots.
-    expect(pill().height, greaterThan(tester.getSize(slots.at(5)).height - 10));
     await tester.pumpAndSettle();
-    expect((pill().center.dx - tester.getCenter(slots.at(5)).dx).abs(), lessThan(1));
+    expect(open(), 5);
     expect(store.lastCategory, store.categories[5].id);
 
-    // Dragged along the bar, it opens the category it is let go over.
+    // Dragged along the bar, the pill opens the category it is let go over.
     final from = tester.getCenter(slots.at(5));
     final step = tester.getCenter(slots.at(6)).dx - from.dx;
     await tester.dragFrom(from, Offset(step * 3, 0));
     await tester.pumpAndSettle();
     expect(store.lastCategory, store.categories[8].id);
-    expect((pill().center.dx - tester.getCenter(slots.at(8)).dx).abs(), lessThan(1));
+    expect(open(), 8);
 
+    // A long press opens the category's menu.
+    await tester.longPress(slots.at(2));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove "Utilities" category'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    store.setLastCategory(store.categories[8].id);
+
+    // At a side, with more categories than the package's segmented control takes: its
+    // vertical tab bar, drawn smaller when its categories would not fit, so that all of
+    // them are on screen.
     store.setBarPosition(BarPosition.left);
     await tester.pumpAndSettle();
-    check(BarPosition.left);
-    expect((pill().center.dy - tester.getCenter(slots.at(8)).dy).abs(), lessThan(1));
+    expect(side, findsNothing);
+    expect(find.ancestor(of: bar, matching: find.byType(GlassVerticalBar)), findsOneWidget);
+    check(BarPosition.left, bar);
+    final screen = tester.getSize(find.byType(Scaffold).first);
+    expect(tester.getRect(slots.first).top, greaterThanOrEqualTo(0));
+    expect(tester.getRect(slots.last).bottom, lessThanOrEqualTo(screen.height));
+    expect(tester.getRect(slots.first).height, lessThan(GlassVerticalBarMetrics.itemExtent));
+    expect(tester.getCenter(slots.first).dx, lessThan(screen.width / 4));
+    store.setBarPosition(BarPosition.right);
+    await tester.pumpAndSettle();
+    check(BarPosition.right, bar);
+    expect(tester.getCenter(slots.first).dx, greaterThan(screen.width * 3 / 4));
+
+    // With six categories or fewer: the segmented control, upright, over a strip of glass,
+    // with the bottom bar's pill and lens. As long as its categories need, at the bottom,
+    // near the thumb.
+    for (final c in store.categories.sublist(6)) {
+      store.removeCategory(c.id);
+    }
+    await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+    GlassSegmentedControl upright() => tester.widget<GlassSegmentedControl>(side);
+    expect(upright().direction, Axis.vertical);
+    expect(upright().segments, hasLength(6));
+    final strip = find.descendant(
+      of: find.ancestor(of: side, matching: find.byType(Stack)).first,
+      matching: find.byType(Glass),
+    );
+    check(BarPosition.right, strip);
+    expect(tester.getSize(slots.first).height, 60);
+    expect(tester.getSize(slots.first).height, upright().segmentExtent);
+    expect(tester.getRect(slots.last).bottom, greaterThan(screen.height - 40));
+    expect(tester.getCenter(slots.first).dx, greaterThan(screen.width * 3 / 4));
+    expect(find.text('Utilities'), findsWidgets); // and there is room for names
+    await tester.tap(slots.at(1));
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, 'internet');
+    expect(upright().selectedIndex, 1);
+    expect(find.text('Chrome'), findsOneWidget);
+
+    // Dragged along it, the pill opens the category it is let go over.
+    final top = tester.getCenter(slots.at(1));
+    await tester.dragFrom(top, Offset(0, tester.getCenter(slots.at(2)).dy - top.dy));
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, 'utility');
+
+    // On a short screen they share the height there is.
+    tester.view.physicalSize = const Size(800, 300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    check(BarPosition.right, strip);
+    expect(tester.getSize(slots.first).height, lessThan(60));
+    expect(tester.getRect(slots.first).top, greaterThanOrEqualTo(0));
   });
 
-  testWidgets('swiping between pages carries the bar\'s pill along with them, flat', (tester) async {
+  testWidgets('swiping between pages moves the bar to the category swiped to', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
-    final slots = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategorySlot');
-    Rect pill() => tester.getRect(
-      find
-          .descendant(
-            of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Pill'),
-            matching: find.byType(IgnorePointer),
-          )
-          .first,
-    );
-    final flat = pill();
-    final first = tester.getCenter(slots.at(0)).dx, second = tester.getCenter(slots.at(1)).dx;
-    expect((flat.center.dx - first).abs(), lessThan(1));
+    int open() => tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex;
+    expect(open(), 0);
 
     final width = tester.getSize(find.byType(PageView)).width;
     final finger = await tester.startGesture(tester.getCenter(find.byType(PageView)));
@@ -845,23 +1166,13 @@ void main() {
       await finger.moveBy(Offset(-width * 0.6 / 12, 0));
       await tester.pump(const Duration(milliseconds: 16));
     }
-    // Past half way: the next page is the open one, and the pill is where the pages are,
-    // between the two, and flat.
-    final pages = tester
-        .state<ScrollableState>(
-          find.descendant(of: find.byType(PageView), matching: find.byType(Scrollable)).first,
-        )
-        .position;
-    final at = pages.pixels / width;
-    expect(at, inExclusiveRange(0.5, 1));
-    expect((pill().center.dx - first) / (second - first), closeTo(at, 0.01));
-    expect(pill().height, closeTo(flat.height, 0.5));
+    // Past half way: the next page is the open one, and the bar says so.
     expect(store.lastCategory, store.categories[1].id);
+    expect(open(), 1);
 
     await finger.up();
     await tester.pumpAndSettle();
-    expect((pill().center.dx - second).abs(), lessThan(1));
-    expect(pill().height, closeTo(flat.height, 0.5));
+    expect(open(), 1);
   });
 
   testWidgets('category names show in the bar only when turned on', (tester) async {
@@ -871,7 +1182,7 @@ void main() {
     expect(find.text('Utilities'), findsNothing); // on Communication, labels off
     store.setCategoryLabels(true);
     await tester.pumpAndSettle();
-    expect(find.text('Utilities'), findsOneWidget);
+    expect(find.text('Utilities'), findsWidgets);
   });
 
   testWidgets('menu changes sorting and opens category editing', (tester) async {
@@ -960,16 +1271,16 @@ void main() {
     expect(find.text('1 apps'), findsOneWidget);
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
-    expect(find.byType(DialogPanel), findsOneWidget);
+    expect(find.byType(GlassDialog), findsOneWidget);
     expect(find.text('Folder name'), findsOneWidget);
     await tester.enterText(
-      find.descendant(of: find.byType(DialogPanel), matching: find.byType(EditableText)),
+      find.descendant(of: find.byType(GlassDialog), matching: find.byType(EditableText)),
       'Talk',
     );
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(store.folders[folder.id]!.name, 'Talk');
-    expect(find.byType(DialogPanel), findsNothing);
+    expect(find.byType(GlassDialog), findsNothing);
     expect(find.text('Talk'), findsOneWidget);
 
     // Cancel keeps the name.

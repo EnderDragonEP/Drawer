@@ -9,6 +9,7 @@ import 'package:drawer/ui/glass.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassQuality, LiquidGlassSettings;
 
 AppInfo app(String package, String label, {int installed = 0}) =>
     AppInfo(component: '$package/.Main', package: package, label: label, installed: installed);
@@ -206,20 +207,44 @@ void main() {
   test('the glass goes from clear to tinted; the middle is the glass as it comes', () {
     const regular = Appearance();
     expect(regular.tint, tintRegular);
-    double alpha(double tint) => GlassMaterial.of(tint, dark: false, thick: false).tint.a;
+    // In the middle, the package's iOS 27 glass, untouched.
+    expect(GlassLook.settingsFor(tintRegular, dark: false), LiquidGlassSettings.ios27Light);
+    expect(GlassLook.settingsFor(tintRegular, dark: true), LiquidGlassSettings.ios27Dark);
+    // Clear at the left end (the package's clear glass), more of its own colour to the right.
+    expect(GlassLook.settingsFor(tintClear, dark: false), LiquidGlassSettings.ios27Clear);
+    double alpha(double tint, {bool thick = false}) =>
+        GlassLook.settingsFor(tint, dark: false, thick: thick).glassColor.a;
     expect(alpha(tintClear), lessThan(alpha(0.25)));
     expect(alpha(0.25), lessThan(alpha(tintRegular)));
     expect(alpha(tintRegular), lessThan(alpha(0.75)));
     expect(alpha(0.75), lessThan(alpha(tintTinted)));
-    // More blur with it, and thick glass (menus, sheets) more of both than thin (bars).
-    double blur(double tint, {bool thick = false}) => GlassMaterial.of(tint, dark: true, thick: thick).blur;
-    expect(blur(tintClear), lessThan(blur(tintTinted)));
-    expect(blur(tintRegular), lessThan(blur(tintRegular, thick: true)));
-    expect(alpha(tintClear), lessThan(GlassMaterial.of(tintClear, dark: false, thick: true).tint.a));
+    // More frost with it, and thick glass (menus, sheets) more of both than thin (bars).
+    double frost(double tint) => GlassLook.settingsFor(tint, dark: true).frost;
+    expect(frost(tintClear), lessThan(frost(tintRegular)));
+    expect(
+      GlassLook.settingsFor(tintRegular, dark: true).frostOpacity,
+      lessThan(GlassLook.settingsFor(tintRegular, dark: true, thick: true).frostOpacity),
+    );
+    expect(alpha(tintClear), lessThan(alpha(tintClear, thick: true)));
+    expect(alpha(tintTinted), lessThan(alpha(tintTinted, thick: true)));
+    // The glass quality is the package's tier.
+    expect(
+      [for (final l in GlassLevel.values) l.quality],
+      [GlassQuality.premium, GlassQuality.standard, GlassQuality.minimal],
+    );
     // From before the slider: Clear was the glass as it comes, Tinted the most opaque.
     expect(Appearance.fromJson({'glass': 'clear'}).tint, tintRegular);
     expect(Appearance.fromJson({'glass': 'tinted'}).tint, tintTinted);
     expect(Appearance.fromJson(const Appearance(tint: 0.3).toJson()).tint, 0.3);
+    // Android tones the real wallpaper down behind the App page; not under a picture of it.
+    expect(const Appearance().windowColor(Brightness.dark), 0x80000000);
+    expect(const Appearance().withWallpaper('/x/w.jpg', null, null).windowColor(Brightness.dark), 0);
+    // Material You is off unless asked for, and kept.
+    expect(Appearance.fromJson({}).materialYou, isFalse);
+    expect(Appearance.fromJson(const Appearance(materialYou: true).toJson()).materialYou, isTrue);
+    expect(Accent.fromJson(Accent.blue.toJson()), Accent.blue);
+    expect(Accent.fromJson(null), isNull);
+    expect(themeFor(Brightness.dark, Accent.blue).cupertinoOverrideTheme!.primaryColor, Accent.blue.dark);
   });
 
   testWidgets('behind glass, a dim that deepens toward the clear end, as Apple advises', (tester) async {

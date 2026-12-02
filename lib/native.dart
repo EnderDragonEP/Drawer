@@ -110,11 +110,32 @@ class Native {
     await _apps.invokeMapMethod<String, Object?>('captureWallpaper', {'amount': amount}),
   );
 
+  /// Called when Flutter's first frame on a new surface is on screen: at the start, and each
+  /// time the drawer is back from the background, where Android takes its surface away. Until
+  /// then Android shows the picture it kept of the drawer in its place.
+  static set onShown(VoidCallback? callback) {
+    _onShown = callback;
+    _apps.setMethodCallHandler(
+      callback == null
+          ? null
+          : (call) async {
+              if (call.method == 'shown') _onShown?.call();
+            },
+    );
+  }
+
+  static VoidCallback? _onShown;
+
   /// The report of Drawer's last crash, if it crashed since this was last asked.
   static Future<String?> lastCrash() => _apps.invokeMethod<String>('lastCrash');
 
   /// Android's id of the wallpaper: it changes whenever the wallpaper does.
   static Future<int?> wallpaperId() => _apps.invokeMethod<int>('wallpaperId');
+
+  /// The colours Android has for Material You, as ARGB: its own palette's tint for the light
+  /// and for the dark appearance ('light' and 'dark', Android 12 and later), or else the
+  /// wallpaper's main colour ('seed', Android 8.1 to 11). Empty when it has neither.
+  static Future<Map<String, int>?> systemColors() => _apps.invokeMapMethod<String, int>('systemColors');
 
   /// Blurs the picked picture again, by [amount] (0 to 100); returns the new copy's path.
   static Future<String?> blurPicture(int amount) =>

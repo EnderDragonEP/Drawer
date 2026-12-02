@@ -3,11 +3,9 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../categories.dart';
 import '../native.dart';
@@ -28,7 +26,30 @@ class DrawerPage extends StatefulWidget {
   State<DrawerPage> createState() => _DrawerPageState();
 }
 
-class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+/// The picture of the wallpaper (blurred, with Blur), dimmed in dark appearance: behind the
+/// App page, which the glass bends, and by itself while the drawer is away for an app it
+/// opened. [appearance] has a picture.
+class WallpaperBackdrop extends StatelessWidget {
+  const WallpaperBackdrop({super.key, required this.appearance, required this.brightness});
+  final Appearance appearance;
+  final Brightness brightness;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Image.file(
+        File(appearance.background!),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+      ),
+      ColoredBox(color: appearance.pictureOverlay(brightness)),
+    ],
+  );
+}
+
+class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, WidgetsBindingObserver {
   DrawerStore get store => widget.store;
 
   PageController? _pages;
@@ -40,10 +61,6 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   String? get _current => _open.value;
   set _current(String? id) => _open.value = id;
 
-  /// While a finger swipes between pages, where they are (in pages: 1.5 is half way from the
-  /// second to the third), for the category bar's pill to follow; else null.
-  final _swipe = ValueNotifier<double?>(null);
-  bool _swiping = false;
   bool _searching = false;
 
   /// The index letter whose apps are shown, while searching by index.
@@ -52,13 +69,147 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   StreamSubscription<String?>? _changes;
   Timer? _reload;
 
+  // ---- Opening ----
+
+  /// The drawer opening, from 0 to 1: the page fades in over the wallpaper, its icons come up
+  /// into place, growing a little, and the category bar slides in from its edge. Android (or
+  /// the launcher) animates the window itself; this is what is in it, which the window,
+  /// see-through over the wallpaper, leaves to the app.
+  ///
+  /// It opens so when it starts, and when it is back after it left by itself: for an app it
+  /// opened, or closed by a pull or with Back. Not when it is back from elsewhere (after
+  /// Home, say):
+  /// Android keeps a snapshot of an app left behind, and shows that first when the app is
+  /// back, until the app has drawn. That snapshot has the drawer open in it, and opening
+  /// under it would show the drawer open, gone, then opening. When it leaves by itself the
+  /// drawer first takes itself off screen ([_leave]), so the snapshot is without it; and it
+  /// opens once its own first frame is on screen ([_onShown]), not under the snapshot.
+  late final AnimationController _enter =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+        ..addStatusListener((status) {
+          if (status != AnimationStatus.completed || !mounted) return;
+          // The page has its own picture of the wallpaper again.
+          store.backdrop.value = false;
+          // What looks where it is on the wallpaper (WallpaperRegion) looked while it was still
+          // on its way: build it again, so that it looks from where it has come to rest.
+          setState(() {});
+        });
+
+  /// The start: opens once the picture of the wallpaper is there to fade in with the rest,
+  /// or after a moment without it.
+  void _openWhenReady() {
+    final picture = store.appearance.background;
+    if (picture == null) return _play(_enter);
+    void open() {
+      if (_ready == null || !mounted) return;
+      _ready?.cancel();
+      _ready = null;
+      _play(_enter);
+    }
+
+    _ready = Timer(const Duration(milliseconds: 300), open);
+    precacheImage(FileImage(File(picture)), context, onError: (_, _) {}).then((_) => open());
+  }
+
+  Timer? _ready;
+
+  /// Takes the drawer off screen before it opens an app or closes, and waits for the frame
+  /// without it. If nothing then covers the drawer (the app opened beside it, in a split
+  /// screen), the drawer comes back by itself.
+  ///
+  /// For an app the picture of the wallpaper stays ([picture]), as if the drawer had left
+  /// the wallpaper behind: Android's snapshot is then that picture, and the drawer opens
+  /// again over it ([_comeBack]), with no change of what is behind. Closed by a pull, the
+  /// picture has faded away with the rest already.
+  Future<void> _leave({bool picture = true}) async {
+    store.away.value = true;
+    store.backdrop.value = picture;
+    _covered = false;
+    _enter.value = 0;
+    _stay?.cancel();
+    _stay = Timer(const Duration(milliseconds: 800), _comeBack);
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  /// Flutter's first frame on a new surface is on screen (see [Native.onShown]): back from
+  /// where it left for, the drawer opens.
+  void _onShown() {
+    if (store.away.value && _covered) _comeBack();
+  }
+
+  /// Back from where it left for (or the app did not open): the drawer opens again.
+  void _comeBack() {
+    _stay?.cancel();
+    _stay = null;
+    if (!store.away.value) return;
+    store.away.value = false;
+    // In place again, should it be back without having been in the background.
+    _settle.stop();
+    _pull.value = 0;
+    _closing = false;
+    // Over the picture of the wallpaper, there from the first frame: as Android swaps its
+    // snapshot for the drawer, the real wallpaper is gone for a few frames, and what is
+    // see-through then shows black.
+    store.backdrop.value = true;
+    _play(_enter);
+  }
+
+  /// Whether the drawer is closing: the page then fades away altogether.
+  bool _closing = false;
+
+  /// Brings the drawer back when the app it opened does not cover it.
+  Timer? _stay;
+
+  /// Whether the drawer has been out of sight since it left for an app.
+  bool _covered = false;
+
+  /// A screen of the App page opening, from 0 to 1: search, the apps under an index letter,
+  /// and the categories again after either. It comes up into place.
+  late final AnimationController _swap = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 1,
+  );
+
+  /// Plays [animation] from its start, or skips to its end when Android is set to remove
+  /// animations.
+  void _play(AnimationController animation) {
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+      animation.value = 1;
+    } else {
+      animation.forward(from: 0);
+    }
+  }
+
+  /// [child], [from] away and scaled by [scale] at the start of [animation], and in its place
+  /// at the end; it sets off [after] that much of the animation (0 to 1). Glass may be in
+  /// [child], so it is moved, not faded: faded by itself, glass loses sight of what is behind
+  /// it.
+  Widget _arriving(
+    Animation<double> animation,
+    Widget child, {
+    required Offset from,
+    double scale = 1,
+    double after = 0,
+  }) {
+    final curve = Interval(after, 1, curve: Curves.easeOutCubic);
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final left = 1 - curve.transform(animation.value);
+        return Transform.translate(
+          offset: from * left,
+          child: Transform.scale(scale: 1 - (1 - scale) * left, child: child),
+        );
+      },
+    );
+  }
+
   // ---- Gesture support: pull the drawer down to close it ----
 
-  /// The wallpaper's picture as the page's glass draws it (see glass.dart).
-  final _glass = GlassBackdrop();
-
   /// How far the drawer is pulled down, in logical pixels; it follows the finger.
-  late final _pull = ValueNotifier<double>(0)..addListener(_glass.moved.call);
+  final _pull = ValueNotifier<double>(0);
 
   /// Animates [_pull] back up, or down and out, when the finger lifts.
   late final AnimationController _settle =
@@ -85,10 +236,22 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     final pull = _pull.value;
     if (pull <= 0) return;
     if (pull >= _closeAt || (velocity > 800 && pull > 16)) {
-      _animatePull(MediaQuery.sizeOf(context).height).then((_) => SystemNavigator.pop());
+      _close();
     } else {
       _animatePull(0);
     }
+  }
+
+  /// Closes the drawer, after a pull or with Back: it goes down and fades away, and once it
+  /// is gone from the screen Android puts it in the background (see `popSystemNavigator` in
+  /// MainActivity.kt), from where it opens again.
+  void _close() {
+    if (_closing) return;
+    _closing = true;
+    _animatePull(MediaQuery.sizeOf(context).height).then((_) async {
+      await _leave(picture: false);
+      SystemNavigator.pop();
+    });
   }
 
   TickerFuture _animatePull(double to) {
@@ -99,10 +262,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   /// Overscrolling a grid at its top pulls the drawer; scrolling back up undoes it.
   bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis == Axis.horizontal) {
-      _followSwipe(n);
-      return false;
-    }
+    if (n.metrics.axis == Axis.horizontal) return false;
     if (!_gestures) return false;
     if (n is OverscrollNotification && n.dragDetails != null) {
       if (n.overscroll < 0 || _pull.value > 0) _drag(-n.overscroll);
@@ -115,27 +275,34 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     return false;
   }
 
-  /// A swipe between pages, from the finger going down to the pages coming to rest: the
-  /// category bar's pill follows it (a tap on the bar moves the pages too, but the pill makes
-  /// its own way there).
-  void _followSwipe(ScrollNotification n) {
-    if (n is ScrollStartNotification && n.dragDetails != null) _swiping = true;
-    if (!_swiping) return;
-    if (n is ScrollEndNotification) {
-      _swiping = false;
-      _swipe.value = null;
-    } else if (n.metrics.hasContentDimensions && n.metrics.viewportDimension > 0) {
-      _swipe.value = n.metrics.pixels / n.metrics.viewportDimension;
-    }
-  }
-
-  // Once the drawer is in the background, put it back in place for next time.
+  // Once the drawer is in the background, put it back in place for next time. Having left by
+  // itself, it opens again once its first frame is back on screen ([_onShown]; or a moment
+  // after it is back, should that never be told), or when it is back in front without
+  // having been covered at all.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final away = store.away.value;
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _settle.stop();
       _pull.value = 0;
+      _closing = false;
+      if (away) {
+        _covered = true;
+        _stay?.cancel();
+      }
+    } else if (state == AppLifecycleState.inactive) {
+      if (away && _covered) {
+        _stay?.cancel();
+        _stay = Timer(const Duration(milliseconds: 700), _comeBack);
+      } else if (away) {
+        // The app is opening over the drawer: give it longer to cover it.
+        _stay?.cancel();
+        _stay = Timer(const Duration(milliseconds: 2500), _comeBack);
+      }
     } else if (state == AppLifecycleState.resumed) {
+      // The app never covered the drawer (one that does not fill the screen).
+      if (away && !_covered) _comeBack();
+      store.refreshAccent();
       _checkWallpaper();
     }
   }
@@ -167,10 +334,14 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     WidgetsBinding.instance.addObserver(this);
     store.addListener(_onStore);
     IconCache.instance.onColor = store.iconColor;
+    Native.onShown = _onShown;
+    store.beforeLaunch = _leave;
+    store.launchFailed = _comeBack;
     // Apps from last time are already in the store: show them now, refresh behind.
     _sync();
     _loadApps();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _openWhenReady();
       // A crash since last time: show what happened, to copy and send on.
       final crash = await Native.lastCrash().catchError((Object _) => null);
       if (crash != null && mounted) await showLastCrash(context, crash);
@@ -190,11 +361,18 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _ready?.cancel();
+    _stay?.cancel();
+    Native.onShown = null;
+    if (store.beforeLaunch == _leave) store.beforeLaunch = null;
+    if (store.launchFailed == _comeBack) store.launchFailed = null;
+    store.away.value = false;
+    store.backdrop.value = false;
     _settle.dispose();
+    _enter.dispose();
+    _swap.dispose();
     _pull.dispose();
-    _glass.dispose();
     _open.dispose();
-    _swipe.dispose();
     store.removeListener(_onStore);
     _changes?.cancel();
     _reload?.cancel();
@@ -259,16 +437,24 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     }
   }
 
+  /// Whether the pager is being put next to the category to open (see [_openCategory]).
+  bool _nearing = false;
+
   void _openCategory(String id) {
     _closeLetter();
     final pages = _pages;
     if (pages == null || !pages.hasClients) return;
     final to = _indexOf(id);
     final from = pages.page?.round() ?? to;
-    if ((to - from).abs() == 1) {
-      pages.animateToPage(to, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
-    } else {
-      pages.jumpToPage(to);
+    // Its page slides in, from the side it is on. From further away than the next page, the
+    // slide starts at the page before it: sliding past all those between would build each.
+    if ((to - from).abs() > 1) {
+      _nearing = true;
+      pages.jumpToPage(to > from ? to - 1 : to + 1);
+      _nearing = false;
+    }
+    if (to != from) {
+      pages.animateToPage(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
     }
     _setCurrent(id);
   }
@@ -279,10 +465,21 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     store.setLastCategory(id);
   }
 
-  void _openLetter(String letter) => setState(() => _letter = letter);
+  void _openLetter(String letter) {
+    if (_letter == letter) return;
+    setState(() => _letter = letter);
+    _play(_swap);
+  }
 
   void _closeLetter() {
-    if (_letter != null) setState(() => _letter = null);
+    if (_letter == null) return;
+    setState(() => _letter = null);
+    _play(_swap);
+  }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    _play(_swap);
   }
 
   void _closeSearch() {
@@ -291,6 +488,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
       _searching = false;
       _query.clear();
     });
+    _play(_swap);
   }
 
   @override
@@ -304,13 +502,6 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     // itself.
     final tone = store.darkWallpaper(brightness);
     final media = MediaQuery.of(context);
-    final a = store.appearance;
-    _glass.use(
-      path: a.background,
-      overlay: a.pictureOverlay(brightness),
-      blur: GlassMaterial.of(a.tint, dark: brightness == Brightness.dark, thick: false).blur,
-      size: media.size,
-    );
     final dark =
         store.darkWallpaper(brightness, to: media.padding.top / media.size.height) ??
         brightness == Brightness.dark;
@@ -321,31 +512,48 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
         systemNavigationBarColor: Colors.transparent,
       ),
       child: PopScope(
-        canPop: !_searching && letter == null,
+        // Back closes search, then the apps under a letter, then the drawer: as a pull does,
+        // not at once, so that it is gone from the screen before Android takes it away, and
+        // opens again when it is back.
+        canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          _searching ? _closeSearch() : _closeLetter();
+          if (_searching) {
+            _closeSearch();
+          } else if (letter != null) {
+            _closeLetter();
+          } else {
+            _close();
+          }
         },
         // Pulled down, the whole page fades, the picture with it: the home screen's wallpaper
-        // shows through as the drawer goes.
-        child: ValueListenableBuilder<double>(
-          valueListenable: _pull,
-          builder: (context, pull, page) => Opacity(opacity: (1 - pull / 400).clamp(0.2, 1.0), child: page),
+        // shows through as the drawer goes. Opening, it fades in the same way.
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_pull, _enter]),
+          builder: (context, page) => Opacity(
+            opacity:
+                (1 - _pull.value / 400).clamp(_closing ? 0.0 : 0.2, 1.0) *
+                const Interval(0, 0.6, curve: Curves.easeOut).transform(_enter.value),
+            child: page,
+          ),
           // The glass bends the picture of the wallpaper drawn behind the page (Android draws
-          // the real wallpaper outside Flutter, where nothing can blur it): each glass surface
-          // draws a blurred copy of the picture where it is (see glass.dart).
-          child: GlassBackdropScope(
-            backdrop: _glass,
-            child: Stack(
-              key: _glass.frame,
-              fit: StackFit.expand,
-              children: [
-                ?_background(brightness),
-                WallpaperTone(
-                  dark: tone,
-                  child: Builder(builder: _scaffold),
-                ),
-              ],
+          // the real wallpaper outside Flutter, where nothing can blur it). All of the page's
+          // glass reads what is behind it together, once: each read on its own would end the
+          // GPU's render pass and copy the screen (see glass.dart). The group is inside the
+          // fade above, which would keep glass under it out of a group around both.
+          child: GlassBackdropGroup(
+            child: OverWallpaper(
+              picture: store.appearance.background != null,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ?_background(brightness),
+                  WallpaperTone(
+                    dark: tone,
+                    child: Builder(builder: _scaffold),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -357,23 +565,46 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   Widget _scaffold(BuildContext context) {
     final letter = store.searchByIndex ? _letter : null;
     // What is on the bar's and the strip's glass is coloured for the wallpaper behind them.
+    // Opening, the bar comes in from the edge it is at, a moment after the icons set off.
     final bar = WallpaperRegion(
       store: store,
-      child: ValueListenableBuilder(
-        valueListenable: _open,
-        builder: (context, current, _) =>
-            _CategoryBar(store: store, current: current, swipe: _swipe, onOpen: _openCategory),
+      child: _arriving(
+        _enter,
+        from: switch (store.barPosition) {
+          BarPosition.left => const Offset(-80, 0),
+          BarPosition.right => const Offset(80, 0),
+          BarPosition.bottom => const Offset(0, 80),
+        },
+        after: 0.12,
+        ValueListenableBuilder(
+          valueListenable: _open,
+          builder: (context, current, _) =>
+              _CategoryBar(store: store, current: current, onOpen: _openCategory),
+        ),
       ),
     );
-    final grid = Row(
-      children: [
-        Expanded(child: letter != null ? _letterResults(letter) : _pager()),
-        if (store.searchByIndex)
-          WallpaperRegion(
-            store: store,
-            child: _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
+    // The icons come up into place, growing a little; the apps under a letter, and the
+    // categories after them, come up too.
+    final grid = _arriving(
+      _enter,
+      from: const Offset(0, 36),
+      scale: 0.95,
+      Row(
+        children: [
+          Expanded(
+            child: _arriving(
+              _swap,
+              from: const Offset(0, 20),
+              letter != null ? _letterResults(letter) : _pager(),
+            ),
           ),
-      ],
+          if (store.searchByIndex)
+            WallpaperRegion(
+              store: store,
+              child: _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
+            ),
+        ],
+      ),
     );
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -388,14 +619,18 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
               if (_searching || !store.titleAboveList)
                 WallpaperRegion(
                   store: store,
-                  // Shows the open category's name.
-                  child: ValueListenableBuilder(valueListenable: _open, builder: (_, _, _) => _titleBar()),
+                  // Shows the open category's name. The search field comes down into place.
+                  child: _arriving(
+                    _swap,
+                    from: Offset(0, _searching ? -16 : 0),
+                    ValueListenableBuilder(valueListenable: _open, builder: (_, _, _) => _titleBar()),
+                  ),
                 ),
               Expanded(
                 child: !store.loaded || _pages == null
                     ? const Center(child: CupertinoActivityIndicator(radius: 14))
                     : _searching
-                    ? _searchResults()
+                    ? _arriving(_swap, from: const Offset(0, 20), _searchResults())
                     : switch (store.barPosition) {
                         BarPosition.left => Row(
                           children: [
@@ -428,20 +663,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   /// without one, when the real wallpaper shows through the window.
   Widget? _background(Brightness brightness) {
     final a = store.appearance;
-    final picture = a.background;
-    if (picture == null) return null;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.file(
-          File(picture),
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          filterQuality: FilterQuality.medium,
-        ),
-        ColoredBox(color: a.pictureOverlay(brightness)),
-      ],
-    );
+    if (a.background == null) return null;
+    return WallpaperBackdrop(appearance: a, brightness: brightness);
   }
 
   /// Pulling down closes the drawer: overscrolling a grid at its top, or dragging anywhere
@@ -483,34 +706,18 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     if (_searching) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-        child: Builder(
-          builder: (context) {
-            final ink = Palette.onGlass(context);
-            return Row(
-              children: [
-                Expanded(
-                  child: SearchField(
-                    controller: _query,
-                    autofocus: true,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (q) {
-                      final hits = store.search(q);
-                      if (hits.isNotEmpty) {
-                        store.launch(hits.first);
-                        _closeSearch();
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                RoundGlassButton(
-                  semanticLabel: 'Cancel',
-                  icon: Icon(CupertinoIcons.xmark, color: ink.text),
-                  onPressed: _closeSearch,
-                ),
-              ],
-            );
+        child: SearchField(
+          controller: _query,
+          autofocus: true,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (q) {
+            final hits = store.search(q);
+            if (hits.isNotEmpty) {
+              store.launch(hits.first);
+              _closeSearch();
+            }
           },
+          onCancel: _closeSearch,
         ),
       );
     }
@@ -571,7 +778,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
                 letter != null ? CupertinoIcons.xmark : CupertinoIcons.search,
                 color: Palette.onGlass(context).text,
               ),
-              onPressed: () => letter != null ? _closeLetter() : setState(() => _searching = true),
+              onPressed: () => letter != null ? _closeLetter() : _openSearch(),
             ),
           ),
           const SizedBox(width: 8),
@@ -615,7 +822,9 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     final cats = store.categories;
     return PageView.custom(
       controller: _pages,
-      onPageChanged: (i) => _setCurrent(cats[i].id),
+      onPageChanged: (i) {
+        if (!_nearing) _setCurrent(cats[i].id);
+      },
       childrenDelegate: SliverChildBuilderDelegate(
         (context, i) => _CategoryGrid(
           store: store,
@@ -623,12 +832,6 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
           title: store.titleAboveList ? _titleBar(cats[i].id) : null,
         ),
         childCount: cats.length,
-        // A page sliding is painted again where it is, so the glass on it (its title bar's
-        // buttons) bends the picture under where it is now; its grid of icons has a layer of
-        // its own and is only moved. With a layer per page, its glass was moved too, showing
-        // the picture from where the page had been, and every glass surface on the screen
-        // had to be told to paint again, the bar's too, on every frame of a swipe.
-        addRepaintBoundaries: false,
       ),
     );
   }
@@ -697,70 +900,75 @@ class _IndexStripState extends State<_IndexStrip> {
           final height = cell * letters.length;
           final touch = _touch;
           return Center(
-            // On a slim glass capsule.
-            child: Glass(
-              radius: 13,
-              clip: false, // the letter's bubble is drawn beside the strip
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: SizedBox(
-                height: height,
-                // Claims vertical drags, so sliding along the strip does not pull the drawer.
-                child: GestureDetector(
-                  onVerticalDragStart: (_) {},
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (e) => _at(e.localPosition.dy, height),
-                    onPointerMove: (e) => _at(e.localPosition.dy, height),
-                    onPointerUp: (_) => _lift(),
-                    onPointerCancel: (_) => _lift(),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Column(
+            // On a slim glass capsule: behind the letters, not around them, as the letter's
+            // bubble is drawn beside the strip, and glass keeps what is on it to its bounds.
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Positioned.fill(child: Glass(radius: 13)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: SizedBox(
+                    height: height,
+                    // Claims vertical drags, so sliding along the strip does not pull the drawer.
+                    child: GestureDetector(
+                      onVerticalDragStart: (_) {},
+                      child: Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: (e) => _at(e.localPosition.dy, height),
+                        onPointerMove: (e) => _at(e.localPosition.dy, height),
+                        onPointerUp: (_) => _lift(),
+                        onPointerCancel: (_) => _lift(),
+                        child: Stack(
+                          clipBehavior: Clip.none,
                           children: [
-                            for (final l in letters)
-                              SizedBox(
-                                height: cell,
-                                child: Center(
-                                  child: Text(
-                                    l,
-                                    style: TextStyle(
-                                      fontSize: min(11, cell * 0.75),
-                                      height: 1,
-                                      fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
-                                      color: l == widget.current ? palette.text : palette.dim,
+                            Column(
+                              children: [
+                                for (final l in letters)
+                                  SizedBox(
+                                    height: cell,
+                                    child: Center(
+                                      child: Text(
+                                        l,
+                                        style: TextStyle(
+                                          fontSize: min(11, cell * 0.75),
+                                          height: 1,
+                                          fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
+                                          color: l == widget.current ? palette.text : palette.dim,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (touch != null && widget.current != null)
+                              Positioned(
+                                right: 32,
+                                top: touch - 28,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    width: 56,
+                                    height: 56,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
+                                    child: Text(
+                                      widget.current!,
+                                      style: TextStyle(
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.bold,
+                                        color: palette.onAccent,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                           ],
                         ),
-                        if (touch != null && widget.current != null)
-                          Positioned(
-                            right: 32,
-                            top: touch - 28,
-                            child: IgnorePointer(
-                              child: Container(
-                                width: 56,
-                                height: 56,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
-                                child: Text(
-                                  widget.current!,
-                                  style: TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                    color: CupertinoColors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
           );
         },
@@ -851,7 +1059,8 @@ class _Block extends StatelessWidget {
                       count: count,
                       fill: false,
                       stackFromBottom: store.stackFromBottom,
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                      // The bottom bar keeps a margin of its own above itself.
+                      padding: EdgeInsets.fromLTRB(8, 0, 8, store.barPosition == BarPosition.bottom ? 6 : 12),
                       tileBuilder: tileBuilder,
                     ),
                   ),
@@ -864,527 +1073,301 @@ class _Block extends StatelessWidget {
   }
 }
 
-/// The bar of category icons, along the bottom or a side. Its categories share its length
-/// evenly, however many there are, so it never scrolls: their icons shrink when the slots get
-/// narrow, and their names (with Categories label) go when there is no room left for them.
+/// The bar of category icons, the package's: along the bottom its tab bar (GlassTabBar); at a
+/// side its segmented control, which can stand upright, over a strip of glass, for up to six
+/// categories (all that control takes), and its vertical tab bar for more. The open category
+/// sits on the bar's pill, which lifts off as a lens of glass when another is opened, and is
+/// carried under the finger by a drag along the bar. Its categories share its length,
+/// however many there are, so it never scrolls: their slots get narrower and what is in them
+/// smaller, and the vertical tab bar, whose slots are of one size, is drawn smaller as a
+/// whole.
 ///
-/// The open category sits on a pill. Opening another lifts the pill off the bar as a lens of
-/// glass, carries it there on a spring (stretched as it speeds up, squashed as it brakes) and
-/// sets it down again; dragging along the bar picks it up and carries it under the finger.
 /// Tap a category to open it, long press it to edit it, drop an icon on it to move it there.
-class _CategoryBar extends StatefulWidget {
-  const _CategoryBar({required this.store, required this.current, required this.swipe, required this.onOpen});
+/// The bar knows taps and drags only, so the last two are the app's, on a slot laid over each
+/// category ([_CategorySlot]) that lets every other touch through to the bar.
+class _CategoryBar extends StatelessWidget {
+  const _CategoryBar({required this.store, required this.current, required this.onOpen});
   final DrawerStore store;
   final String? current;
-
-  /// Where the pages are while a finger swipes between them: the pill follows them there,
-  /// flat, rather than lifting off to the next category once half way.
-  final ValueListenable<double?> swipe;
   final void Function(String id) onOpen;
 
-  /// How thick the bar is, with or without names: the grid does not move when they are
-  /// turned on.
-  static const thickness = 56.0;
+  /// The margins the bottom bar keeps around itself. They are given to the bar, not put
+  /// around it, as its lens is drawn in them when it lifts off the bar.
+  static const _beside = 12.0, _aboveAndBelow = 10.0;
 
-  @override
-  State<_CategoryBar> createState() => _CategoryBarState();
-}
+  /// How tall the bottom bar is, as the package makes it.
+  static const _height = 62.0;
 
-class _CategoryBarState extends State<_CategoryBar> with SingleTickerProviderStateMixin {
-  static const _thickness = _CategoryBar.thickness;
+  /// A side bar: how wide it is, and how long a category's slot in it is while there is
+  /// room for all of them.
+  static const _sideWidth = 56.0, _sideSlot = 60.0;
 
-  /// The least a slot keeps for a finger while the bar leaves room at its ends.
-  static const _finger = 48.0;
+  /// The room a side bar keeps between its edge and its pill.
+  static const _sideInset = 4.0;
 
-  late final _pill = _PillMotion(this, max(0, _open));
+  /// How many categories the package's segmented control takes.
+  static const _mostSegments = 6;
 
-  int get _open => widget.store.categories.indexWhere((c) => c.id == widget.current);
-
-  /// A drag along the bar: where it started (in slots), how far it has gone (in pixels), and
-  /// the slot under the finger last, for a tick as it crosses into the next.
-  double _dragFrom = 0, _dragged = 0;
-  int _dragSlot = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.swipe.addListener(_onSwipe);
-  }
-
-  @override
-  void didUpdateWidget(_CategoryBar old) {
-    super.didUpdateWidget(old);
-    if (old.swipe != widget.swipe) {
-      old.swipe.removeListener(_onSwipe);
-      widget.swipe.addListener(_onSwipe);
-    }
-    final open = _open;
-    if (open >= 0 && open != _pill.index && !_pill.following) _pill.moveTo(open);
-  }
-
-  void _onSwipe() {
-    final at = widget.swipe.value;
-    final last = widget.store.categories.length - 1;
-    if (at != null) {
-      _pill.follow(at.clamp(0.0, max(0, last).toDouble()));
-    } else if (_pill.following) {
-      final open = _open;
-      _pill.stopFollowing(open >= 0 ? open : _pill.index);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.swipe.removeListener(_onSwipe);
-    _pill.dispose();
-    super.dispose();
-  }
+  /// The vertical tab bar's own measures: each category's extent along it, its width, and
+  /// the room it keeps at each end.
+  static const _stripSlot = GlassVerticalBarMetrics.itemExtent;
+  static const _stripWidth = GlassVerticalBarMetrics.controlExtent;
+  static const _stripEnd = 6.0;
 
   @override
   Widget build(BuildContext context) {
-    final store = widget.store;
     final categories = store.categories;
     if (categories.isEmpty) return const SizedBox.shrink();
-    _pill.reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final position = store.barPosition;
-    final horizontal = position == BarPosition.bottom;
-    return Padding(
-      padding: horizontal
-          ? const EdgeInsets.fromLTRB(12, 4, 12, 10)
-          : const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-      child: SizedBox(
-        width: horizontal ? double.infinity : _thickness,
-        height: horizontal ? _thickness : double.infinity,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final length = horizontal ? box.maxWidth : box.maxHeight;
-            final n = categories.length;
-            // Room at the ends, clear of the capsule's rounded ends, while every slot keeps
-            // room for a finger; past that the slots take it, a little kept off the ends.
-            final end = (length - 28) / n >= _finger ? 14.0 : 6.0;
-            final slot = (length - 2 * end) / n;
-            Rect slotAt(int i) => horizontal
-                ? Rect.fromLTWH(end + i * slot, 0, slot, _thickness)
-                : Rect.fromLTWH(0, end + i * slot, _thickness, slot);
-            final look = _SlotLook(
-              icon: (slot - 8).clamp(10.0, 24.0),
-              width: horizontal ? slot : _thickness,
-              // A name needs a slot wide enough to show some of it, and (at a side) tall
-              // enough for it under the icon; it gets smaller as the slots do.
-              labels: store.categoryLabels && (horizontal ? slot >= 26 : slot >= 44),
-              labelSize: !horizontal || slot >= 44
-                  ? 10
-                  : slot >= 34
-                  ? 9
-                  : 8,
-            );
-            final open = _open;
-            final bar = Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // A glass capsule, as iOS's tab bar. The pill and the icons are drawn over it
-                // rather than in it, so the pill can stand past its edges when it is lifted.
-                Positioned.fill(
-                  child: Glass(radius: _thickness / 2, child: const SizedBox.expand()),
+    final n = categories.length;
+    final open = max(0, categories.indexWhere((c) => c.id == current));
+    final palette = Palette.onGlass(context);
+    final look = GlassLook.of(context);
+
+    GlassTabBar bar(List<GlassTab> tabs, {double? iconSize}) => GlassTabBar.bottom(
+      tabs: tabs,
+      selectedIndex: open,
+      onTabSelected: (i) => onOpen(categories[i].id),
+      horizontalPadding: _beside,
+      verticalPadding: _aboveAndBelow,
+      barHeight: _height,
+      iconSize: iconSize,
+      selectedIconColor: palette.accent,
+      unselectedIconColor: palette.text,
+      settings: look.barSettings,
+      quality: look.quality,
+    );
+
+    if (store.barPosition == BarPosition.bottom) {
+      return LayoutBuilder(
+        builder: (context, box) {
+          final slot = (box.maxWidth - 2 * _beside) / n;
+          // A name needs a slot wide enough to show some of it; it gets smaller as the
+          // slots do.
+          final labels = store.categoryLabels && slot >= 26;
+          final labelSize = slot >= 44
+              ? 10.0
+              : slot >= 34
+              ? 9.0
+              : 8.0;
+          return Stack(
+            children: [
+              bar(
+                [
+                  for (final c in categories)
+                    GlassTab(
+                      icon: _TabFace(category: c, width: slot - 8, label: labels, labelSize: labelSize),
+                      semanticLabel: c.label,
+                    ),
+                ],
+                // As big as the bar's own icons while there is room, smaller as the slots
+                // get narrow.
+                iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
+              ),
+              // Over the bar itself, inside its margins.
+              Positioned(
+                left: _beside,
+                right: _beside,
+                top: _aboveAndBelow,
+                height: _height,
+                child: Row(
+                  children: [
+                    for (final c in categories)
+                      Expanded(
+                        child: _CategorySlot(store: store, category: c),
+                      ),
+                  ],
                 ),
-                if (open >= 0)
-                  Positioned.fill(
-                    child: _Pill(motion: _pill, slot: slot, end: end, horizontal: horizontal),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
+    // At a side, with more categories than the segmented control takes: the tab bar as the
+    // vertical bar the package draws in iPhone Duo's strip (it only does that by itself on
+    // iOS; GlassVerticalBar asks for it). An icon for each category, their names beside
+    // them while it is pressed, and a lens that is nearly square and bends nothing. It is as
+    // long as its categories need, and drawn smaller when that is more than there is room
+    // for.
+    if (n > _mostSegments) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: SizedBox(
+          width: _stripWidth,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                width: _stripWidth,
+                height: 2 * _stripEnd + n * _stripSlot,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    GlassVerticalBar(
+                      data: GlassVerticalBarData(
+                        edge: store.barPosition == BarPosition.left
+                            ? GlassVerticalBarEdge.leading
+                            : GlassVerticalBarEdge.trailing,
+                        // The bar's width and the inset it keeps from the edge: none here.
+                        width: _stripWidth + GlassVerticalBarMetrics.inset,
+                        top: 0,
+                        bottom: 0,
+                      ),
+                      child: bar([
+                        for (final c in categories)
+                          GlassTab(icon: Icon(categoryIcon(c.icon)), label: c.label),
+                      ]),
+                    ),
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: _stripEnd),
+                        child: Column(
+                          children: [
+                            for (final c in categories)
+                              Expanded(
+                                child: _CategorySlot(store: store, category: c),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // At a side, as the bottom bar looks. The tab bar itself only lies flat (turned a
+    // quarter, its glass comes out bent out of shape), so here it is the package's segmented
+    // control, which stands upright with the same pill and lens. That control's track is a
+    // flat fill, so the strip of glass behind it is the app's ([Glass]): behind the control,
+    // not around it, as glass keeps what is on it to its bounds, and the lens stands past
+    // them.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Near the thumb, at the bottom, and as long as its categories need; they share
+          // what room there is when that is less.
+          final slot = min(_sideSlot, (box.maxHeight - 2 * _sideInset) / n);
+          final labels = store.categoryLabels && slot >= 44;
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              width: _sideWidth,
+              height: slot * n + 2 * _sideInset,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Positioned.fill(child: Glass(radius: _sideWidth / 2)),
+                  GlassSegmentedControl(
+                    direction: Axis.vertical,
+                    height: _sideWidth,
+                    segmentExtent: slot,
+                    padding: const EdgeInsets.all(_sideInset),
+                    segments: [
+                      for (final c in categories)
+                        GlassSegment(
+                          icon: _TabFace(
+                            category: c,
+                            width: _sideWidth - 2 * _sideInset - 4,
+                            label: labels,
+                            labelSize: 9,
+                          ),
+                          semanticLabel: c.label,
+                        ),
+                    ],
+                    selectedIndex: open,
+                    onSegmentSelected: (i) => onOpen(categories[i].id),
+                    iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
+                    selectedIconColor: palette.accent,
+                    unselectedIconColor: palette.text,
+                    // The strip of glass behind it is the track; the pill as the tab bar's.
+                    backgroundColor: const Color(0x00000000),
+                    indicatorColor: palette.text.withValues(alpha: 0.1),
+                    useOwnLayer: true,
+                    quality: look.quality,
                   ),
-                for (final (i, c) in categories.indexed)
-                  Positioned.fromRect(
-                    rect: slotAt(i),
-                    child: _CategorySlot(
-                      store: store,
-                      category: c,
-                      selected: i == open,
-                      pill: open >= 0 ? _pill : null,
-                      index: i,
-                      look: look,
-                      onOpen: widget.onOpen,
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.all(_sideInset),
+                      child: Column(
+                        children: [
+                          for (final c in categories)
+                            Expanded(
+                              child: _CategorySlot(store: store, category: c),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-              ],
-            );
-            if (open < 0) return bar;
-            // Dragging along the bar carries the pill; letting go opens the category under it.
-            void start() {
-              _dragFrom = _pill.position;
-              _dragged = 0;
-              _dragSlot = open;
-              _pill.pickUp();
-            }
-
-            void update(double delta) {
-              _dragged += delta;
-              var at = _dragFrom + _dragged / slot;
-              // It resists past the first and last.
-              if (at < 0) at *= 0.3;
-              if (at > n - 1) at = n - 1 + (at - (n - 1)) * 0.3;
-              _pill.carryTo(at);
-              final under = at.round().clamp(0, n - 1);
-              if (under != _dragSlot) {
-                _dragSlot = under;
-                HapticFeedback.selectionClick();
-              }
-            }
-
-            void finish() {
-              final to = (_dragFrom + _dragged / slot).round().clamp(0, n - 1);
-              _pill.setDown(to);
-              if (to != open) widget.onOpen(categories[to].id);
-            }
-
-            return horizontal
-                ? GestureDetector(
-                    // From where the finger went down, so the pill keeps under it.
-                    dragStartBehavior: DragStartBehavior.down,
-                    onHorizontalDragStart: (_) => start(),
-                    onHorizontalDragUpdate: (d) => update(d.delta.dx),
-                    onHorizontalDragEnd: (_) => finish(),
-                    onHorizontalDragCancel: finish,
-                    child: bar,
-                  )
-                : GestureDetector(
-                    // From where the finger went down, so the pill keeps under it.
-                    dragStartBehavior: DragStartBehavior.down,
-                    onVerticalDragStart: (_) => start(),
-                    onVerticalDragUpdate: (d) => update(d.delta.dy),
-                    onVerticalDragEnd: (_) => finish(),
-                    onVerticalDragCancel: finish,
-                    child: bar,
-                  );
-          },
-        ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-/// How the pill under the open category moves, in slots (0 is the first category). It is
-/// lifted at once when it sets off: it swells past the bar on a bouncy spring and turns to
-/// glass on a quick one. It travels on a spring of its own, and is set down when it is
-/// nearly there, where it dips under its resting size and comes back, and turns flat again.
-/// Its acceleration stretches it along its way as it sets off and squashes it as it brakes.
-class _PillMotion extends ChangeNotifier {
-  _PillMotion(TickerProvider vsync, int index)
-    : _at = index.toDouble(),
-      _to = index.toDouble(),
-      index = index {
-    _ticker = vsync.createTicker(_tick);
-  }
-
-  late final Ticker _ticker;
-
-  /// The category the pill is going to, or is at.
-  int index;
-
-  /// Lands at once, without lifting ("Remove animations").
-  bool reduceMotion = false;
-
-  /// Where the pill is, in slots.
-  double get position => _at;
-  double _at, _speed = 0, _to, _from = 0;
-
-  /// How far it is lifted: 0 at rest, 1 lifted; past both while it bounces.
-  double get lift => _lift;
-  double _lift = 0, _liftSpeed = 0;
-  bool _lifted = false;
-
-  /// How long it has been up, in seconds: it stays up a moment even on a short way, long
-  /// enough to swell to its full size.
-  double _up = 0;
-  static const _upAtLeast = 0.24;
-
-  /// How much of it is glass rather than a flat fill, 0 to 1.
-  double get glass => _glass;
-  double _glass = 0, _glassSpeed = 0;
-
-  /// How much it is stretched along its way (more than 0) or squashed (less).
-  double get stretch => _stretch;
-  double _stretch = 0;
-
-  bool _carried = false;
-  double _carryTo = 0;
-
-  /// Following a swipe between pages: flat, where the pages are.
-  bool get following => _following;
-  bool _following = false;
-  double _lastSpeed = 0;
-  Duration? _last;
-
-  void moveTo(int next) {
-    index = next;
-    if (reduceMotion) return _land(next);
-    _from = _at;
-    _to = next.toDouble();
-    if (!_lifted) _up = 0;
-    _lifted = true;
-    _run();
-  }
-
-  void pickUp() {
-    if (reduceMotion) return;
-    _carried = true;
-    _carryTo = _at;
-    if (!_lifted) _up = 0;
-    _lifted = true;
-    _run();
-  }
-
-  void carryTo(double at) {
-    if (reduceMotion) return _land(at.round());
-    _carryTo = at;
-  }
-
-  void setDown(int at) {
-    _carried = false;
-    index = at;
-    if (reduceMotion) return _land(at);
-    _from = _at;
-    _to = at.toDouble();
-    _run();
-  }
-
-  /// Under the pages while they are swiped: flat, at [at] (in slots), no spring. A lift
-  /// still under way settles meanwhile.
-  void follow(double at) {
-    _following = true;
-    _carried = false;
-    _lifted = false;
-    _at = _to = at;
-    _speed = 0;
-    index = at.round();
-    if (_lift.abs() > 1e-3 || _glass > 1e-3) {
-      _run();
-    } else {
-      _stretch = 0;
-      notifyListeners();
-    }
-  }
-
-  /// The swipe is over: the pill stays at [at], the page it came to rest on.
-  void stopFollowing(int at) {
-    _following = false;
-    index = at;
-    _from = _at;
-    _to = at.toDouble();
-    if ((_at - _to).abs() > 1e-3 || _lift.abs() > 1e-3 || _glass > 1e-3) {
-      _run();
-    } else {
-      _land(at);
-    }
-  }
-
-  void _land(int at) {
-    _ticker.stop();
-    _last = null;
-    _at = _to = at.toDouble();
-    _speed = _lift = _liftSpeed = _glass = _glassSpeed = _stretch = 0;
-    _lifted = _carried = false;
-    notifyListeners();
-  }
-
-  void _run() {
-    if (!_ticker.isActive) {
-      _last = null;
-      _ticker.start();
-    }
-  }
-
-  /// One step of a damped spring from [x] (moving at [v]) towards [target].
-  static (double, double) _spring(
-    double x,
-    double v,
-    double target,
-    double dt,
-    double stiffness,
-    double damping,
-  ) {
-    final a = -stiffness * (x - target) - damping * v;
-    final nv = v + a * dt;
-    return (x + nv * dt, nv);
-  }
-
-  void _tick(Duration now) {
-    final last = _last ?? now;
-    _last = now;
-    var dt = (now - last).inMicroseconds / 1e6;
-    if (dt <= 0) return notifyListeners();
-    dt = min(dt, 1 / 30);
-    const step = 1 / 240;
-    final steps = max(1, (dt / step).ceil());
-    final h = dt / steps;
-    final before = _at;
-    for (var i = 0; i < steps; i++) {
-      if (_following) {
-        // Where the pages are: set from outside.
-        _speed = 0;
-      } else if (_carried) {
-        // Under the finger, a moment behind it.
-        final next = _at + (_carryTo - _at) * (1 - exp(-h / 0.035));
-        _speed = (next - _at) / h;
-        _at = next;
-      } else {
-        final (atNext, speedNext) = _spring(_at, _speed, _to, h, 320, 30);
-        _at = atNext;
-        _speed = speedNext;
-      }
-      if (_lifted) _up += h;
-      // Set down once nearly there, and up long enough.
-      if (!_carried && _lifted && _up >= _upAtLeast) {
-        final span = (_to - _from).abs();
-        final left = (_to - _at).abs();
-        if (left < 0.12 || (span > 0 && left / span < 0.15)) _lifted = false;
-      }
-      final (liftNext, liftSpeedNext) = _spring(_lift, _liftSpeed, _lifted ? 1 : 0, h, 520, 16);
-      _lift = liftNext;
-      _liftSpeed = liftSpeedNext;
-      final (glassNext, glassSpeedNext) = _spring(_glass, _glassSpeed, _lifted ? 1 : 0, h, 900, 60);
-      _glass = glassNext;
-      _glassSpeed = glassSpeedNext;
-    }
-    // Stretch from acceleration along the way: speeding up stretches, braking squashes.
-    final speed = (_at - before) / dt;
-    final accel = (speed - _lastSpeed) / dt;
-    _lastSpeed = speed;
-    final along = speed.abs() > 1e-3 ? speed.sign : 0.0;
-    final wanted = (accel * along * 0.0011).clamp(-0.2, 0.2);
-    _stretch += (wanted - _stretch) * (1 - exp(-dt / 0.045));
-
-    if (_following) {
-      // Only a lift settling: stop once it has, the pill staying where the pages are.
-      if (_lift.abs() < 1e-3 && _liftSpeed.abs() < 1e-3 && _glass < 1e-3) {
-        _ticker.stop();
-        _last = null;
-        _lift = _liftSpeed = _glass = _glassSpeed = _stretch = _lastSpeed = 0;
-      }
-      return notifyListeners();
-    }
-    final still =
-        !_carried &&
-        (_at - _to).abs() < 1e-3 &&
-        _speed.abs() < 1e-3 &&
-        _lift.abs() < 1e-3 &&
-        _liftSpeed.abs() < 1e-3 &&
-        _glass < 1e-3;
-    if (still) return _land(_to.round());
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    super.dispose();
-  }
-}
-
-/// The pill under the open category: a flat fill at rest, a lens of glass with a rim and a
-/// shadow while it is lifted, standing past the bar.
-class _Pill extends StatelessWidget {
-  const _Pill({required this.motion, required this.slot, required this.end, required this.horizontal});
-  final _PillMotion motion;
-  final double slot;
-  final double end;
-  final bool horizontal;
-
-  /// How much bigger than at rest the pill is when lifted: across the bar, and along it.
-  static const _growAcross = 22.0, _growAlong = 28.0;
+/// What a category shows in the bar: its icon, and under it (with Categories label) its
+/// name, cut short when it is longer than the slot ([width]). The bar gives both their size
+/// and colour (the accent on the open one), and makes the whole smaller when the slot is.
+/// The bar's own label would not be cut short: it makes a tab with a long name smaller than
+/// the others instead.
+class _TabFace extends StatelessWidget {
+  const _TabFace({required this.category, required this.width, required this.label, required this.labelSize});
+  final Category category;
+  final double width;
+  final bool label;
+  final double labelSize;
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.onGlass(context);
-    return AnimatedBuilder(
-      animation: motion,
-      builder: (context, _) {
-        const thickness = _CategoryBar.thickness;
-        final restAlong = max(8.0, slot - 6);
-        const restAcross = thickness - 10;
-        final lift = motion.lift;
-        final stretch = motion.stretch;
-        final along = max(4.0, (restAlong + _growAlong * lift) * (1 + stretch));
-        final across = max(4.0, (restAcross + _growAcross * lift) * (1 - stretch * 0.6));
-        final centre = end + (motion.position + 0.5) * slot;
-        final rect = horizontal
-            ? Rect.fromCenter(center: Offset(centre, thickness / 2), width: along, height: across)
-            : Rect.fromCenter(center: Offset(thickness / 2, centre), width: across, height: along);
-        final glass = motion.glass.clamp(0.0, 1.0);
-        final radius = min(rect.width, rect.height) / 2;
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fromRect(
-              rect: rect,
-              child: IgnorePointer(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (glass < 1)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: palette.text.withValues(alpha: 0.16 * (1 - glass)),
-                          borderRadius: BorderRadius.circular(radius),
-                        ),
-                      ),
-                    // The lens draws the picture behind it, not the screen, so it can fade.
-                    if (glass > 0)
-                      Opacity(
-                        opacity: glass,
-                        // Brighter than the bar, and casting a shadow on it: lifted off it.
-                        child: Glass(
-                          radius: radius,
-                          shadowInDark: true,
-                          child: ColoredBox(color: Colors.white.withValues(alpha: palette.dark ? 0.2 : 0.3)),
-                        ),
-                      ),
-                  ],
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(categoryIcon(category.icon)),
+        if (label) ...[
+          const SizedBox(height: 2),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: max(1.0, width)),
+            child: Text(
+              category.label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              // In the icon's colour: the tab bar gives text that too, the segmented control
+              // only the icon.
+              style: TextStyle(
+                fontSize: labelSize,
+                height: 1.2,
+                fontWeight: FontWeight.w500,
+                color: IconTheme.of(context).color,
               ),
             ),
-          ],
-        );
-      },
+          ),
+        ],
+      ],
     );
   }
 }
 
-/// How the slots of the bar draw their category, from the room each one has.
-@immutable
-class _SlotLook {
-  const _SlotLook({required this.icon, required this.labels, required this.labelSize, required this.width});
-
-  /// The icon's size.
-  final double icon;
-
-  /// How wide a slot is.
-  final double width;
-
-  /// Whether the names show under the icons, and how big.
-  final bool labels;
-  final double labelSize;
-}
-
+/// Over a category in the bar: takes an icon dropped on it (lighting up while one is held
+/// over it), and a long press, which opens the category's menu. It draws nothing else and
+/// does not stop touches: taps and drags reach the bar under it.
 class _CategorySlot extends StatelessWidget {
-  const _CategorySlot({
-    required this.store,
-    required this.category,
-    required this.selected,
-    required this.pill,
-    required this.index,
-    required this.look,
-    required this.onOpen,
-  });
+  const _CategorySlot({required this.store, required this.category});
   final DrawerStore store;
   final Category category;
-  final bool selected;
-
-  /// The pill under the open category, and which slot this is: the icon takes the accent as
-  /// the pill comes under it, and loses it as the pill leaves, rather than all at once half
-  /// way.
-  final _PillMotion? pill;
-  final int index;
-  final _SlotLook look;
-  final void Function(String id) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -1392,87 +1375,24 @@ class _CategorySlot extends StatelessWidget {
     return DragTarget<DragPayload>(
       onWillAcceptWithDetails: (d) => d.data.folderId == null && store.categoryOfKey(d.data.key) != c.id,
       onAcceptWithDetails: (d) => store.moveToCategory(d.data.key, c.id),
-      builder: (context, candidates, _) {
-        final palette = Palette.onGlass(context);
-        final hovering = candidates.isNotEmpty;
-        Widget drawn(double under) {
-          final lit = hovering ? 1.0 : under;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Transform.scale(
-                scale: 1 + 0.08 * under,
-                child: AnimatedScale(
-                  scale: hovering ? 1.12 : 1,
-                  duration: const Duration(milliseconds: 150),
-                  child: Icon(
-                    categoryIcon(c.icon),
-                    size: look.icon,
-                    color: Color.lerp(palette.text, palette.accent, lit),
-                  ),
-                ),
-              ),
-              if (look.labels) ...[
-                const SizedBox(height: 2),
-                Text(
-                  c.label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: look.labelSize,
-                    height: 1.2,
-                    fontWeight: FontWeight.w500,
-                    color: Color.lerp(palette.dim, palette.accent, lit),
-                  ),
-                ),
-              ],
-            ],
-          );
-        }
-
-        final pill = this.pill;
-        final content = pill == null
-            ? drawn(selected ? 1 : 0)
-            : ListenableBuilder(
-                listenable: pill,
-                // How much of the pill is under it: all of it at rest under the open one.
-                builder: (context, _) => drawn((1 - (pill.position - index).abs()).clamp(0.0, 1.0)),
-              );
-        final slot = InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => onOpen(c.id),
-          onLongPress: () => showCategoryMenu(context, store, c.id),
-          // An icon held over it lights the slot up.
+      builder: (context, candidates, _) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        // The bar says what each category is; the same menu is in Edit categories.
+        excludeFromSemantics: true,
+        onLongPress: () => showCategoryMenu(context, store, c.id),
+        child: IgnorePointer(
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             margin: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: hovering ? palette.accent.withValues(alpha: 0.25) : null,
+              color: candidates.isEmpty
+                  ? const Color(0x00000000)
+                  : Palette.onGlass(context).accent.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(14),
             ),
-            alignment: Alignment.center,
-            // However many categories there are, what is in a slot fits it.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: ConstrainedBox(
-                // As wide as the slot for its name to be cut short, not to make it smaller.
-                constraints: BoxConstraints(maxWidth: max(1.0, look.width - 8)),
-                child: content,
-              ),
-            ),
           ),
-        );
-        return Semantics(
-          button: true,
-          selected: selected,
-          label: c.label,
-          excludeSemantics: true,
-          // Its name on a long hover, when the name does not show.
-          child: look.labels ? slot : Tooltip(message: c.label, excludeFromSemantics: true, child: slot),
-        );
-      },
+        ),
+      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'appearance.dart';
 import 'native.dart';
@@ -13,7 +14,8 @@ import 'ui/tiles.dart';
 Future<void> main() async => runApp(drawerRoot(await startUp()));
 
 /// Everything main() does before it runs the app: the system bars, the saved state and the
-/// app list from last time, and the glass's shaders. The performance test starts the same way.
+/// app list from last time, and the glass's shaders (liquid_glass_widgets'). The performance
+/// test starts the same way.
 Future<DrawerStore> startUp() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -29,14 +31,21 @@ Future<DrawerStore> startUp() async {
 
   final store = DrawerStore(file: File('${await Native.dataDir()}/drawer.json'));
   await store.load();
+  store.refreshAccent();
   await store.loadCachedApps();
-  // The glass's shader, before the first frame.
-  await loadGlass();
+  // The glass's shaders, before the first frame. The package's own watch on frame times
+  // reports a slow stretch as an error, which would fail the performance test
+  // (integration_test/perf_test.dart), where frame times are measured anyway.
+  await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
   return store;
 }
 
-/// The app.
-Widget drawerRoot(DrawerStore store) => DrawerApp(store: store);
+/// The app, in liquid_glass_widgets' scopes. Its glass is light or dark as [glassBrightness]
+/// says: as the wallpaper behind it needs while it is see-through, else as the appearance.
+Widget drawerRoot(DrawerStore store) => LiquidGlassWidgets.wrap(
+  brightnessResolver: glassBrightness,
+  child: DrawerApp(store: store),
+);
 
 class DrawerApp extends StatelessWidget {
   const DrawerApp({super.key, required this.store});
@@ -53,19 +62,45 @@ class DrawerApp extends StatelessWidget {
           title: 'Drawer',
           debugShowCheckedModeBanner: false,
           themeMode: a.mode.themeMode,
-          theme: lightTheme,
-          darkTheme: darkTheme,
+          theme: themeFor(Brightness.light, store.accent),
+          darkTheme: themeFor(Brightness.dark, store.accent),
           color: Colors.transparent,
           builder: (context, child) => GlassLookScope(
             tint: a.tint,
+            accent: store.accent,
             level: a.level,
+            picture: a.background != null,
             // How dark the wallpaper is, for glass anywhere in the app (popups, sheets) to be
             // light or dark as it needs; the App page's own glass looks behind itself.
             wallpaperDark: store.darkWallpaper(Theme.of(context).brightness),
-            // A Material over everything gives the text style to what is put straight on the
-            // navigator's overlay, such as toasts, which otherwise has none (Flutter's
-            // yellow-underlined fallback).
-            child: Material(type: MaterialType.transparency, child: child),
+            // The package's widgets take their glass from here: iOS 27's, at the quality
+            // chosen in Appearance.
+            child: GlassTheme(
+              data: glassTheme(a.level, picture: a.background != null),
+              // A Material over everything gives the text style to what is put straight on
+              // the navigator's overlay, such as toasts, which otherwise has none (Flutter's
+              // yellow-underlined fallback).
+              child: Material(
+                type: MaterialType.transparency,
+                // Nothing is drawn once the drawer has left (for an app it opened, or closed),
+                // but, for an app, the picture of the wallpaper; the drawer then opens again
+                // over it.
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([store.away, store.backdrop]),
+                  child: child,
+                  builder: (context, child) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (store.backdrop.value && a.background != null)
+                        WallpaperBackdrop(appearance: a, brightness: Theme.of(context).brightness)
+                      else
+                        const SizedBox.shrink(),
+                      Opacity(opacity: store.away.value ? 0 : 1, child: child),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
           home: DrawerPage(store: store),
         );

@@ -6,12 +6,13 @@ version: 0.1.0+1
 environment:
   sdk: ^3.13.7
 
-# No plugins and no packages but Flutter's own: the Android side is a few Kotlin files, and the
-# Liquid Glass is Drawer's (lib/ui/glass.dart).
+# No plugins: the Android side is a few Kotlin files. The Liquid Glass is
+# liquid_glass_widgets' (itself pure Dart and shaders, with no dependencies of its own).
 dependencies:
   cupertino_icons: ^2.0.0
   flutter:
     sdk: flutter
+  liquid_glass_widgets: ^1.24.0
 
 dev_dependencies:
   flutter_driver:
@@ -24,5 +25,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  shaders:
-    - shaders/glass.frag
