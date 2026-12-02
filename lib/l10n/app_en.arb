@@ -24,7 +24,7 @@
   "noApps": "No apps",
   "noAppsFound": "No apps found",
   "emptyCategoryTitle": "This category is empty",
-  "emptyCategoryBody": "Drag icons from other categories onto this category's icon to fill it. If you don't need it anymore, you can safely remove it.",
+  "emptyCategoryBody": "Drag icons onto this category's icon to fill it, or remove it.",
   "quickMenu": "Quick menu",
   "closeMenu": "Close menu",
   "categoryBar": "Category bar",
@@ -44,7 +44,7 @@
   "folderName": "Folder name",
   "addApps": "Add apps",
   "emptyFolderTitle": "This folder is empty",
-  "emptyFolderBody": "Tap the \"+\" button to start adding icons here",
+  "emptyFolderBody": "Tap + to add apps",
   "addToFolderNamed": "Add to {name}",
   "@addToFolderNamed": {
     "placeholders": {
@@ -69,7 +69,7 @@
   "moveToCategory": "Move to category",
   "hide": "Hide",
   "uninstall": "Uninstall",
-  "appHidden": "{name} is hidden. Menu › Hidden apps brings it back.",
+  "appHidden": "{name} hidden. Find it in Menu › Hidden apps.",
   "@appHidden": {
     "description": "{name} is an app. \"Menu › Hidden apps\" is the path to the list of hidden apps.",
     "placeholders": {
@@ -106,7 +106,7 @@
       }
     }
   },
-  "cannotRemoveLastCategory": "You cannot remove the last category.",
+  "cannotRemoveLastCategory": "Can't remove the last category.",
   "moveItemsTo": "{count, plural, =1{Move its 1 item to} other{Move its {count} items to}}",
   "@moveItemsTo": {
     "placeholders": {
@@ -128,7 +128,7 @@
   "suggested": "Suggested",
   "newCategory": "New category",
   "editCategories": "Edit categories",
-  "organizeTitle": "Do you want to automatically organize apps into the new category?",
+  "organizeTitle": "Move matching apps in?",
   "organizeBody": "{apps} would move to \"{category}\".",
   "@organizeBody": {
     "description": "{apps} is a list of app names, {category} the new category.",
@@ -157,12 +157,12 @@
   "sorting": "Sorting",
   "reorderApps": "Reorder apps",
   "reorderQuestion": "Reorder apps?",
-  "reorderBody": "Every app outside a folder is sorted into a category again. Apps you moved by hand go back to where auto sorting puts them.",
+  "reorderBody": "Sorts every app outside a folder into categories again. Apps you moved go back.",
   "reorder": "Reorder",
-  "reorderDone": "Done! Your apps are now sorted into categories.",
+  "reorderDone": "Apps sorted into categories",
   "hiddenApps": "Hidden apps",
-  "noHiddenTitle": "You didn't hide any icon yet",
-  "noHiddenBody": "To hide an icon, long press it, then select \"Hide\".",
+  "noHiddenTitle": "No hidden apps",
+  "noHiddenBody": "Long press an app and choose Hide.",
   "makeVisible": "Make visible",
   "addCount": "Add {count}",
   "@addCount": {
@@ -172,8 +172,8 @@
       }
     }
   },
-  "customOrderTitle": "Do you want to use a custom order for your icons?",
-  "customOrderBody": "Sorting changes from \"{from}\" to \"{to}\": icons stay where you drag them.",
+  "customOrderTitle": "Switch to custom order?",
+  "customOrderBody": "Sorting goes from \"{from}\" to \"{to}\". Icons stay where you drag them.",
   "@customOrderBody": {
     "description": "{from} and {to} are names of sortings, such as \"By name\" and \"Custom\".",
     "placeholders": {
@@ -228,23 +228,23 @@
   "columns": "Columns",
   "categoryBarPosition": "Category bar position",
   "stackFromBottom": "Stack apps from bottom",
-  "stackFromBottomDescription": "The first apps are in the bottom row, and the rows fill upwards",
+  "stackFromBottomDescription": "First row at the bottom",
   "moveIconsDown": "Move icons down",
-  "moveIconsDownDescription": "Brings the icons closer to your thumb to reach them more easily",
+  "moveIconsDownDescription": "Keep icons near your thumb",
   "iconLabels": "Icon labels",
-  "iconLabelsDescription": "Show each app's name under its icon",
+  "iconLabelsDescription": "Show app names",
   "categoriesLabel": "Categories label",
-  "categoriesLabelDescription": "Show the category's name under its icon",
+  "categoriesLabelDescription": "Show category names",
   "gestures": "Gestures",
   "searchByIndex": "Search apps by index",
-  "searchByIndexDescription": "Find apps by their first letter on the A to Z strip. With the category bar at a side, pull the strip out of the bar",
+  "searchByIndexDescription": "Find apps by first letter. With the bar at a side, pull it toward the icons.",
   "gestureSupport": "Gesture support",
-  "gestureSupportDescription": "Pull the drawer down to close it",
+  "gestureSupportDescription": "Pull down to close",
   "system": "System",
   "hideFromRecents": "Hide from Recents",
-  "hideFromRecentsDescription": "Drawer is not on Android's Recents screen once you leave it",
+  "hideFromRecentsDescription": "Keep Drawer out of Recents",
   "backup": "Backup",
-  "backupFooter": "A backup holds your categories, folders, hidden apps and settings.",
+  "backupFooter": "Your categories, folders, hidden apps and settings.",
   "exportBackup": "Export backup",
   "importBackup": "Import backup",
   "importFromSmartLauncher": "Import from Smart Launcher",
@@ -260,7 +260,7 @@
       }
     }
   },
-  "noAppOpensLink": "No app on this phone opens the link.",
+  "noAppOpensLink": "No app can open this link.",
   "light": "Light",
   "@light": {
     "description": "The light appearance."
@@ -273,28 +273,28 @@
   "@automatic": {
     "description": "The appearance follows the phone: light or dark."
   },
-  "automaticDescription": "Light or dark as the rest of your phone",
+  "automaticDescription": "Follow your phone",
   "materialYou": "Material You",
-  "materialYouDescription": "Your phone's colours, from its wallpaper, instead of blue",
+  "materialYouDescription": "Use your phone's colours",
   "liquidGlass": "Liquid Glass",
-  "liquidGlassFooter": "Clear is more transparent and tinted increases opacity, adding contrast to content and controls.",
+  "liquidGlassFooter": "Clear is more see-through. Tinted adds contrast.",
   "glassOpacity": "Glass opacity, from clear to tinted",
   "wallpaper": "Wallpaper",
-  "wallpaperFooter": "The glass bends and blurs a picture of your wallpaper: Android does not let apps see the wallpaper itself. To capture it, as Smart Launcher does, Drawer hides everything, Android asks to capture the screen, and one picture of the bare wallpaper is kept.",
+  "wallpaperFooter": "The glass needs a picture of your wallpaper. Capture takes one of the bare wallpaper.",
   "wallpaperPicture": "Wallpaper picture",
-  "wallpaperPictureNone": "Capture your wallpaper, so the glass can show it",
-  "wallpaperPictureAgain": "Capture it again when you change your wallpaper",
+  "wallpaperPictureNone": "Capture it for the glass",
+  "wallpaperPictureAgain": "Capture again after changing it",
   "removePicture": "Remove picture",
   "chooseAPictureInstead": "Choose a picture instead",
-  "chooseAPictureDescription": "A screenshot of your home screen, or your wallpaper image",
+  "chooseAPictureDescription": "A screenshot or your wallpaper image",
   "chooseAPicture": "Choose a picture",
   "blur": "Blur",
-  "blurDescription": "A blurred picture of your wallpaper behind the drawer",
+  "blurDescription": "Blur the wallpaper behind Drawer",
   "darkDimsWallpaper": "Dark Appearance Dims Wallpaper",
   "askWhenWallpaperChanges": "Ask when the wallpaper changes",
-  "askWhenWallpaperChangesDescription": "Offer to capture the new wallpaper whenever a change is detected",
+  "askWhenWallpaperChangesDescription": "Offer to capture the new one",
   "glassQuality": "Glass quality",
-  "glassQualityFooter": "Best bends the wallpaper at the edges of the glass, as a lens. Balanced does not. Fast also leaves what is behind menus and sheets unblurred, for slower phones.",
+  "glassQualityFooter": "Best bends the wallpaper like a lens. Balanced and Fast draw simpler glass.",
   "best": "Best",
   "@best": {
     "description": "A glass quality: the richest."
@@ -311,23 +311,23 @@
   "wallpaperCaptureFailed": "Couldn’t capture the wallpaper. Try again.",
   "pictureFailed": "Could not use that picture.",
   "setUpWallpaperTitle": "Set up your wallpaper",
-  "setUpWallpaperBody": "The glass bends and blurs a picture of your wallpaper, as Android does not let apps see the wallpaper itself. To capture it, Drawer hides everything, Android asks to capture the screen, and one picture of the bare wallpaper is kept. You can also do this later, in Settings › Appearance.",
+  "setUpWallpaperBody": "The glass needs a picture of your wallpaper. You can also add it later in Settings › Appearance.",
   "wallpaperChangedTitle": "Your wallpaper changed",
-  "wallpaperChangedBody": "Capture the new one, so the glass shows it?",
+  "wallpaperChangedBody": "Capture the new one?",
   "dontAskAgain": "Don't ask again",
-  "noIconPacks": "No icon packs are installed. Icon packs from the Play Store work here.",
+  "noIconPacks": "No icon packs installed. Get one from the Play Store.",
   "iconPackStyles": "Styles each icon (Icon Pack Studio)",
   "backupSaved": "Backup saved",
   "backupSaveFailed": "Could not save the backup.",
   "importBackupQuestion": "Import a backup?",
-  "importBackupBody": "Its categories, folders, hidden apps and settings replace the ones here.",
+  "importBackupBody": "It replaces your categories, folders, hidden apps and settings.",
   "pickBackup": "Pick backup",
   "backupImported": "Backup imported",
   "backupReadFailed": "Could not read the backup.",
   "notADrawerBackup": "That file is not a Drawer backup.",
-  "backupNewer": "That backup was made by a newer Drawer. Update Drawer to import it.",
+  "backupNewer": "That backup is from a newer Drawer. Update first.",
   "slImportQuestion": "Import from Smart Launcher?",
-  "slImportBody": "Pick a Smart Launcher backup (.slbk). Its categories, folders, icon order and hidden apps replace the ones here.",
+  "slImportBody": "Pick a .slbk backup. It replaces your categories, folders, icon order and hidden apps.",
   "@slImportBody": {
     "description": "Smart Launcher is another app; .slbk is the file type of its backups."
   },
@@ -363,7 +363,7 @@
       }
     }
   },
-  "slOtherProfile": "From a profile Drawer cannot see: {list}. They keep their place, in case it comes back.",
+  "slOtherProfile": "In a profile Drawer cannot see: {list}. Their place is kept.",
   "@slOtherProfile": {
     "placeholders": {
       "list": {
@@ -371,7 +371,7 @@
       }
     }
   },
-  "slShortcuts": "Not shown: {count} shortcuts ({list}). Drawer has no shortcuts yet.",
+  "slShortcuts": "Shortcuts are not supported: {count} left out ({list}).",
   "@slShortcuts": {
     "placeholders": {
       "count": {
@@ -382,7 +382,7 @@
       }
     }
   },
-  "slNotInstalled": "Not installed here (or archived): {list}. They keep their place, in case you install them again.",
+  "slNotInstalled": "Not installed: {list}. Their place is kept.",
   "@slNotInstalled": {
     "placeholders": {
       "list": {

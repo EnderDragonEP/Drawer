@@ -875,7 +875,7 @@ void main() {
     browser = false;
     await tester.tap(find.text('GitHub repository'));
     await tester.pumpAndSettle();
-    expect(find.text('No app on this phone opens the link.'), findsOneWidget);
+    expect(find.text('No app can open this link.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
   });
@@ -1795,7 +1795,7 @@ void main() {
     expect(store.hiddenApps.map((a) => a.label), ['WhatsApp']);
     expect(find.text('WhatsApp'), findsNothing);
     // A glass toast, at the top.
-    final message = find.text('WhatsApp is hidden. Menu › Hidden apps brings it back.');
+    final message = find.text('WhatsApp hidden. Find it in Menu › Hidden apps.');
     expect(message, findsOneWidget);
     expect(tester.getTopLeft(message).dy, lessThan(200));
     // In the app's text style, not Flutter's yellow-underlined fallback for text without one.
@@ -1812,7 +1812,7 @@ void main() {
     await tester.tap(find.text('Make visible'));
     await tester.pumpAndSettle();
     expect(store.hiddenApps, isEmpty);
-    expect(find.text("You didn't hide any icon yet"), findsOneWidget);
+    expect(find.text('No hidden apps'), findsOneWidget);
   });
 
   testWidgets('renaming a folder in a glass dialog', (tester) async {

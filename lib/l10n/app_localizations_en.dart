@@ -74,7 +74,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emptyCategoryBody =>
-      'Drag icons from other categories onto this category\'s icon to fill it. If you don\'t need it anymore, you can safely remove it.';
+      'Drag icons onto this category\'s icon to fill it, or remove it.';
 
   @override
   String get quickMenu => 'Quick menu';
@@ -107,8 +107,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyFolderTitle => 'This folder is empty';
 
   @override
-  String get emptyFolderBody =>
-      'Tap the \"+\" button to start adding icons here';
+  String get emptyFolderBody => 'Tap + to add apps';
 
   @override
   String addToFolderNamed(String name) {
@@ -152,7 +151,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String appHidden(String name) {
-    return '$name is hidden. Menu › Hidden apps brings it back.';
+    return '$name hidden. Find it in Menu › Hidden apps.';
   }
 
   @override
@@ -183,7 +182,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cannotRemoveLastCategory => 'You cannot remove the last category.';
+  String get cannotRemoveLastCategory => 'Can\'t remove the last category.';
 
   @override
   String moveItemsTo(int count) {
@@ -223,8 +222,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editCategories => 'Edit categories';
 
   @override
-  String get organizeTitle =>
-      'Do you want to automatically organize apps into the new category?';
+  String get organizeTitle => 'Move matching apps in?';
 
   @override
   String organizeBody(String apps, String category) {
@@ -250,23 +248,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reorderBody =>
-      'Every app outside a folder is sorted into a category again. Apps you moved by hand go back to where auto sorting puts them.';
+      'Sorts every app outside a folder into categories again. Apps you moved go back.';
 
   @override
   String get reorder => 'Reorder';
 
   @override
-  String get reorderDone => 'Done! Your apps are now sorted into categories.';
+  String get reorderDone => 'Apps sorted into categories';
 
   @override
   String get hiddenApps => 'Hidden apps';
 
   @override
-  String get noHiddenTitle => 'You didn\'t hide any icon yet';
+  String get noHiddenTitle => 'No hidden apps';
 
   @override
-  String get noHiddenBody =>
-      'To hide an icon, long press it, then select \"Hide\".';
+  String get noHiddenBody => 'Long press an app and choose Hide.';
 
   @override
   String get makeVisible => 'Make visible';
@@ -277,12 +274,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get customOrderTitle =>
-      'Do you want to use a custom order for your icons?';
+  String get customOrderTitle => 'Switch to custom order?';
 
   @override
   String customOrderBody(String from, String to) {
-    return 'Sorting changes from \"$from\" to \"$to\": icons stay where you drag them.';
+    return 'Sorting goes from \"$from\" to \"$to\". Icons stay where you drag them.';
   }
 
   @override
@@ -343,28 +339,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stackFromBottom => 'Stack apps from bottom';
 
   @override
-  String get stackFromBottomDescription =>
-      'The first apps are in the bottom row, and the rows fill upwards';
+  String get stackFromBottomDescription => 'First row at the bottom';
 
   @override
   String get moveIconsDown => 'Move icons down';
 
   @override
-  String get moveIconsDownDescription =>
-      'Brings the icons closer to your thumb to reach them more easily';
+  String get moveIconsDownDescription => 'Keep icons near your thumb';
 
   @override
   String get iconLabels => 'Icon labels';
 
   @override
-  String get iconLabelsDescription => 'Show each app\'s name under its icon';
+  String get iconLabelsDescription => 'Show app names';
 
   @override
   String get categoriesLabel => 'Categories label';
 
   @override
-  String get categoriesLabelDescription =>
-      'Show the category\'s name under its icon';
+  String get categoriesLabelDescription => 'Show category names';
 
   @override
   String get gestures => 'Gestures';
@@ -374,13 +367,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchByIndexDescription =>
-      'Find apps by their first letter on the A to Z strip. With the category bar at a side, pull the strip out of the bar';
+      'Find apps by first letter. With the bar at a side, pull it toward the icons.';
 
   @override
   String get gestureSupport => 'Gesture support';
 
   @override
-  String get gestureSupportDescription => 'Pull the drawer down to close it';
+  String get gestureSupportDescription => 'Pull down to close';
 
   @override
   String get system => 'System';
@@ -389,15 +382,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hideFromRecents => 'Hide from Recents';
 
   @override
-  String get hideFromRecentsDescription =>
-      'Drawer is not on Android\'s Recents screen once you leave it';
+  String get hideFromRecentsDescription => 'Keep Drawer out of Recents';
 
   @override
   String get backup => 'Backup';
 
   @override
   String get backupFooter =>
-      'A backup holds your categories, folders, hidden apps and settings.';
+      'Your categories, folders, hidden apps and settings.';
 
   @override
   String get exportBackup => 'Export backup';
@@ -423,7 +415,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noAppOpensLink => 'No app on this phone opens the link.';
+  String get noAppOpensLink => 'No app can open this link.';
 
   @override
   String get light => 'Light';
@@ -435,21 +427,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get automatic => 'Automatic';
 
   @override
-  String get automaticDescription => 'Light or dark as the rest of your phone';
+  String get automaticDescription => 'Follow your phone';
 
   @override
   String get materialYou => 'Material You';
 
   @override
-  String get materialYouDescription =>
-      'Your phone\'s colours, from its wallpaper, instead of blue';
+  String get materialYouDescription => 'Use your phone\'s colours';
 
   @override
   String get liquidGlass => 'Liquid Glass';
 
   @override
   String get liquidGlassFooter =>
-      'Clear is more transparent and tinted increases opacity, adding contrast to content and controls.';
+      'Clear is more see-through. Tinted adds contrast.';
 
   @override
   String get glassOpacity => 'Glass opacity, from clear to tinted';
@@ -459,18 +450,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wallpaperFooter =>
-      'The glass bends and blurs a picture of your wallpaper: Android does not let apps see the wallpaper itself. To capture it, as Smart Launcher does, Drawer hides everything, Android asks to capture the screen, and one picture of the bare wallpaper is kept.';
+      'The glass needs a picture of your wallpaper. Capture takes one of the bare wallpaper.';
 
   @override
   String get wallpaperPicture => 'Wallpaper picture';
 
   @override
-  String get wallpaperPictureNone =>
-      'Capture your wallpaper, so the glass can show it';
+  String get wallpaperPictureNone => 'Capture it for the glass';
 
   @override
-  String get wallpaperPictureAgain =>
-      'Capture it again when you change your wallpaper';
+  String get wallpaperPictureAgain => 'Capture again after changing it';
 
   @override
   String get removePicture => 'Remove picture';
@@ -480,7 +469,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chooseAPictureDescription =>
-      'A screenshot of your home screen, or your wallpaper image';
+      'A screenshot or your wallpaper image';
 
   @override
   String get chooseAPicture => 'Choose a picture';
@@ -489,8 +478,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get blur => 'Blur';
 
   @override
-  String get blurDescription =>
-      'A blurred picture of your wallpaper behind the drawer';
+  String get blurDescription => 'Blur the wallpaper behind Drawer';
 
   @override
   String get darkDimsWallpaper => 'Dark Appearance Dims Wallpaper';
@@ -500,14 +488,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get askWhenWallpaperChangesDescription =>
-      'Offer to capture the new wallpaper whenever a change is detected';
+      'Offer to capture the new one';
 
   @override
   String get glassQuality => 'Glass quality';
 
   @override
   String get glassQualityFooter =>
-      'Best bends the wallpaper at the edges of the glass, as a lens. Balanced does not. Fast also leaves what is behind menus and sheets unblurred, for slower phones.';
+      'Best bends the wallpaper like a lens. Balanced and Fast draw simpler glass.';
 
   @override
   String get best => 'Best';
@@ -533,21 +521,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setUpWallpaperBody =>
-      'The glass bends and blurs a picture of your wallpaper, as Android does not let apps see the wallpaper itself. To capture it, Drawer hides everything, Android asks to capture the screen, and one picture of the bare wallpaper is kept. You can also do this later, in Settings › Appearance.';
+      'The glass needs a picture of your wallpaper. You can also add it later in Settings › Appearance.';
 
   @override
   String get wallpaperChangedTitle => 'Your wallpaper changed';
 
   @override
-  String get wallpaperChangedBody =>
-      'Capture the new one, so the glass shows it?';
+  String get wallpaperChangedBody => 'Capture the new one?';
 
   @override
   String get dontAskAgain => 'Don\'t ask again';
 
   @override
   String get noIconPacks =>
-      'No icon packs are installed. Icon packs from the Play Store work here.';
+      'No icon packs installed. Get one from the Play Store.';
 
   @override
   String get iconPackStyles => 'Styles each icon (Icon Pack Studio)';
@@ -563,7 +550,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importBackupBody =>
-      'Its categories, folders, hidden apps and settings replace the ones here.';
+      'It replaces your categories, folders, hidden apps and settings.';
 
   @override
   String get pickBackup => 'Pick backup';
@@ -578,15 +565,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notADrawerBackup => 'That file is not a Drawer backup.';
 
   @override
-  String get backupNewer =>
-      'That backup was made by a newer Drawer. Update Drawer to import it.';
+  String get backupNewer => 'That backup is from a newer Drawer. Update first.';
 
   @override
   String get slImportQuestion => 'Import from Smart Launcher?';
 
   @override
   String get slImportBody =>
-      'Pick a Smart Launcher backup (.slbk). Its categories, folders, icon order and hidden apps replace the ones here.';
+      'Pick a .slbk backup. It replaces your categories, folders, icon order and hidden apps.';
 
   @override
   String get slImportedTitle => 'Imported from Smart Launcher';
@@ -603,17 +589,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String slOtherProfile(String list) {
-    return 'From a profile Drawer cannot see: $list. They keep their place, in case it comes back.';
+    return 'In a profile Drawer cannot see: $list. Their place is kept.';
   }
 
   @override
   String slShortcuts(int count, String list) {
-    return 'Not shown: $count shortcuts ($list). Drawer has no shortcuts yet.';
+    return 'Shortcuts are not supported: $count left out ($list).';
   }
 
   @override
   String slNotInstalled(String list) {
-    return 'Not installed here (or archived): $list. They keep their place, in case you install them again.';
+    return 'Not installed: $list. Their place is kept.';
   }
 
   @override

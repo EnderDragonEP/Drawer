@@ -223,7 +223,7 @@ abstract class AppLocalizations {
   /// No description provided for @emptyCategoryBody.
   ///
   /// In en, this message translates to:
-  /// **'Drag icons from other categories onto this category\'s icon to fill it. If you don\'t need it anymore, you can safely remove it.'**
+  /// **'Drag icons onto this category\'s icon to fill it, or remove it.'**
   String get emptyCategoryBody;
 
   /// No description provided for @quickMenu.
@@ -289,7 +289,7 @@ abstract class AppLocalizations {
   /// No description provided for @emptyFolderBody.
   ///
   /// In en, this message translates to:
-  /// **'Tap the \"+\" button to start adding icons here'**
+  /// **'Tap + to add apps'**
   String get emptyFolderBody;
 
   /// No description provided for @addToFolderNamed.
@@ -355,7 +355,7 @@ abstract class AppLocalizations {
   /// {name} is an app. "Menu › Hidden apps" is the path to the list of hidden apps.
   ///
   /// In en, this message translates to:
-  /// **'{name} is hidden. Menu › Hidden apps brings it back.'**
+  /// **'{name} hidden. Find it in Menu › Hidden apps.'**
   String appHidden(String name);
 
   /// No description provided for @versionLabel.
@@ -403,7 +403,7 @@ abstract class AppLocalizations {
   /// No description provided for @cannotRemoveLastCategory.
   ///
   /// In en, this message translates to:
-  /// **'You cannot remove the last category.'**
+  /// **'Can\'t remove the last category.'**
   String get cannotRemoveLastCategory;
 
   /// No description provided for @moveItemsTo.
@@ -451,7 +451,7 @@ abstract class AppLocalizations {
   /// No description provided for @organizeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Do you want to automatically organize apps into the new category?'**
+  /// **'Move matching apps in?'**
   String get organizeTitle;
 
   /// {apps} is a list of app names, {category} the new category.
@@ -493,7 +493,7 @@ abstract class AppLocalizations {
   /// No description provided for @reorderBody.
   ///
   /// In en, this message translates to:
-  /// **'Every app outside a folder is sorted into a category again. Apps you moved by hand go back to where auto sorting puts them.'**
+  /// **'Sorts every app outside a folder into categories again. Apps you moved go back.'**
   String get reorderBody;
 
   /// No description provided for @reorder.
@@ -505,7 +505,7 @@ abstract class AppLocalizations {
   /// No description provided for @reorderDone.
   ///
   /// In en, this message translates to:
-  /// **'Done! Your apps are now sorted into categories.'**
+  /// **'Apps sorted into categories'**
   String get reorderDone;
 
   /// No description provided for @hiddenApps.
@@ -517,13 +517,13 @@ abstract class AppLocalizations {
   /// No description provided for @noHiddenTitle.
   ///
   /// In en, this message translates to:
-  /// **'You didn\'t hide any icon yet'**
+  /// **'No hidden apps'**
   String get noHiddenTitle;
 
   /// No description provided for @noHiddenBody.
   ///
   /// In en, this message translates to:
-  /// **'To hide an icon, long press it, then select \"Hide\".'**
+  /// **'Long press an app and choose Hide.'**
   String get noHiddenBody;
 
   /// No description provided for @makeVisible.
@@ -541,13 +541,13 @@ abstract class AppLocalizations {
   /// No description provided for @customOrderTitle.
   ///
   /// In en, this message translates to:
-  /// **'Do you want to use a custom order for your icons?'**
+  /// **'Switch to custom order?'**
   String get customOrderTitle;
 
   /// {from} and {to} are names of sortings, such as "By name" and "Custom".
   ///
   /// In en, this message translates to:
-  /// **'Sorting changes from \"{from}\" to \"{to}\": icons stay where you drag them.'**
+  /// **'Sorting goes from \"{from}\" to \"{to}\". Icons stay where you drag them.'**
   String customOrderBody(String from, String to);
 
   /// No description provided for @sortByName.
@@ -667,7 +667,7 @@ abstract class AppLocalizations {
   /// No description provided for @stackFromBottomDescription.
   ///
   /// In en, this message translates to:
-  /// **'The first apps are in the bottom row, and the rows fill upwards'**
+  /// **'First row at the bottom'**
   String get stackFromBottomDescription;
 
   /// No description provided for @moveIconsDown.
@@ -679,7 +679,7 @@ abstract class AppLocalizations {
   /// No description provided for @moveIconsDownDescription.
   ///
   /// In en, this message translates to:
-  /// **'Brings the icons closer to your thumb to reach them more easily'**
+  /// **'Keep icons near your thumb'**
   String get moveIconsDownDescription;
 
   /// No description provided for @iconLabels.
@@ -691,7 +691,7 @@ abstract class AppLocalizations {
   /// No description provided for @iconLabelsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Show each app\'s name under its icon'**
+  /// **'Show app names'**
   String get iconLabelsDescription;
 
   /// No description provided for @categoriesLabel.
@@ -703,7 +703,7 @@ abstract class AppLocalizations {
   /// No description provided for @categoriesLabelDescription.
   ///
   /// In en, this message translates to:
-  /// **'Show the category\'s name under its icon'**
+  /// **'Show category names'**
   String get categoriesLabelDescription;
 
   /// No description provided for @gestures.
@@ -721,7 +721,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchByIndexDescription.
   ///
   /// In en, this message translates to:
-  /// **'Find apps by their first letter on the A to Z strip. With the category bar at a side, pull the strip out of the bar'**
+  /// **'Find apps by first letter. With the bar at a side, pull it toward the icons.'**
   String get searchByIndexDescription;
 
   /// No description provided for @gestureSupport.
@@ -733,7 +733,7 @@ abstract class AppLocalizations {
   /// No description provided for @gestureSupportDescription.
   ///
   /// In en, this message translates to:
-  /// **'Pull the drawer down to close it'**
+  /// **'Pull down to close'**
   String get gestureSupportDescription;
 
   /// No description provided for @system.
@@ -751,7 +751,7 @@ abstract class AppLocalizations {
   /// No description provided for @hideFromRecentsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Drawer is not on Android\'s Recents screen once you leave it'**
+  /// **'Keep Drawer out of Recents'**
   String get hideFromRecentsDescription;
 
   /// No description provided for @backup.
@@ -763,7 +763,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupFooter.
   ///
   /// In en, this message translates to:
-  /// **'A backup holds your categories, folders, hidden apps and settings.'**
+  /// **'Your categories, folders, hidden apps and settings.'**
   String get backupFooter;
 
   /// No description provided for @exportBackup.
@@ -811,7 +811,7 @@ abstract class AppLocalizations {
   /// No description provided for @noAppOpensLink.
   ///
   /// In en, this message translates to:
-  /// **'No app on this phone opens the link.'**
+  /// **'No app can open this link.'**
   String get noAppOpensLink;
 
   /// The light appearance.
@@ -835,7 +835,7 @@ abstract class AppLocalizations {
   /// No description provided for @automaticDescription.
   ///
   /// In en, this message translates to:
-  /// **'Light or dark as the rest of your phone'**
+  /// **'Follow your phone'**
   String get automaticDescription;
 
   /// No description provided for @materialYou.
@@ -847,7 +847,7 @@ abstract class AppLocalizations {
   /// No description provided for @materialYouDescription.
   ///
   /// In en, this message translates to:
-  /// **'Your phone\'s colours, from its wallpaper, instead of blue'**
+  /// **'Use your phone\'s colours'**
   String get materialYouDescription;
 
   /// No description provided for @liquidGlass.
@@ -859,7 +859,7 @@ abstract class AppLocalizations {
   /// No description provided for @liquidGlassFooter.
   ///
   /// In en, this message translates to:
-  /// **'Clear is more transparent and tinted increases opacity, adding contrast to content and controls.'**
+  /// **'Clear is more see-through. Tinted adds contrast.'**
   String get liquidGlassFooter;
 
   /// No description provided for @glassOpacity.
@@ -877,7 +877,7 @@ abstract class AppLocalizations {
   /// No description provided for @wallpaperFooter.
   ///
   /// In en, this message translates to:
-  /// **'The glass bends and blurs a picture of your wallpaper: Android does not let apps see the wallpaper itself. To capture it, as Smart Launcher does, Drawer hides everything, Android asks to capture the screen, and one picture of the bare wallpaper is kept.'**
+  /// **'The glass needs a picture of your wallpaper. Capture takes one of the bare wallpaper.'**
   String get wallpaperFooter;
 
   /// No description provided for @wallpaperPicture.
@@ -889,13 +889,13 @@ abstract class AppLocalizations {
   /// No description provided for @wallpaperPictureNone.
   ///
   /// In en, this message translates to:
-  /// **'Capture your wallpaper, so the glass can show it'**
+  /// **'Capture it for the glass'**
   String get wallpaperPictureNone;
 
   /// No description provided for @wallpaperPictureAgain.
   ///
   /// In en, this message translates to:
-  /// **'Capture it again when you change your wallpaper'**
+  /// **'Capture again after changing it'**
   String get wallpaperPictureAgain;
 
   /// No description provided for @removePicture.
@@ -913,7 +913,7 @@ abstract class AppLocalizations {
   /// No description provided for @chooseAPictureDescription.
   ///
   /// In en, this message translates to:
-  /// **'A screenshot of your home screen, or your wallpaper image'**
+  /// **'A screenshot or your wallpaper image'**
   String get chooseAPictureDescription;
 
   /// No description provided for @chooseAPicture.
@@ -931,7 +931,7 @@ abstract class AppLocalizations {
   /// No description provided for @blurDescription.
   ///
   /// In en, this message translates to:
-  /// **'A blurred picture of your wallpaper behind the drawer'**
+  /// **'Blur the wallpaper behind Drawer'**
   String get blurDescription;
 
   /// No description provided for @darkDimsWallpaper.
@@ -949,7 +949,7 @@ abstract class AppLocalizations {
   /// No description provided for @askWhenWallpaperChangesDescription.
   ///
   /// In en, this message translates to:
-  /// **'Offer to capture the new wallpaper whenever a change is detected'**
+  /// **'Offer to capture the new one'**
   String get askWhenWallpaperChangesDescription;
 
   /// No description provided for @glassQuality.
@@ -961,7 +961,7 @@ abstract class AppLocalizations {
   /// No description provided for @glassQualityFooter.
   ///
   /// In en, this message translates to:
-  /// **'Best bends the wallpaper at the edges of the glass, as a lens. Balanced does not. Fast also leaves what is behind menus and sheets unblurred, for slower phones.'**
+  /// **'Best bends the wallpaper like a lens. Balanced and Fast draw simpler glass.'**
   String get glassQualityFooter;
 
   /// A glass quality: the richest.
@@ -1009,7 +1009,7 @@ abstract class AppLocalizations {
   /// No description provided for @setUpWallpaperBody.
   ///
   /// In en, this message translates to:
-  /// **'The glass bends and blurs a picture of your wallpaper, as Android does not let apps see the wallpaper itself. To capture it, Drawer hides everything, Android asks to capture the screen, and one picture of the bare wallpaper is kept. You can also do this later, in Settings › Appearance.'**
+  /// **'The glass needs a picture of your wallpaper. You can also add it later in Settings › Appearance.'**
   String get setUpWallpaperBody;
 
   /// No description provided for @wallpaperChangedTitle.
@@ -1021,7 +1021,7 @@ abstract class AppLocalizations {
   /// No description provided for @wallpaperChangedBody.
   ///
   /// In en, this message translates to:
-  /// **'Capture the new one, so the glass shows it?'**
+  /// **'Capture the new one?'**
   String get wallpaperChangedBody;
 
   /// No description provided for @dontAskAgain.
@@ -1033,7 +1033,7 @@ abstract class AppLocalizations {
   /// No description provided for @noIconPacks.
   ///
   /// In en, this message translates to:
-  /// **'No icon packs are installed. Icon packs from the Play Store work here.'**
+  /// **'No icon packs installed. Get one from the Play Store.'**
   String get noIconPacks;
 
   /// No description provided for @iconPackStyles.
@@ -1063,7 +1063,7 @@ abstract class AppLocalizations {
   /// No description provided for @importBackupBody.
   ///
   /// In en, this message translates to:
-  /// **'Its categories, folders, hidden apps and settings replace the ones here.'**
+  /// **'It replaces your categories, folders, hidden apps and settings.'**
   String get importBackupBody;
 
   /// No description provided for @pickBackup.
@@ -1093,7 +1093,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupNewer.
   ///
   /// In en, this message translates to:
-  /// **'That backup was made by a newer Drawer. Update Drawer to import it.'**
+  /// **'That backup is from a newer Drawer. Update first.'**
   String get backupNewer;
 
   /// No description provided for @slImportQuestion.
@@ -1105,7 +1105,7 @@ abstract class AppLocalizations {
   /// Smart Launcher is another app; .slbk is the file type of its backups.
   ///
   /// In en, this message translates to:
-  /// **'Pick a Smart Launcher backup (.slbk). Its categories, folders, icon order and hidden apps replace the ones here.'**
+  /// **'Pick a .slbk backup. It replaces your categories, folders, icon order and hidden apps.'**
   String get slImportBody;
 
   /// No description provided for @slImportedTitle.
@@ -1129,19 +1129,19 @@ abstract class AppLocalizations {
   /// No description provided for @slOtherProfile.
   ///
   /// In en, this message translates to:
-  /// **'From a profile Drawer cannot see: {list}. They keep their place, in case it comes back.'**
+  /// **'In a profile Drawer cannot see: {list}. Their place is kept.'**
   String slOtherProfile(String list);
 
   /// No description provided for @slShortcuts.
   ///
   /// In en, this message translates to:
-  /// **'Not shown: {count} shortcuts ({list}). Drawer has no shortcuts yet.'**
+  /// **'Shortcuts are not supported: {count} left out ({list}).'**
   String slShortcuts(int count, String list);
 
   /// No description provided for @slNotInstalled.
   ///
   /// In en, this message translates to:
-  /// **'Not installed here (or archived): {list}. They keep their place, in case you install them again.'**
+  /// **'Not installed: {list}. Their place is kept.'**
   String slNotInstalled(String list);
 
   /// No description provided for @slNoCategories.
