@@ -14,10 +14,10 @@ import 'tiles.dart';
 /// the panel opens next to it: its position across the screen follows the icon's (the icon's
 /// centre over the screen's size), so it sits over the icon, leans towards the edge the icon
 /// is near, and stays on screen. It grows out of the icon.
-/// Without [from], or with Center folders on, it opens in the middle.
+/// Without [from] (a folder just made from the menu) it opens in the middle.
 Future<void> openFolder(BuildContext context, DrawerStore store, String folderId, {Rect? from}) {
   final screen = MediaQuery.sizeOf(context);
-  final at = from == null || store.centerFolders
+  final at = from == null
       ? Alignment.center
       : Alignment(
           (from.center.dx / screen.width * 2 - 1).clamp(-1.0, 1.0),

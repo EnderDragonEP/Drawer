@@ -152,9 +152,6 @@ class DrawerStore extends ChangeNotifier {
   /// Pulling the drawer down closes it.
   bool gestures = true;
 
-  /// Folders open in the middle of the screen instead of next to their icon.
-  bool centerFolders = false;
-
   /// The title bar sits right above the app list and moves with it (else at the top).
   bool titleAboveList = true;
 
@@ -292,7 +289,6 @@ class DrawerStore extends ChangeNotifier {
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
     gestures = (j['gestures'] as bool?) ?? true;
-    centerFolders = (j['centerFolders'] as bool?) ?? false;
     titleAboveList = (j['titleAboveList'] as bool?) ?? true;
     // The old theme ("look") is not carried over: Liquid Glass replaced it.
     appearance = j['appearance'] is Map
@@ -327,7 +323,6 @@ class DrawerStore extends ChangeNotifier {
     'categoryLabels': categoryLabels,
     'searchByIndex': searchByIndex,
     'gestures': gestures,
-    'centerFolders': centerFolders,
     'titleAboveList': titleAboveList,
     'appearance': appearance.toJson(),
     'wallpaperLight': _wallpaperLight,
@@ -1033,11 +1028,6 @@ class DrawerStore extends ChangeNotifier {
 
   void setGestures(bool v) {
     gestures = v;
-    _changed();
-  }
-
-  void setCenterFolders(bool v) {
-    centerFolders = v;
     _changed();
   }
 

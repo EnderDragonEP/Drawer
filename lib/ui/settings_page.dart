@@ -293,13 +293,6 @@ class SettingsPage extends StatelessWidget {
               description: "Show the category's name under its icon",
               icon: settingIcon(CupertinoIcons.text_badge_checkmark, CupertinoColors.systemYellow),
             ),
-            toggle(
-              'Center folders',
-              store.centerFolders,
-              store.setCenterFolders,
-              description: 'Folders open in the middle of the screen instead of next to their icon',
-              icon: settingIcon(CupertinoIcons.folder_fill, CupertinoColors.systemBlue),
-            ),
           ]),
           section(header: 'Gestures', [
             toggle(

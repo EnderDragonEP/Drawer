@@ -150,8 +150,8 @@ screen.
   has a 🔍 button to search it, and apps stay ticked while you search.
 - Drag an app onto a folder to put it in.
 - Tap a folder to open it. It opens next to its icon, as in Smart Launcher: it sits over the
-  icon, leans toward whichever edge the icon is near, and grows out of it. **Center folders**
-  in Settings opens them in the middle instead. Tap its name to rename it, and drag inside it to reorder.
+  icon, leans toward whichever edge the icon is near, and grows out of it. Tap its name to
+  rename it, and drag inside it to reorder.
 - Long press a folder to rename it, move it to another category, or remove it (its apps go
   back into the category).
 
@@ -267,7 +267,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
   folder** and **Add category** at the top, sorting capsules, then Edit categories, Reorder,
   Hidden apps and **Settings**. Settings is a set of pages as in iOS's Settings app: Appearance,
   Icon pack, the layout options (columns, category bar position, Stack apps from bottom, Move
-  icons down, Title bar above the app list, Icon labels, Categories label, Center folders),
+  icons down, Title bar above the app list, Icon labels, Categories label),
   Search apps by index, Gesture support, and Import from Smart Launcher.
 
 ## Code

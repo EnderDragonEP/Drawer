@@ -892,7 +892,7 @@ void main() {
     }
   });
 
-  testWidgets('a folder opens next to its icon, or in the middle with Center folders', (tester) async {
+  testWidgets('a folder opens next to its icon', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
@@ -913,12 +913,7 @@ void main() {
     expect(panel().dy, greaterThan(screen.height / 2 + 20));
     await tester.tapAt(const Offset(780, 20)); // outside: closes
     await tester.pumpAndSettle();
-
-    store.setCenterFolders(true);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Chats'));
-    await tester.pumpAndSettle();
-    expect((panel().dx - screen.width / 2).abs(), lessThan(2));
+    expect(find.byType(FolderView), findsNothing);
   });
 
   testWidgets('the title bar sits right above the list and follows its height', (tester) async {
