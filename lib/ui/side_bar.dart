@@ -218,11 +218,11 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
   String? _shown;
 
   /// Whether another category was opened while the finger is on the bar, and not by it (a
-  /// swipe between pages with another finger), and where the finger was then. The lens has
-  /// gone to that category, as the package's bar has it, and stays there when the finger
-  /// lets go; a finger that moves on from there takes the lens back.
+  /// swipe between pages with another finger). As on the bar along the bottom, the lens
+  /// stays under the finger for as long as it is down, and the finger opens nothing by
+  /// staying where it is or by letting go: let go of, the lens springs to the category that
+  /// is open. A finger that goes on to another category opens that one, as ever.
   bool _overtaken = false;
-  Offset _overtakenAt = Offset.zero;
 
   /// Whether the lens has parted from the bar and is the index strip, and where along the
   /// lane the finger was when it did: the strip is around there.
@@ -349,19 +349,15 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     super.didUpdateWidget(oldWidget);
     // Another category is open (a swipe between pages): the pill goes there.
     if (_pointer == null && !_homeAfter && _resting != _openIndex) _rest(_openIndex);
-    // And so does the lens under a finger that is on the bar, when it was not this finger
-    // that opened it.
+    // With a finger on the bar that did not open it, the lens stays under the finger, and
+    // goes there when the finger lets go ([_overtaken]). The finger is not held for a menu.
     if (_pointer != null &&
         !_parted &&
         !_menuShown &&
         widget.current != oldWidget.current &&
         widget.current != _shown) {
       _overtaken = true;
-      _overtakenAt = _finger;
-      _shown = widget.current;
       _menu?.cancel();
-      _resting = _openIndex;
-      _spring(_pos, _openIndex.toDouble(), spring: _travel);
     }
   }
 
@@ -428,12 +424,6 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       setState(() => _touch = at.dy);
       if (_picking) _pickLetter();
     } else {
-      if (_overtaken) {
-        // The lens is at the category opened meanwhile, until the finger moves on.
-        if ((at - _overtakenAt).distance <= 12) return;
-        _overtaken = false;
-        _moved = _sliding = true;
-      }
       // A finger that has not moved yet may still be on its way to under the lens.
       _spring(_pos, _posAt(at.dy), spring: _moved ? _carry : _travel);
       if (_moved) _leanAfter(at.dy);
@@ -461,6 +451,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     final id = _categories[index].id;
     if (id == _shown) return;
     _shown = id;
+    _overtaken = false;
     HapticFeedback.selectionClick();
     widget.onOpen(id);
   }

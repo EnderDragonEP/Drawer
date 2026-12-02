@@ -65,9 +65,10 @@ Kotlin files, and the one package is pure Dart and shaders.
     without a finger on it: let go of over another category, after a swipe between pages,
     or when a category is opened from a menu. It comes down as the pill once it is there.
   - When another category is opened while a finger is on the bar, and not by that finger
-    (a swipe between pages with another finger), the lens goes there from under the finger,
-    and stays there when the finger lets go, which then opens nothing. A finger that moves
-    on along the bar takes the lens back.
+    (a swipe between pages with another finger), the lens stays under the finger for as
+    long as it is down, and springs to the open category when it lets go, which then opens
+    nothing. A finger that goes on to another category opens that one. This is what the
+    bottom bar does, as recorded with two fingers on both.
   What the side bar does not do: the bottom bar draws the open category's icon over its
   lens, folded back at the rim, with a widget the package keeps to itself; at a side the
   icon is under the lens. Nor the faint light the bottom bar has under a finger.
