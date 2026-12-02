@@ -398,6 +398,10 @@ class Palette {
   /// with Material You ([Appearance.materialYou]).
   Color get accent => dark ? _accent.dark : _accent.light;
 
+  /// What the open category's pill in the bar is filled with: a wash of the tint, through
+  /// which the bar's glass still shows. Its icon, on it, is in the tint itself.
+  Color get pill => accent.withValues(alpha: dark ? 0.3 : 0.24);
+
   /// Text on [accent]: white, or black on a light one (Material You's, in dark appearance).
   Color get onAccent => accent.computeLuminance() > 0.45 ? const Color(0xFF000000) : CupertinoColors.white;
 

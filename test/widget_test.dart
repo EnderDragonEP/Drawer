@@ -1302,6 +1302,34 @@ void main() {
     expect(bar().selectedIconColor, Accent.blue.light);
   });
 
+  testWidgets("the open category's pill is a wash of the tint, in the bar at the bottom and at a side", (
+    tester,
+  ) async {
+    const light = Color(0xFFFF9500), dark = Color(0xFFFFB340);
+    systemColors = {'light': light.toARGB32().toSigned(32), 'dark': dark.toARGB32().toSigned(32)};
+    final store = DrawerStore();
+    await store.refreshAccent();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    Color pill() => tester.widget<GlassTabBar>(find.byType(GlassTabBar)).indicatorColor!;
+    // See-through, so that the bar's glass shows in it, and the icon on it, in the tint
+    // itself, stands out.
+    expect(pill().withValues(alpha: 1), light);
+    expect(pill().a, inInclusiveRange(0.15, 0.35));
+    store.setAppearance(store.appearance.copyWith(mode: AppearanceMode.dark));
+    await tester.pumpAndSettle();
+    expect(pill().withValues(alpha: 1), dark);
+
+    // At a side the pill is the bar's own: the one of the two that paints no glass.
+    store.setBarPosition(BarPosition.right);
+    await tester.pumpAndSettle();
+    final resting = tester
+        .widgetList<AnimatedGlassIndicator>(find.byType(AnimatedGlassIndicator))
+        .where((i) => !i.paintGlass);
+    expect(resting.single.indicatorColor.withValues(alpha: 1), dark);
+    expect(resting.single.indicatorColor.a, inInclusiveRange(0.15, 0.4));
+  });
+
   testWidgets('the drawer opens with an animation at the start, and back from an app it opened', (
     tester,
   ) async {

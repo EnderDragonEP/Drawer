@@ -21,7 +21,7 @@ import 'tiles.dart';
 /// share its length, however many there are, so it never scrolls: their slots get shorter and
 /// their icons smaller.
 ///
-/// The open category sits on a pill. A finger on the bar lifts the pill off as a lens of
+/// The open category sits on a pill, a wash of the tint. A finger on the bar lifts the pill off as a lens of
 /// clear glass, which goes under the finger and follows it along the bar; let go of, it
 /// opens the category it is over. A finger held still opens that category's menu, and an
 /// icon dropped on a category moves there ([CategorySlot]).
@@ -517,8 +517,8 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
                   rect: track,
                   child: const Glass(radius: SideBar._width / 2),
                 ),
-                // The pill the lens rests as, under the icons: the package's own, which fades
-                // as the lens lifts.
+                // The pill the lens rests as, under the icons: the package's own, in the tint,
+                // which fades as the lens lifts.
                 if (mark > 0)
                   Positioned.fromRect(
                     key: const ValueKey('pill'),
@@ -534,7 +534,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
                             direction: Axis.vertical,
                             thickness: max(lift, gone),
                             quality: quality,
-                            indicatorColor: palette.text.withValues(alpha: 0.1),
+                            indicatorColor: palette.pill,
                             isBackgroundIndicator: false,
                             paintGlass: false,
                             expansion: EdgeInsets.zero,

@@ -1297,7 +1297,7 @@ class _Block extends StatelessWidget {
 }
 
 /// The bar of category icons along the bottom, the package's tab bar (GlassTabBar). The open
-/// category sits on the bar's pill, which lifts off as a lens of glass when another is
+/// category sits on the bar's pill, a wash of the tint, which lifts off as a lens of glass when another is
 /// opened, and is carried under the finger by a drag along the bar. Its categories share its
 /// length, however many there are, so it never scrolls: their slots get narrower and what is
 /// in them smaller. (At a side of the screen the bar is the app's own: [SideBar].)
@@ -1358,6 +1358,9 @@ class _CategoryBar extends StatelessWidget {
               iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
               selectedIconColor: palette.accent,
               unselectedIconColor: palette.text,
+              // The pill under the open category, in the tint. The lens it lifts off as
+              // stays clear glass.
+              indicatorColor: palette.pill,
               settings: look.barSettings,
               quality: look.quality,
             ),
