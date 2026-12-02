@@ -717,9 +717,18 @@ void main() {
       ),
     );
     expect(toggle().activeColor, light);
+    // And sliders, which are blue otherwise.
+    final slider = find.byKey(const ValueKey('glass tint'));
+    await reveal(tester, slider);
+    expect(tester.widget<GlassSlider>(slider).activeColor, light);
+    // Back up to the switch.
+    final page = find.descendant(of: find.byType(SettingsScaffold), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Material You'), -200, scrollable: page);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Material You'));
     await tester.pumpAndSettle();
     expect(toggle().activeColor, isNull);
+    expect(tester.widget<GlassSlider>(slider).activeColor, Accent.blue.light);
     await tester.tap(find.text('Material You'));
     await tester.pumpAndSettle();
     await back(tester);

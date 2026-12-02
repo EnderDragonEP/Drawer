@@ -827,6 +827,7 @@ class _GlassTint extends StatelessWidget {
                 child: GlassSlider(
                   key: const ValueKey('glass tint'),
                   value: tint,
+                  activeColor: palette.sliderOn,
                   onChanged: (v) => onChanged((v - tintRegular).abs() < 0.04 ? tintRegular : v),
                 ),
               ),
@@ -866,6 +867,7 @@ class _BlurStrengthState extends State<_BlurStrength> {
               child: GlassSlider(
                 value: _value,
                 max: 100,
+                activeColor: palette.sliderOn,
                 onChanged: (v) => setState(() => _value = v),
                 onChangeEnd: (v) async {
                   final store = widget.store;

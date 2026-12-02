@@ -411,6 +411,10 @@ class Palette {
   /// is pale.
   Color? get switchOn => _accent == Accent.blue ? null : _accent.light;
 
+  /// What a slider is filled with up to its thumb: the tint (the package's own is iOS's blue
+  /// whatever the theme), and as [switchOn] with Material You, its thumb being white too.
+  Color get sliderOn => switchOn ?? accent;
+
   /// Behind a glass sheet, popup or folder, over the page: a dim, as iOS's, which grows as the
   /// glass gets clear. Apple's advice for clear glass, which lets the page through so much
   /// that rows and text on it are hard to read, is a dark layer behind it of about 35%; none
