@@ -305,7 +305,7 @@ class SettingsPage extends StatelessWidget {
               icon: settingIcon(CupertinoIcons.hand_draw_fill, CupertinoColors.systemGreen),
             ),
           ]),
-          section(header: 'Smart Launcher', [
+          section(header: 'Backup', [
             _link(
               settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemOrange),
               'Import from Smart Launcher',
