@@ -1765,17 +1765,37 @@ void main() {
 
     // A finger on a category lifts the lens, which goes under it; the category opens when the
     // finger lets go, and the lens rests there as the pill.
+    final atRest = tester.getRect(strip);
+    final pill = find.byWidgetPredicate((w) => w is AnimatedGlassIndicator && !w.paintGlass);
+    final glass = find.byWidgetPredicate((w) => w is AnimatedGlassIndicator && w.paintGlass);
+    final pillAtRest = tester.getSize(pill);
+    expect(glass, findsNothing);
     final finger = await tester.startGesture(tester.getCenter(slots.at(1)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(lens().lift, 1);
     expect(lens().position, closeTo(1, 0.05));
     expect(store.lastCategory, isNot('internet'));
+    // As the package's bar along the bottom does: the bar is a little bigger under the
+    // finger, about its middle, and the lens bigger than the pill, standing out past the
+    // bar's edges.
+    expect(lens().swell, closeTo(1.04, 0.01));
+    final swollen = tester.getRect(strip);
+    expect(swollen.width, closeTo(atRest.width * 1.04, 0.6));
+    expect(swollen.center.dx, closeTo(atRest.center.dx, 0.01));
+    expect(swollen.center.dy, closeTo(atRest.center.dy, 0.01));
+    final lifted = tester.getRect(glass);
+    expect(lifted.width, greaterThan(pillAtRest.width + 10));
+    expect(lifted.height, greaterThan(pillAtRest.height + 10));
+    expect(lifted.left, lessThan(swollen.left));
+    expect(lifted.right, greaterThan(swollen.right));
     await finger.up();
     await tester.pumpAndSettle();
     expect(store.lastCategory, 'internet');
     expect(lens().lift, 0);
     expect(lens().position, closeTo(1, 0.01));
+    expect(lens().swell, 1);
+    expect(tester.getRect(strip), atRest);
     expect(find.text('Chrome'), findsOneWidget);
 
     // Carried along the bar, the lens opens the category it is let go over.

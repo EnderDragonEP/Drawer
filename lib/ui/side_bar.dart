@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+// The springs that give the package's own bars their jelly (see [SideBarState._jelly]).
+import 'package:liquid_glass_widgets/utils/indicator_jelly.dart' show IndicatorJellyBuilder;
 
 import '../l10n/labels.dart';
 import '../appearance.dart';
@@ -27,6 +29,12 @@ import 'tiles.dart';
 /// only comes down and lets go (a tap) opens the category it is on as it lets go. A finger
 /// held still opens that category's menu, and an icon dropped on a category moves there
 /// ([CategorySlot]).
+///
+/// The bar moves as the package's tab bar does, which is the bar along the bottom: it swells
+/// a little under a finger and springs back when let go of, leans after a finger that drags
+/// along it, and its lens stretches as it sets off, is squeezed as it lands, and enlarges the
+/// icon under it. The package keeps that motion in its own bar, so what it does not hand out
+/// is done here, to the same measures (see [SideBarState]).
 ///
 /// The lens is an element of its own here, not a part of a control of the package's that
 /// would keep it in the bar: it is the package's lens itself ([AnimatedGlassIndicator], which
@@ -107,13 +115,48 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
   /// before the strip is the lens again.
   static const _reach = 52.0, _held = 0.78, _backAt = 20.0;
 
-  /// How the lens follows the finger, closely, and how it settles when let go of, with a
-  /// little too far and back.
+  /// How the lens follows the finger out of the bar, closely, and how it settles when let go
+  /// of, with a little too far and back.
   static const _follow = SpringDescription(mass: 1, stiffness: 1200, damping: 64);
   static const _settle = SpringDescription(mass: 1, stiffness: 380, damping: 24);
 
+  // What follows is the motion of the package's tab bar (the bar along the bottom), in its
+  // own measures, which it took from iOS's: see its TabIndicator and TabDragGestureMixin.
+
+  /// How the lens goes along the bar: after a finger that drags it, and to where it is sent
+  /// (under a finger that comes down, to the category it is let go over).
+  static final _carry = GlassSpring.interactive();
+  static final _travel = GlassSpring.snappy(duration: const Duration(milliseconds: 350));
+
+  /// How much bigger the bar is under a finger, and the springs it swells and lets go on:
+  /// up at once, back with one swing past its size.
+  static const _swell = 1.04;
+  static final _pressing = GlassSpring.snappy(duration: const Duration(milliseconds: 320), extraBounce: 0.22);
+  static final _letGo = GlassSpring.bouncy(duration: const Duration(milliseconds: 360), extraBounce: 0.10);
+
+  /// How the bar leans after a finger: a little of how far the finger has dragged along it,
+  /// more of how far it is past an end of the bar, and no more than [_leanMost].
+  static final _leaning = GlassSpring.smooth(duration: const Duration(milliseconds: 150));
+  static const _leanMost = 4.5;
+
+  /// How much the lifted lens is bigger than the pill, across the bar and along it: across,
+  /// it stands out past the bar's edges. More with the lighter glass, which does not bend
+  /// the bar's edge into the lens.
+  static const _acrossFull = 8.0, _acrossLight = 10.5, _along = 11.0;
+
+  /// How much bigger the icon under the lifted lens is.
+  static const _enlarged = 1.16;
+
   /// Where the lens is along the bar, in slots: 0 over the first category.
   late final _Sprung _pos = _Sprung(_openIndex.toDouble());
+
+  /// How far the bar is swollen under a finger (0 not, 1 all the way), and how far it leans
+  /// along itself, in logical pixels.
+  final _Sprung _press = _Sprung(0), _lean = _Sprung(0);
+
+  /// Counts the times the lens was put somewhere without going there: its jelly then starts
+  /// afresh.
+  int _jumps = 0;
 
   /// How far the lens is lifted off the bar: 0 the pill at rest, 1 the lens under a finger.
   late final AnimationController _lift = AnimationController(
@@ -125,10 +168,10 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
   /// How far out of the bar the lens is: 0 on it, 1 beside it, as the index strip.
   final _Sprung _out = _Sprung(0);
 
-  /// Moves [_pos] and [_out] on their springs, frame by frame, while either has somewhere to
-  /// go, and tells what draws them ([_frame]). One clock for both, which a new place to go
-  /// to does not start again: a finger says where it is many times a frame, and a spring
-  /// begun anew each time would never get a frame's worth of going.
+  /// Moves [_pos], [_out], [_press] and [_lean] on their springs, frame by frame, while any
+  /// has somewhere to go, and tells what draws them ([_frame]). One clock for all, which a
+  /// new place to go to does not start again: a finger says where it is many times a frame,
+  /// and a spring begun anew each time would never get a frame's worth of going.
   late final Ticker _clock = createTicker(_tick);
   Duration _ticked = Duration.zero;
   final _frame = ValueNotifier<int>(0);
@@ -138,8 +181,10 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     _ticked = elapsed;
     _pos.step(seconds);
     _out.step(seconds);
+    _press.step(seconds);
+    _lean.step(seconds);
     _frame.value++;
-    if (_pos.resting && _out.resting) _clock.stop();
+    if (_pos.resting && _out.resting && _press.resting && _lean.resting) _clock.stop();
   }
 
   List<Category> get _categories => widget.store.categories;
@@ -193,6 +238,10 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
   @visibleForTesting
   double get position => _pos.value;
 
+  /// How much bigger than itself the bar is drawn: 1 at rest.
+  @visibleForTesting
+  double get swell => _scale;
+
   bool get _still => WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
 
   /// Sends [value] to [to] on [spring], with a [kick] of speed on top of what it has.
@@ -210,23 +259,62 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     }
   }
 
-  /// Where along the bar, in slots, a finger at [y] in the lane is.
+  /// Where along the bar, in slots, a finger at [y] in the lane is: on the bar as it is
+  /// drawn, swollen and leaning.
   double _posAt(double y) {
     final last = max(0, _categories.length - 1).toDouble();
-    return ((y - _track.top - SideBar._inset) / _slotExtent - 0.5).clamp(0.0, last);
+    final onBar = _track.center.dy + (y - _lean.value - _track.center.dy) / _scale;
+    return ((onBar - _track.top - SideBar._inset) / _slotExtent - 0.5).clamp(0.0, last);
   }
 
-  _Strip get _strip => _Strip(
+  /// How much bigger than itself the bar is drawn.
+  double get _scale => 1 + (_swell - 1) * _press.value;
+
+  /// Where [rect] of the bar is in the lane, with the bar swollen and leaning.
+  Rect _drawn(Rect rect) {
+    final c = _track.center, s = _scale;
+    Offset at(Offset p) => Offset(c.dx + (p.dx - c.dx) * s, c.dy + (p.dy - c.dy) * s + _lean.value);
+    return Rect.fromPoints(at(rect.topLeft), at(rect.bottomRight));
+  }
+
+  /// The bar swells under a finger, or lets go.
+  void _swellUp(bool up) {
+    if (_still) return;
+    _spring(_press, up ? 1 : 0, spring: up ? _pressing : _letGo);
+    if (!up) _spring(_lean, 0, spring: _letGo);
+  }
+
+  /// The bar leans after a finger at [y] that drags the lens along it.
+  void _leanAfter(double y) {
+    if (_still) return;
+    final dragged = y - _down.dy;
+    final past = y < _track.top
+        ? y - _track.top
+        : y > _track.bottom
+        ? y - _track.bottom
+        : 0.0;
+    final lean = dragged * 0.0108 / (1 + dragged.abs() * 0.0004) + past * 0.048 / (1 + past.abs() * 0.015);
+    _spring(_lean, lean.clamp(-_leanMost, _leanMost), spring: _leaning);
+  }
+
+  /// Where [event]'s finger is in the lane. Not as the bar's own touch area tells it: that
+  /// is drawn swollen, and tells where on the bar the finger is.
+  Offset _inLane(PointerEvent event) =>
+      (context.findRenderObject()! as RenderBox).globalToLocal(event.position);
+
+  /// The index strip, drawn out of [lens]: the lens on the bar, where it is in the lane.
+  _Strip _stripOf(Rect lens) => _Strip(
     lane: _lane,
     count: widget.letters.length,
     atLeft: widget.atLeft,
     track: _track,
     around: _stripY,
-    lens: _onBar(_pos.value, _lift.value),
+    lens: lens,
   );
+  _Strip get _strip => _stripOf(_drawn(_onBar(_pos.value, _lift.value)));
 
-  /// The lens on the bar: the pill, grown as it is lifted.
-  Rect _onBar(double pos, double lift) {
+  /// The lens on the bar: the pill, grown as it is lifted, by [across] to each side.
+  Rect _onBar(double pos, double lift, {double across = _acrossFull}) {
     final last = max(0, _categories.length - 1).toDouble();
     final pill = Rect.fromLTWH(
       _track.left + SideBar._inset,
@@ -234,11 +322,13 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       _track.width - 2 * SideBar._inset,
       _slotExtent,
     );
+    // Along the bar it grows as far as the bar's end and no further, as the package's
+    // does: over the first or the last category it stands out past the sides only.
     return Rect.fromLTRB(
-      pill.left - 6 * lift,
-      pill.top - 10 * lift,
-      pill.right + 6 * lift,
-      pill.bottom + 10 * lift,
+      pill.left - across * lift,
+      pill.top - min(_along, max(0.0, pill.top - _track.top)) * lift,
+      pill.right + across * lift,
+      pill.bottom + min(_along, max(0.0, _track.bottom - pill.bottom)) * lift,
     );
   }
 
@@ -253,28 +343,29 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
   late int _resting = _openIndex;
   void _rest(int index) {
     _resting = index;
-    _spring(_pos, index.toDouble());
+    _spring(_pos, index.toDouble(), spring: _travel);
   }
 
-  void _onDown(PointerDownEvent event, Offset origin) {
+  void _onDown(PointerDownEvent event) {
     if (_categories.isEmpty) return;
     // A finger whose end was never told is over.
     if (_pointer != null) _release(cancelled: true);
     _pointer = event.pointer;
-    _down = _finger = event.localPosition + origin;
+    _down = _finger = _inLane(event);
     _moved = _menuShown = _parted = _picking = _sliding = false;
     _downOn = _over(_finger.dy);
     _shown = widget.letter == null ? widget.current : null;
     _lift.forward();
-    _spring(_pos, _posAt(_finger.dy), spring: _follow);
+    _swellUp(true);
+    _spring(_pos, _posAt(_finger.dy), spring: _travel);
     _menu?.cancel();
     _menu = Timer(const Duration(milliseconds: 500), _showMenu);
     setState(() => _touch = null);
   }
 
-  void _onMove(PointerMoveEvent event, Offset origin) {
+  void _onMove(PointerMoveEvent event) {
     if (event.pointer != _pointer || _menuShown) return;
-    final at = _finger = event.localPosition + origin;
+    final at = _finger = _inLane(event);
     if (!_moved && (at - _down).distance > 12) {
       _moved = true;
       _menu?.cancel();
@@ -295,7 +386,9 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       setState(() => _touch = at.dy);
       if (_picking) _pickLetter();
     } else {
-      _spring(_pos, _posAt(at.dy), spring: _follow);
+      // A finger that has not moved yet may still be on its way to under the lens.
+      _spring(_pos, _posAt(at.dy), spring: _moved ? _carry : _travel);
+      if (_moved) _leanAfter(at.dy);
       // Not while the lens is on its way out of the bar.
       if (pulled <= _backAt) _slide(at);
     }
@@ -336,6 +429,8 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       // strip needs to draw out in.
       _picking = _still;
     });
+    // The bar has let go of the lens.
+    _swellUp(false);
     _spring(_out, 1, kick: 7);
     _pick?.cancel();
     if (_picking) {
@@ -359,8 +454,9 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       _picking = false;
       _touch = null;
     });
+    _swellUp(true);
     _spring(_out, max(0.0, pulled) / _reach * _held, spring: _follow);
-    _spring(_pos, _posAt(at.dy), spring: _follow);
+    _spring(_pos, _posAt(at.dy), spring: _carry);
     widget.onLeave?.call();
     // The open category shows again.
     _shown ??= widget.current;
@@ -387,6 +483,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     _pointer = null;
     _menu?.cancel();
     _pick?.cancel();
+    _swellUp(false);
     if (_parted) {
       // On a letter: its apps stay (they open now, if they had not yet), and the lens goes
       // back into the bar, where it left it.
@@ -403,7 +500,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       } else {
         // On the bar: the category the lens is over opens, if it has not yet (a tap), and
         // the lens rests there.
-        final i = _over(_finger.dy);
+        final i = _moved ? _over(_finger.dy) : _downOn;
         _rest(i);
         _show(i);
       }
@@ -421,6 +518,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     _homeAfter = false;
     _resting = _openIndex;
     _pos.jump(_openIndex.toDouble());
+    _jumps++;
     _frame.value++;
   }
 
@@ -430,10 +528,11 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     if (!mounted || _pointer == null || _moved || _parted) return;
     _menuShown = true;
     HapticFeedback.mediumImpact();
-    final i = _over(_finger.dy);
+    final i = _downOn;
     _spring(_out, 0);
     _rest(_openIndex);
     _lift.reverse();
+    _swellUp(false);
     showCategoryMenu(context, widget.store, _categories[i].id);
   }
 
@@ -525,103 +624,142 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
                 ),
             ],
           ),
-          builder: (context, slots) {
-            final palette = Palette.onGlass(context);
-            final quality =
-                GlassLook.of(context).quality ??
-                GlassTheme.maybeOf(context)?.data.qualityFor(context) ??
-                GlassQuality.standard;
-            final pos = _pos.value.clamp(0.0, count - 1.0);
-            final lift = _lift.value;
-            final out = _out.value;
-            // How much the lens is off the bar: none of it marks a category then.
-            final gone = (out / _held).clamp(0.0, 1.0);
-            // No category is the open one while a letter's apps show: only a lens that a
-            // finger holds over one marks it.
-            final mark = (widget.letter != null ? lift : 1.0) * (1 - gone);
-            final strip = _strip;
-            final lens = out > 0.001 ? strip.at(out) : _onBar(pos, lift);
-            final whole = strip.at(1);
-            final touch = _touch;
-            // The lens stretches with its speed along the bar, as the package's does.
-            final speed = _pos.velocity * 2 / max(1, count - 1);
-            final iconSize = (slot - 10).clamp(10.0, labels ? 24.0 : 27.5);
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Each with a key: they come and go around the one that follows the finger,
-                // which has to stay the same one for as long as the finger is down.
-                Positioned.fromRect(
-                  key: const ValueKey('track'),
-                  rect: track,
-                  child: const Glass(radius: SideBar._width / 2),
-                ),
-                // The pill the lens rests as, under the icons: the package's own, in the tint,
-                // which fades as the lens lifts.
-                if (mark > 0)
-                  Positioned.fromRect(
-                    key: const ValueKey('pill'),
-                    rect: _onBar(pos, lift),
-                    child: IgnorePointer(
+          builder: (context, slots) => IndicatorJellyBuilder(
+            // The lens's jelly, from the package's own springs for it, which go along with
+            // where the lens is and where it is going: it stretches as it sets off, is
+            // squeezed as it lands, and gives as a finger speeds it up and slows it down.
+            target: _aligned(_pos.target, count),
+            lead: _aligned(_pos.value, count),
+            itemCount: count,
+            dragging: _pointer != null && _moved,
+            teleportEpoch: _jumps,
+            builder: (context, jelly, _) {
+              final palette = Palette.onGlass(context);
+              final quality =
+                  GlassLook.of(context).quality ??
+                  GlassTheme.maybeOf(context)?.data.qualityFor(context) ??
+                  GlassQuality.standard;
+              final pos = _pos.value.clamp(0.0, count - 1.0);
+              final lift = _lift.value;
+              final out = _out.value;
+              // How much the lens is off the bar: none of it marks a category then.
+              final gone = (out / _held).clamp(0.0, 1.0);
+              // No category is the open one while a letter's apps show: only a lens that a
+              // finger holds over one marks it.
+              final mark = (widget.letter != null ? lift : 1.0) * (1 - gone);
+              // The jelly is the lens's on the bar: the package's is for a bar that lies
+              // flat, so along the bar is its x. Off the bar, the lens has a shape of its own.
+              final shape = IndicatorJelly(
+                scaleX: 1 + (jelly.scaleY - 1) * (1 - gone),
+                scaleY: 1 + (jelly.scaleX - 1) * (1 - gone),
+              );
+              final resting = _onBar(
+                pos,
+                lift,
+                across: quality == GlassQuality.premium ? _acrossFull : _acrossLight,
+              );
+              final onBar = resting.shift(Offset(0, jelly.offsetX * (1 - gone) * resting.height));
+              final strip = _stripOf(_drawn(onBar));
+              final lens = out > 0.001 ? strip.at(out) : _drawn(onBar);
+              final whole = strip.at(1);
+              final touch = _touch;
+              final iconSize = (slot - 10).clamp(10.0, labels ? 24.0 : 27.5);
+              final scale = _scale;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Each with a key: they come and go around the one that follows the finger,
+                  // which has to stay the same one for as long as the finger is down.
+                  //
+                  // The bar itself: its strip of glass, the pill and the icons, a little
+                  // bigger under a finger, and leaning after one that drags along it.
+                  Positioned.fill(
+                    key: const ValueKey('bar'),
+                    child: Transform(
+                      transform: Matrix4.identity()
+                        ..translateByDouble(track.center.dx, track.center.dy + _lean.value, 0, 1)
+                        ..scaleByDouble(scale, scale, 1, 1)
+                        ..translateByDouble(-track.center.dx, -track.center.dy, 0, 1),
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          AnimatedGlassIndicator(
-                            velocity: 0,
-                            itemCount: 1,
-                            alignment: Alignment.center,
-                            direction: Axis.vertical,
-                            thickness: max(lift, gone),
-                            quality: quality,
-                            indicatorColor: palette.pill,
-                            isBackgroundIndicator: false,
-                            paintGlass: false,
-                            expansion: EdgeInsets.zero,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Positioned.fromRect(
-                  key: const ValueKey('touch'),
-                  rect: hit,
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (e) => _onDown(e, hit.topLeft),
-                    onPointerMove: (e) => _onMove(e, hit.topLeft),
-                    onPointerUp: _onUp,
-                    onPointerCancel: (e) => _onUp(e, cancelled: true),
-                    // Claims drags, so that one along or across the bar does not pull the
-                    // drawer down: the touches themselves are followed above, as they come.
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      excludeFromSemantics: true,
-                      onVerticalDragStart: (_) {},
-                      onHorizontalDragStart: (_) {},
-                      child: Stack(
-                        children: [
-                          Positioned.fromRect(rect: column, child: slots!),
-                          // The icons are only looked at: a touch on one is on its slot.
                           Positioned.fromRect(
-                            rect: column,
-                            child: IgnorePointer(
-                              child: ExcludeSemantics(
-                                child: Column(
+                            key: const ValueKey('track'),
+                            rect: track,
+                            child: const Glass(radius: SideBar._width / 2),
+                          ),
+                          // The pill the lens rests as, under the icons: the package's own, in the tint,
+                          // which fades as the lens lifts.
+                          if (mark > 0)
+                            Positioned.fromRect(
+                              key: const ValueKey('pill'),
+                              rect: onBar,
+                              child: IgnorePointer(
+                                child: Stack(
+                                  clipBehavior: Clip.none,
                                   children: [
-                                    for (final (i, c) in categories.indexed)
-                                      Expanded(
-                                        child: _face(
-                                          c,
-                                          // In the tint, and a little bigger, as far as the
-                                          // lens is over it.
-                                          under: (1 - (pos - i).abs()).clamp(0.0, 1.0) * mark,
-                                          lifted: lift * (1 - gone),
-                                          palette: palette,
-                                          size: iconSize,
-                                          width: column.width - 4,
-                                          label: labels,
+                                    AnimatedGlassIndicator(
+                                      velocity: 0,
+                                      jelly: shape,
+                                      itemCount: 1,
+                                      alignment: Alignment.center,
+                                      direction: Axis.vertical,
+                                      thickness: max(lift, gone),
+                                      quality: quality,
+                                      indicatorColor: palette.pill,
+                                      isBackgroundIndicator: false,
+                                      paintGlass: false,
+                                      expansion: EdgeInsets.zero,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          Positioned.fromRect(
+                            key: const ValueKey('touch'),
+                            rect: hit,
+                            child: Listener(
+                              behavior: HitTestBehavior.opaque,
+                              onPointerDown: _onDown,
+                              onPointerMove: _onMove,
+                              onPointerUp: _onUp,
+                              onPointerCancel: (e) => _onUp(e, cancelled: true),
+                              // Claims drags, so that one along or across the bar does not pull the
+                              // drawer down: the touches themselves are followed above, as they come.
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                excludeFromSemantics: true,
+                                onVerticalDragStart: (_) {},
+                                onHorizontalDragStart: (_) {},
+                                child: Stack(
+                                  children: [
+                                    Positioned.fromRect(rect: column, child: slots!),
+                                    // The icons are only looked at: a touch on one is on its slot.
+                                    Positioned.fromRect(
+                                      rect: column,
+                                      child: IgnorePointer(
+                                        child: ExcludeSemantics(
+                                          child: Column(
+                                            children: [
+                                              for (final (i, c) in categories.indexed)
+                                                Expanded(
+                                                  child: _face(
+                                                    c,
+                                                    // In the tint, and bigger, as far as the lens is
+                                                    // over it.
+                                                    under: (1 - (pos - i).abs()).clamp(0.0, 1.0) * mark,
+                                                    lifted: lift * (1 - gone),
+                                                    palette: palette,
+                                                    size: iconSize,
+                                                    width: column.width - 4,
+                                                    label: labels,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
                                         ),
                                       ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -631,100 +769,116 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
-                ),
-                // The lens, over the icons, which it bends: the package's own glass for it.
-                // On the bar while a finger holds it there, and off it as the index strip.
-                if (lift > 0.01 || out > 0.02)
-                  Positioned.fromRect(
-                    key: const ValueKey('lens'),
-                    rect: lens,
-                    child: IgnorePointer(
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          AnimatedGlassIndicator(
-                            velocity: speed,
-                            itemCount: 1,
-                            alignment: Alignment.center,
-                            direction: Axis.vertical,
-                            thickness: max(lift, gone),
-                            quality: quality,
-                            indicatorColor: const Color(0x00000000),
-                            isBackgroundIndicator: false,
-                            paintBackground: false,
-                            expansion: EdgeInsets.zero,
-                          ),
-                        ],
+                  // The lens, over the icons, which it bends: the package's own glass for it.
+                  // On the bar while a finger holds it there (where the bar is drawn), and
+                  // off it as the index strip.
+                  if (lift > 0.01 || out > 0.02)
+                    Positioned.fromRect(
+                      key: const ValueKey('lens'),
+                      rect: lens,
+                      child: IgnorePointer(
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            AnimatedGlassIndicator(
+                              velocity: 0,
+                              jelly: shape,
+                              itemCount: 1,
+                              alignment: Alignment.center,
+                              direction: Axis.vertical,
+                              thickness: max(lift, gone),
+                              quality: quality,
+                              indicatorColor: const Color(0x00000000),
+                              isBackgroundIndicator: false,
+                              paintBackground: false,
+                              // The lens as the package's tab bar has it, which pulls what is
+                              // around it into its rim, in the colours of a prism (with the
+                              // full glass only). As the index strip it is clear: no colours
+                              // over the letters.
+                              lensOptics: quality == GlassQuality.premium
+                                  ? IndicatorLensOptics.native.copyWith(
+                                      aberration: IndicatorLensOptics.native.aberration * (1 - gone),
+                                    )
+                                  : null,
+                              expansion: EdgeInsets.zero,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                // The letters come in once the strip is nearly whole. They are text alone,
-                // so they may fade.
-                if (out > _held && letters.isNotEmpty)
-                  Positioned.fromRect(
-                    key: const ValueKey('letters'),
-                    rect: Rect.fromCenter(center: lens.center, width: _stripWidth, height: whole.height),
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: ((out - 0.86) / 0.12).clamp(0.0, 1.0),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: _stripEnds),
-                          child: Column(
-                            children: [
-                              for (final l in letters)
-                                SizedBox(
-                                  height: strip.cell,
-                                  child: Center(
-                                    child: Text(
-                                      l,
-                                      style: TextStyle(
-                                        fontSize: min(11, strip.cell * 0.75),
-                                        height: 1,
-                                        fontWeight: l == widget.letter && _picking
-                                            ? FontWeight.bold
-                                            : FontWeight.w500,
-                                        color: l == widget.letter && _picking ? palette.text : palette.dim,
+                  // The letters come in once the strip is nearly whole. They are text alone,
+                  // so they may fade.
+                  if (out > _held && letters.isNotEmpty)
+                    Positioned.fromRect(
+                      key: const ValueKey('letters'),
+                      rect: Rect.fromCenter(center: lens.center, width: _stripWidth, height: whole.height),
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: ((out - 0.86) / 0.12).clamp(0.0, 1.0),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: _stripEnds),
+                            child: Column(
+                              children: [
+                                for (final l in letters)
+                                  SizedBox(
+                                    height: strip.cell,
+                                    child: Center(
+                                      child: Text(
+                                        l,
+                                        style: TextStyle(
+                                          fontSize: min(11, strip.cell * 0.75),
+                                          height: 1,
+                                          fontWeight: l == widget.letter && _picking
+                                              ? FontWeight.bold
+                                              : FontWeight.w500,
+                                          color: l == widget.letter && _picking ? palette.text : palette.dim,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                // The letter under the finger, beside the strip, over the icons.
-                if (touch != null && _picking && widget.letter != null)
-                  Positioned(
-                    key: const ValueKey('bubble'),
-                    left: widget.atLeft ? whole.right + 6 : null,
-                    right: widget.atLeft ? null : lane.width - whole.left + 6,
-                    top: touch.clamp(whole.top, whole.bottom) - 28,
-                    child: IgnorePointer(
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
-                        child: Text(
-                          widget.letter!,
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: palette.onAccent,
+                  // The letter under the finger, beside the strip, over the icons.
+                  if (touch != null && _picking && widget.letter != null)
+                    Positioned(
+                      key: const ValueKey('bubble'),
+                      left: widget.atLeft ? whole.right + 6 : null,
+                      right: widget.atLeft ? null : lane.width - whole.left + 6,
+                      top: touch.clamp(whole.top, whole.bottom) - 28,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
+                          child: Text(
+                            widget.letter!,
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: palette.onAccent,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         );
       },
     );
   }
+
+  /// Where a place along the bar ([pos], in slots) is for the package: from -1 at the first
+  /// of [count] to 1 at the last.
+  static double _aligned(double pos, int count) =>
+      count > 1 ? pos.clamp(0, count - 1) / (count - 1) * 2 - 1 : 0;
 
   /// A category's icon (and name) in its slot.
   Widget _face(
@@ -740,7 +894,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       child: IconTheme(
         data: IconThemeData(
           color: Color.lerp(palette.text, palette.accent, under),
-          size: size * (1 + 0.12 * under * lifted),
+          size: size * (1 + (_enlarged - 1) * under * lifted),
         ),
         child: TabFace(category: category, width: width, label: label, labelSize: 9),
       ),

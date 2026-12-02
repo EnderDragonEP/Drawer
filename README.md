@@ -43,6 +43,27 @@ Kotlin files, and the one package is pure Dart and shaders.
   the finger itself, beside the bar (`_CategoryBarState` in `lib/ui/drawer_page.dart`), and
   keeps telling the bar the category that was open until the lens is let go of: told of
   another, the bar would put its lens there, away from the finger.
+  **The bar at a side moves as the one along the bottom does.** That one's motion is the
+  package's, which keeps it in its own bar, so the side bar does the same itself, to the
+  package's measures (which are iOS's), in `lib/ui/side_bar.dart`:
+  - The bar is 4% bigger under a finger, and springs back with one swing when let go of. It
+    leans a little after a finger that drags along it, and more after one that goes past
+    its end.
+  - The lifted lens is bigger than the pill by 11 dp along the bar and 8 dp to each side
+    (10.5 with Balanced or Fast), so it stands out past the bar's edges; along the bar it
+    stops at the bar's end. The icon under it is 16% bigger.
+  - The lens stretches as it sets off, is squeezed as it lands, and gives as a finger speeds
+    it up or slows it down: the package's own springs for this (`IndicatorJellyBuilder`).
+    The package does not hand that widget out with the rest, so it is imported from its own
+    file, `package:liquid_glass_widgets/utils/indicator_jelly.dart`: the one place the app
+    reaches past the package's front door. An update of the package that moves it shows as
+    a build error there. Its jelly is for a bar that lies flat, so the side bar turns it a
+    quarter.
+  - With Best, the lens pulls what is around it into its rim, in the colours of a prism (the
+    package's `IndicatorLensOptics`). Pulled out as the index strip it loses the colours.
+  What the side bar does not do: the bottom bar draws the open category's icon over its
+  lens, folded back at the rim, with a widget the package keeps to itself; at a side the
+  icon is under the lens. Nor the faint light the bottom bar has under a finger.
   A bar at a side floats over the icons. At rest they are beside it, never under it; swiped
   to another category, they go all the way to that edge of the screen, under the bar, and
   show through its glass (blurred, with a picture of the wallpaper). The pages are as wide
@@ -397,7 +418,7 @@ The glass and the controls are liquid_glass_widgets' (`GlassStyle.ios27`, its de
 | Switches, sliders, segmented controls, the Columns stepper | `GlassSwitch`, `GlassSlider`, `GlassSegmentedControl`, `GlassStepper` |
 | Edit categories | `GlassReorderableList` |
 | Glass coming in and going out (popups, folders, toasts) | `GlassMaterializeTransition` |
-| Category bar | Along the bottom: `GlassTabBar.bottom`. At a side: the app's layout on a strip of glass (`Glass`), with the package's pill and lens (`AnimatedGlassIndicator`) |
+| Category bar | Along the bottom: `GlassTabBar.bottom`. At a side: the app's layout on a strip of glass (`Glass`), with the package's pill and lens (`AnimatedGlassIndicator`), its lens optics (`IndicatorLensOptics`) and its jelly springs (`IndicatorJellyBuilder`); the bar's swelling and leaning are the app's |
 | The index strip, the popup and folder panels | `GlassContainer` (as `Glass`, in `lib/ui/glass.dart`) |
 
 Where the package's widget does not do all that the app does, the app adds to it, or keeps a
