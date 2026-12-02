@@ -1,8 +1,9 @@
 # Drawer
 
 An app drawer that works like Smart Launcher 6's App page, in Flutter, with an iOS-style
-Liquid Glass look of its own (`lib/ui/glass.dart`). Android only, with no plugins and no
-packages but Flutter's: the native side is a few Kotlin files.
+Liquid Glass look, drawn by [liquid_glass_widgets](https://pub.dev/packages/liquid_glass_widgets)
+(`lib/ui/glass.dart` sets it up). Android only, with no plugins: the native side is a few
+Kotlin files, and the one package is pure Dart and shaders.
 
 ## Layout and flow
 
@@ -110,16 +111,19 @@ explains what its tables mean.
 
 ## Appearance (Liquid Glass)
 
-The bars, buttons, menus, sheets, dialogs, toasts and folders are Liquid Glass, as on iOS 26:
+The bars, buttons, menus, sheets, dialogs, toasts and folders are Liquid Glass, as on iOS 27:
 glass that bends and blurs what is behind it, and turns light or dark with it. Settings are
-solid pages with grouped lists, switches, sliders and segmented controls, as iOS's. **⋯ › Settings › Appearance** is laid out like iOS's
-Display & Brightness:
+solid pages with grouped lists, switches, sliders and segmented controls, as iOS's. All of it
+is liquid_glass_widgets' (see [Which widget draws what](#which-widget-draws-what)).
+**⋯ › Settings › Appearance** is laid out like iOS's Display & Brightness:
 - **Appearance:** Light or Dark (with a small picture of each), or **Automatic**, which
   follows the phone. Text, icons, glass and Settings follow it.
 - **Liquid Glass:** a slider, as in iOS 27, from clear (more transparent) at the left to
   tinted (more opaque, adding contrast to content and controls) at the right, under a sample
   of real glass over your wallpaper. The middle, where the thumb settles, is the glass as it
-  comes. It changes the glass itself (`Appearance.tint`); the Blur slider below it is a
+  comes: the package's iOS 27 glass, untouched. The left end is its clear glass, and to the
+  right the regular glass takes more and more of its own colour (`GlassLook.settingsFor`).
+  The slider changes the glass itself (`Appearance.tint`); the Blur slider below it is a
   different thing, and blurs the wallpaper behind the drawer. From the middle toward the
   clear end, the dim behind sheets, popups and folders deepens, up to the 35% black Apple
   advises behind clear glass (50% in dark appearance), so their rows stay readable over a
@@ -145,9 +149,9 @@ Display & Brightness:
   with the picture. When the drawer starts or comes back and the wallpaper is a different
   one, it asks, once for each new wallpaper, whether to capture it, as Smart Launcher does.
   **Don't ask again** turns this off.
-- **Glass quality:** Best bends the wallpaper at the edges of the glass, as a lens. Balanced
-  does not. Fast also leaves what is behind menus, sheets and folders unblurred, for slower
-  phones.
+- **Glass quality:** the package's three tiers. Best is its full glass, which bends what is
+  behind it as a lens and frosts it. Balanced is its lighter glass: a blur under one small
+  shader. Fast is a blur under a tint, with no shader at all, for slower phones.
 
 `WallpaperCapture.kt` captures the wallpaper (the capture runs in a foreground service, as
 Android 14 requires), and `WallpaperPicture.kt` keeps the picture (as big as the screen) and
@@ -210,10 +214,10 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/ui/tiles.dart` | Icons, folder icons, draggable tiles, the grid |
 | `lib/ui/folder_view.dart` | An open folder |
 | `lib/appearance.dart` | The appearance settings, the app's themes, and the colours of text and of what is on glass |
-| `lib/ui/glass.dart`, `shaders/glass.frag` | The Liquid Glass: over the wallpaper's picture (a shader), and over anything else (a blur) |
+| `lib/ui/glass.dart` | Where the app's settings meet liquid_glass_widgets: its glass settings from the Liquid Glass slider, its quality tier from the glass quality, and `Glass`, its container set up that way |
 | `lib/ui/popup.dart` | The long press popup next to an icon, and the glass of menus and folders |
-| `lib/ui/sheets.dart` | Menus, sheets, dialogs, toasts, pickers and the quick menu |
-| `lib/ui/settings_page.dart` | Settings, Appearance, Icon pack and Edit categories pages |
+| `lib/ui/sheets.dart` | Menus, sheets, dialogs, toasts, pickers and the quick menu, on the package's sheet, dialog, toast, list and field widgets |
+| `lib/ui/settings_page.dart` | Settings, Appearance, Icon pack and Edit categories pages, on the package's grouped sections and controls |
 | `android/.../WallpaperCapture.kt` | Captures the wallpaper: a bare screen, then one frame of it |
 | `android/.../WallpaperPicture.kt` | Keeps the picture of the wallpaper and blurs a copy |
 
@@ -235,35 +239,70 @@ several launcher shapes and sizes. Colors and sizes are at the top of the script
 
 It uses the toolchain that `~/build.sh` sets up (`~/build.sh --setup`).
 
+## Which widget draws what
+
+The glass and the controls are liquid_glass_widgets' (`GlassStyle.ios27`, its default):
+
+| In the app | The package's widget |
+| --- | --- |
+| Title bar buttons, Back and Add on Settings pages | `GlassIconButton` |
+| Search field (with its Cancel button), the field in the app picker | `GlassSearchBar` |
+| The ⋯ menu and every other sheet | `GlassModalSheet` (fitted to its content; the app picker is a large, solid one) |
+| Rename, confirm, crash report and the other dialogs | `GlassDialog`, with a `GlassTextField` for a name |
+| Toasts | `GlassToast` |
+| Sorting capsules, Add folder and Add category in the ⋯ menu | `GlassToggle.button`, `GlassButton.custom` |
+| Settings cards and rows | `GlassGroupedSection` (solid), `GlassListTile` |
+| Switches, sliders, segmented controls, the Columns stepper | `GlassSwitch`, `GlassSlider`, `GlassSegmentedControl`, `GlassStepper` |
+| Edit categories | `GlassReorderableList` |
+| Glass coming in and going out (popups, folders, toasts) | `GlassMaterializeTransition` |
+| Category bar, its pill, the index strip, the popup and folder panels | `GlassContainer` (as `Glass`, in `lib/ui/glass.dart`) |
+
+Three things keep a layout of their own on that glass, as the package's widget for each does
+not do what they do:
+
+- **The category bar** is not a `GlassTabBar`: it can stand at a side, takes dropped icons
+  and a long press on each category, shrinks its slots to fit any number of them, and its
+  pill follows a swipe between pages.
+- **The long press popup and the quick menu** are not a `GlassMenu`, which grows out of a
+  glass button: the popup opens while the finger is still down and gives way to a drag, and
+  the quick menu opens from the title, which is text on the wallpaper.
+- **Rows in a sheet** are `GlassListTile`s straight on the sheet's glass, with hairlines
+  between them, not in a `GlassGroupedSection`, whose solid card would hide the glass.
+
+`.claude/skills/liquid-glass-widgets/SKILL.md` is the package's guide for coding agents, as
+it ships with the version in `pubspec.lock`.
+
 ## Rendering: keeping the glass fast and see-through
 
-Each of these was measured (see below); undoing one brings its cost back.
+The package's glass reads the screen back to blur and bend what is behind it. On a phone's GPU
+each read ends the render pass and copies the screen, so what matters is how many there are.
 
 - **Flutter draws in a transparent SurfaceView** (`getRenderMode()` in `MainActivity.kt`).
   With a transparent background Flutter would use a TextureView, which Android draws into the
   window again on every frame.
-- **The App page's glass draws a picture, and reads nothing back** (`lib/ui/glass.dart`,
-  `shaders/glass.frag`). Behind that glass there is only the wallpaper's picture, so a blurred
-  copy of it is made once, and each glass surface (title bar buttons, index strip, category
-  bar, search field) draws its part of the copy through a shader: bent near the edge as a lens
-  bends it, under the glass's tint and a rim of light. Reading the screen back instead
-  (Flutter's `BackdropFilter`) ends the GPU's render pass for every
-  surface and saves and reloads the whole screen. A frame of the App page is one render pass.
-- **Glass over anything else blurs what is behind it** (a popup or folder over the icons, the
-  sample in Settings): one `BackdropFilter`, for the one such surface there is at a time.
-- **See-through glass is light or dark as the wallpaper behind it** (`Palette.onGlass`,
-  `OnGlass`), with its text, whatever the appearance, as iOS's glass; tinted glass follows the
-  appearance.
-- **Never fade glass that blurs what is behind it with a layer** (`Opacity`,
-  `FadeTransition`, `AnimatedOpacity`): in a fading layer it sees only what is in the layer, so
-  it goes flat grey and pops back when the fade ends. Fade it with `GlassAppear` (`growGlass`
-  in `popup.dart`), which fades the glass itself.
-- **Without a picture of the wallpaper, glass is its tint and rim alone**: the real wallpaper
-  is drawn by Android behind Flutter's surface, where nothing in Flutter can blur or bend it,
-  and shows through the glass as it is.
-
-The lens in `shaders/glass.frag` is adapted from [backdrop](https://github.com/Kyant0/backdrop)
-by Kyant (Apache License 2.0).
+- **The App page's glass reads what is behind it together** (`GlassBackdropGroup` in
+  `lib/ui/drawer_page.dart`): the title bar buttons, index strip, category bar and search
+  field share one read, rather than each making its own. The group is inside the fade that
+  follows a pull down, since glass under a fade stays out of a group around both. The bar's
+  pill lies over the bar's glass, so while it is lifted it reads on its own, after the bar is
+  drawn.
+- **Without a picture of the wallpaper, glass over it is its tint and rim alone, and reads
+  nothing back** (`OverWallpaper`, `GlassLook.settings`): the real wallpaper is drawn by
+  Android behind Flutter's surface, where nothing in Flutter can blur or bend it. Its blur is
+  set to none, which leaves the package nothing to read.
+- **Without a picture, Best is the package's lighter glass** (`glassTheme`, `GlassLook.of`):
+  its full glass samples a copy of what is behind it, and over the window's own transparency
+  there is nothing to sample. The lighter glass draws over whatever is there.
+- **See-through glass is light or dark as the wallpaper behind it** (`glassBrightness`, given
+  to the package as its brightness resolver; `Palette.onGlass`, `OnGlass` for what the app
+  draws on it), whatever the appearance, as iOS's glass; tinted glass follows the appearance,
+  and so does everything on a Settings page (`SolidPage`).
+- **Never fade glass with a layer** (`Opacity`, `FadeTransition`, `AnimatedOpacity`): in a
+  fading layer it sees only what is in the layer, so it goes flat and pops back when the fade
+  ends. Fade it with `growGlass` (the package's `GlassMaterializeTransition`), or with
+  `Glass.visibility`, which fade the glass itself.
+- **Glass keeps what is on it to its bounds**: what must show past a glass surface (the index
+  strip's letter bubble, the bar's lifted pill) is drawn beside the glass, not on it.
 
 ## Measuring performance (on a computer, with a phone or emulator over adb)
 
@@ -281,4 +320,7 @@ run with it. Add `--dart-define=PERF_GLASS=balanced` (or `best`, `fast`) to time
 quality instead of the one in Settings. On a phone's GPU each render pass reads and writes
 the whole screen, so fewer passes is what makes glass cheaper there; an emulator's desktop GPU
 shows the passes but not their cost, and its raster time is mostly the wait for the emulator's
-display, which changes from run to run: compare passes, layers and encode time.
+display, which changes from run to run: compare passes, layers and encode time. Runs kept from
+before liquid_glass_widgets are of other glass (the App page's then drew a picture of the
+wallpaper through a shader of the app's own, and read nothing back): take a new one to compare
+with.

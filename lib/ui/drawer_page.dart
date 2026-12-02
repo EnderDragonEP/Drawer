@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassBackdropGroup;
 
 import '../categories.dart';
 import '../native.dart';
@@ -54,11 +55,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
 
   // ---- Gesture support: pull the drawer down to close it ----
 
-  /// The wallpaper's picture as the page's glass draws it (see glass.dart).
-  final _glass = GlassBackdrop();
-
   /// How far the drawer is pulled down, in logical pixels; it follows the finger.
-  late final _pull = ValueNotifier<double>(0)..addListener(_glass.moved.call);
+  final _pull = ValueNotifier<double>(0);
 
   /// Animates [_pull] back up, or down and out, when the finger lifts.
   late final AnimationController _settle =
@@ -192,7 +190,6 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     WidgetsBinding.instance.removeObserver(this);
     _settle.dispose();
     _pull.dispose();
-    _glass.dispose();
     _open.dispose();
     _swipe.dispose();
     store.removeListener(_onStore);
@@ -304,13 +301,6 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     // itself.
     final tone = store.darkWallpaper(brightness);
     final media = MediaQuery.of(context);
-    final a = store.appearance;
-    _glass.use(
-      path: a.background,
-      overlay: a.pictureOverlay(brightness),
-      blur: GlassMaterial.of(a.tint, dark: brightness == Brightness.dark, thick: false).blur,
-      size: media.size,
-    );
     final dark =
         store.darkWallpaper(brightness, to: media.padding.top / media.size.height) ??
         brightness == Brightness.dark;
@@ -332,20 +322,23 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
           valueListenable: _pull,
           builder: (context, pull, page) => Opacity(opacity: (1 - pull / 400).clamp(0.2, 1.0), child: page),
           // The glass bends the picture of the wallpaper drawn behind the page (Android draws
-          // the real wallpaper outside Flutter, where nothing can blur it): each glass surface
-          // draws a blurred copy of the picture where it is (see glass.dart).
-          child: GlassBackdropScope(
-            backdrop: _glass,
-            child: Stack(
-              key: _glass.frame,
-              fit: StackFit.expand,
-              children: [
-                ?_background(brightness),
-                WallpaperTone(
-                  dark: tone,
-                  child: Builder(builder: _scaffold),
-                ),
-              ],
+          // the real wallpaper outside Flutter, where nothing can blur it). All of the page's
+          // glass reads what is behind it together, once: each read on its own would end the
+          // GPU's render pass and copy the screen (see glass.dart). The group is inside the
+          // fade above, which would keep glass under it out of a group around both.
+          child: GlassBackdropGroup(
+            child: OverWallpaper(
+              picture: store.appearance.background != null,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ?_background(brightness),
+                  WallpaperTone(
+                    dark: tone,
+                    child: Builder(builder: _scaffold),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -483,34 +476,18 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     if (_searching) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-        child: Builder(
-          builder: (context) {
-            final ink = Palette.onGlass(context);
-            return Row(
-              children: [
-                Expanded(
-                  child: SearchField(
-                    controller: _query,
-                    autofocus: true,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (q) {
-                      final hits = store.search(q);
-                      if (hits.isNotEmpty) {
-                        store.launch(hits.first);
-                        _closeSearch();
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                RoundGlassButton(
-                  semanticLabel: 'Cancel',
-                  icon: Icon(CupertinoIcons.xmark, color: ink.text),
-                  onPressed: _closeSearch,
-                ),
-              ],
-            );
+        child: SearchField(
+          controller: _query,
+          autofocus: true,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (q) {
+            final hits = store.search(q);
+            if (hits.isNotEmpty) {
+              store.launch(hits.first);
+              _closeSearch();
+            }
           },
+          onCancel: _closeSearch,
         ),
       );
     }
@@ -623,12 +600,6 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
           title: store.titleAboveList ? _titleBar(cats[i].id) : null,
         ),
         childCount: cats.length,
-        // A page sliding is painted again where it is, so the glass on it (its title bar's
-        // buttons) bends the picture under where it is now; its grid of icons has a layer of
-        // its own and is only moved. With a layer per page, its glass was moved too, showing
-        // the picture from where the page had been, and every glass surface on the screen
-        // had to be told to paint again, the bar's too, on every frame of a swipe.
-        addRepaintBoundaries: false,
       ),
     );
   }
@@ -697,70 +668,75 @@ class _IndexStripState extends State<_IndexStrip> {
           final height = cell * letters.length;
           final touch = _touch;
           return Center(
-            // On a slim glass capsule.
-            child: Glass(
-              radius: 13,
-              clip: false, // the letter's bubble is drawn beside the strip
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: SizedBox(
-                height: height,
-                // Claims vertical drags, so sliding along the strip does not pull the drawer.
-                child: GestureDetector(
-                  onVerticalDragStart: (_) {},
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (e) => _at(e.localPosition.dy, height),
-                    onPointerMove: (e) => _at(e.localPosition.dy, height),
-                    onPointerUp: (_) => _lift(),
-                    onPointerCancel: (_) => _lift(),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Column(
+            // On a slim glass capsule: behind the letters, not around them, as the letter's
+            // bubble is drawn beside the strip, and glass keeps what is on it to its bounds.
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Positioned.fill(child: Glass(radius: 13)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: SizedBox(
+                    height: height,
+                    // Claims vertical drags, so sliding along the strip does not pull the drawer.
+                    child: GestureDetector(
+                      onVerticalDragStart: (_) {},
+                      child: Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: (e) => _at(e.localPosition.dy, height),
+                        onPointerMove: (e) => _at(e.localPosition.dy, height),
+                        onPointerUp: (_) => _lift(),
+                        onPointerCancel: (_) => _lift(),
+                        child: Stack(
+                          clipBehavior: Clip.none,
                           children: [
-                            for (final l in letters)
-                              SizedBox(
-                                height: cell,
-                                child: Center(
-                                  child: Text(
-                                    l,
-                                    style: TextStyle(
-                                      fontSize: min(11, cell * 0.75),
-                                      height: 1,
-                                      fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
-                                      color: l == widget.current ? palette.text : palette.dim,
+                            Column(
+                              children: [
+                                for (final l in letters)
+                                  SizedBox(
+                                    height: cell,
+                                    child: Center(
+                                      child: Text(
+                                        l,
+                                        style: TextStyle(
+                                          fontSize: min(11, cell * 0.75),
+                                          height: 1,
+                                          fontWeight: l == widget.current ? FontWeight.bold : FontWeight.w500,
+                                          color: l == widget.current ? palette.text : palette.dim,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (touch != null && widget.current != null)
+                              Positioned(
+                                right: 32,
+                                top: touch - 28,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    width: 56,
+                                    height: 56,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
+                                    child: Text(
+                                      widget.current!,
+                                      style: TextStyle(
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.bold,
+                                        color: CupertinoColors.white,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                           ],
                         ),
-                        if (touch != null && widget.current != null)
-                          Positioned(
-                            right: 32,
-                            top: touch - 28,
-                            child: IgnorePointer(
-                              child: Container(
-                                width: 56,
-                                height: 56,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
-                                child: Text(
-                                  widget.current!,
-                                  style: TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                    color: CupertinoColors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
           );
         },
@@ -1326,15 +1302,20 @@ class _Pill extends StatelessWidget {
                           borderRadius: BorderRadius.circular(radius),
                         ),
                       ),
-                    // The lens draws the picture behind it, not the screen, so it can fade.
+                    // The lens fades itself in and out (a fading layer around glass would hide
+                    // from it what is behind it). It lies over the bar's glass, so it reads
+                    // what is behind it on its own, after the bar is drawn, rather than with
+                    // the page's group, whose read is from before the bar.
                     if (glass > 0)
-                      Opacity(
-                        opacity: glass,
-                        // Brighter than the bar, and casting a shadow on it: lifted off it.
+                      GlassBackdropGroup(
+                        enabled: false,
+                        // Brighter than the bar: lifted off it.
                         child: Glass(
                           radius: radius,
-                          shadowInDark: true,
-                          child: ColoredBox(color: Colors.white.withValues(alpha: palette.dark ? 0.2 : 0.3)),
+                          visibility: glass,
+                          child: ColoredBox(
+                            color: Colors.white.withValues(alpha: (palette.dark ? 0.2 : 0.3) * glass),
+                          ),
                         ),
                       ),
                   ],

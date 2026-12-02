@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../appearance.dart';
 import '../categories.dart';
@@ -16,7 +17,7 @@ Future<void> openSettings(BuildContext context, DrawerStore store) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsPage(store: store)));
 
 /// A page of settings, as in iOS: a glass back button, a large title, and grouped lists on
-/// the grouped background.
+/// the grouped background. A [SolidPage]: what is on it follows the appearance.
 class SettingsScaffold extends StatelessWidget {
   const SettingsScaffold({super.key, required this.title, required this.children, this.action});
   final String title;
@@ -33,77 +34,79 @@ class SettingsScaffold extends StatelessWidget {
     final background = palette.dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: background,
-        body: Stack(
-          children: [
-            ListView(
-              padding: EdgeInsets.fromLTRB(16, media.padding.top + 56, 16, media.padding.bottom + 32),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      color: palette.text,
-                    ),
-                  ),
-                ),
-                ...children,
-              ],
-            ),
-            // As iOS's scroll edge: what scrolls up fades out under the buttons.
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: media.padding.top + 64,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        background,
-                        background.withValues(alpha: 0.85),
-                        background.withValues(alpha: 0),
-                      ],
-                      stops: const [0, 0.6, 1],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // The buttons stay in place, floating over the page, as on iOS.
-            Positioned(
-              left: 16,
-              right: 16,
-              top: media.padding.top + 6,
-              child: Row(
+      child: SolidPage(
+        child: Scaffold(
+          backgroundColor: background,
+          body: Stack(
+            children: [
+              ListView(
+                padding: EdgeInsets.fromLTRB(16, media.padding.top + 56, 16, media.padding.bottom + 32),
                 children: [
-                  PageButton(
-                    semanticLabel: 'Back',
-                    icon: CupertinoIcons.chevron_back,
-                    onPressed: () => Navigator.maybePop(context),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: palette.text,
+                      ),
+                    ),
                   ),
-                  const Spacer(),
-                  ?action,
+                  ...children,
                 ],
               ),
-            ),
-          ],
+              // As iOS's scroll edge: what scrolls up fades out under the buttons.
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: media.padding.top + 64,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          background,
+                          background.withValues(alpha: 0.85),
+                          background.withValues(alpha: 0),
+                        ],
+                        stops: const [0, 0.6, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // The buttons stay in place, floating over the page, as on iOS.
+              Positioned(
+                left: 16,
+                right: 16,
+                top: media.padding.top + 6,
+                child: Row(
+                  children: [
+                    PageButton(
+                      semanticLabel: 'Back',
+                      icon: CupertinoIcons.chevron_back,
+                      onPressed: () => Navigator.maybePop(context),
+                    ),
+                    const Spacer(),
+                    ?action,
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A round button floating over a Settings page (Back, Add): solid, with a soft shadow, as
-/// the page is solid; glass would have nothing behind it worth blurring.
+/// A round glass button floating over a Settings page (Back, Add), as iOS's: the package's
+/// GlassIconButton, over the page that scrolls under it.
 class PageButton extends StatelessWidget {
   const PageButton({super.key, required this.icon, required this.onPressed, required this.semanticLabel});
   final IconData icon;
@@ -111,27 +114,11 @@ class PageButton extends StatelessWidget {
   final String semanticLabel;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onPressed,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: palette.dark ? const Color(0xFF2C2C2E) : const Color(0xFFFFFFFF),
-            boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 10, offset: Offset(0, 3))],
-          ),
-          child: Icon(icon, size: 22, color: palette.text),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => RoundGlassButton(
+    icon: Icon(icon, size: 22, color: Palette.of(context).text),
+    onPressed: onPressed,
+    semanticLabel: semanticLabel,
+  );
 }
 
 /// A setting's icon, as iOS's: a white symbol on a coloured rounded square.
@@ -144,7 +131,7 @@ Widget settingIcon(IconData icon, Color color) => Container(
 
 /// A row that opens another page.
 Widget _link(Widget icon, String title, String? value, VoidCallback onTap) => Builder(
-  builder: (context) => ListRow(
+  builder: (context) => GlassListTile(
     leading: icon,
     title: Text(title),
     trailing: Row(
@@ -161,20 +148,21 @@ Widget _link(Widget icon, String title, String? value, VoidCallback onTap) => Bu
             ),
           ),
         const SizedBox(width: 6),
-        ListRow.chevron,
+        GlassListTile.chevron,
       ],
     ),
     onTap: onTap,
   ),
 );
 
-/// A setting turned on and off with a switch; tapping the row flips it too.
+/// A setting turned on and off with a switch (the package's GlassSwitch, whose thumb lifts
+/// off as a lens of glass while it is touched); tapping the row flips it too.
 Widget toggle(String title, bool value, ValueChanged<bool>? onChanged, {String? description, Widget? icon}) =>
-    ListRow(
+    GlassListTile(
       leading: icon,
       title: Text(title),
       subtitle: description == null ? null : Text(description),
-      trailing: CupertinoSwitch(value: value, onChanged: onChanged),
+      trailing: GlassSwitch(value: value, onChanged: onChanged),
       onTap: onChanged == null ? null : () => onChanged(!value),
     );
 
@@ -242,7 +230,7 @@ class SettingsPage extends StatelessWidget {
             ),
           ]),
           section(header: 'Layout', [
-            ListRow(
+            GlassListTile(
               leading: settingIcon(CupertinoIcons.square_grid_3x2_fill, CupertinoColors.systemIndigo),
               title: const Text('Columns'),
               trailing: Row(
@@ -250,7 +238,12 @@ class SettingsPage extends StatelessWidget {
                 children: [
                   Text('${store.columns}', style: TextStyle(fontSize: 17, color: Palette.of(context).dim)),
                   const SizedBox(width: 12),
-                  _Stepper(value: store.columns, min: 3, max: 7, onChanged: store.setColumns),
+                  GlassStepper(
+                    value: store.columns.toDouble(),
+                    min: 3,
+                    max: 7,
+                    onChanged: (v) => store.setColumns(v.round()),
+                  ),
                 ],
               ),
             ),
@@ -419,7 +412,7 @@ class AppearancePage extends StatelessWidget {
                   'bare wallpaper is kept.',
               [
                 _WallpaperRow(store: store),
-                ListRow(
+                GlassListTile(
                   title: Text(
                     'Choose a picture instead',
                     style: TextStyle(color: Palette.of(context).accent),
@@ -604,7 +597,7 @@ class _WallpaperRow extends StatelessWidget {
     final palette = Palette.of(context);
     final a = store.appearance;
     final path = a.wallpaper;
-    return ListRow(
+    return GlassListTile(
       leading: Container(
         width: 30,
         height: 52,
@@ -659,10 +652,10 @@ Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
     if (picture == null) return; // the user said no
     final id = picture.id ?? await Native.wallpaperId().catchError((Object _) => null);
     store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
-    if (root.mounted) toast(root, 'Wallpaper captured', type: ToastType.success);
+    if (root.mounted) toast(root, 'Wallpaper captured', type: GlassToastType.success);
   } on PlatformException catch (e) {
     if (root.mounted) {
-      toast(root, e.message ?? 'Couldn’t capture the wallpaper. Try again.', type: ToastType.error);
+      toast(root, e.message ?? 'Couldn’t capture the wallpaper. Try again.', type: GlassToastType.error);
     }
   } finally {
     capturingWallpaper = false;
@@ -678,9 +671,9 @@ Future<void> offerWallpaperCapture(BuildContext context, DrawerStore store) asyn
     title: 'Your wallpaper changed',
     message: 'Capture the new one, so the glass shows it?',
     actions: [
-      DialogAction(label: "Don't ask again", onPressed: () => Navigator.pop(root, 'never')),
-      DialogAction(label: 'Not now', onPressed: () => Navigator.pop(root)),
-      DialogAction(label: 'Capture', primary: true, onPressed: () => Navigator.pop(root, 'capture')),
+      GlassDialogAction(label: "Don't ask again", onPressed: () => Navigator.pop(root, 'never')),
+      GlassDialogAction(label: 'Not now', onPressed: () => Navigator.pop(root)),
+      GlassDialogAction(label: 'Capture', isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
     ],
   );
   if (answer == 'never') {
@@ -700,36 +693,19 @@ Future<void> _choosePicture(BuildContext context, DrawerStore store) async {
     final id = await Native.wallpaperId().catchError((Object _) => null);
     store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
   } on PlatformException catch (e) {
-    if (root.mounted) toast(root, e.message ?? 'Could not use that picture.', type: ToastType.error);
+    if (root.mounted) toast(root, e.message ?? 'Could not use that picture.', type: GlassToastType.error);
   }
 }
 
 /// Real glass over the wallpaper's picture (or a stand-in for it), to see what the slider
 /// under it does, as in iOS 27's Liquid Glass setting.
-class _GlassSample extends StatefulWidget {
+class _GlassSample extends StatelessWidget {
   const _GlassSample({required this.appearance, required this.brightness});
   final Appearance appearance;
   final Brightness brightness;
 
   @override
-  State<_GlassSample> createState() => _GlassSampleState();
-}
-
-class _GlassSampleState extends State<_GlassSample> {
-  /// The sample's own picture behind its glass, as the App page has: the same glass, lens
-  /// and all, rather than the plain blur glass gets over anything else.
-  final _backdrop = GlassBackdrop();
-
-  @override
-  void dispose() {
-    _backdrop.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final appearance = widget.appearance;
-    final brightness = widget.brightness;
     final dark = brightness == Brightness.dark;
     final picture = appearance.background;
     final standIn = dark
@@ -741,39 +717,34 @@ class _GlassSampleState extends State<_GlassSample> {
         borderRadius: BorderRadius.circular(20),
         child: SizedBox(
           height: 150,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              _backdrop.use(
-                path: picture,
-                standIn: standIn,
-                overlay: appearance.pictureOverlay(brightness),
-                blur: GlassMaterial.of(appearance.tint, dark: dark, thick: false).blur,
-                size: box.biggest,
-              );
-              return GlassBackdropScope(
-                backdrop: _backdrop,
-                child: Stack(
-                  key: _backdrop.frame,
-                  fit: StackFit.expand,
-                  children: [
-                    if (picture != null)
-                      Image.file(File(picture), fit: BoxFit.cover, cacheWidth: 800)
-                    else
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: standIn,
-                          ),
+          // As the App page's glass: over the wallpaper, not on the solid page around it.
+          child: SolidPage(
+            solid: false,
+            child: OverWallpaper(
+              picture: true,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (picture != null)
+                    Image.file(File(picture), fit: BoxFit.cover, cacheWidth: 800)
+                  else
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: standIn,
                         ),
                       ),
-                    ColoredBox(color: appearance.pictureOverlay(brightness)),
-                    OnGlass(
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
+                    ),
+                  ColoredBox(color: appearance.pictureOverlay(brightness)),
+                  OnGlass(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        // The two read what is behind them together, as the App page's glass.
+                        child: GlassBackdropGroup(
                           child: Row(
                             children: [
                               Glass(
@@ -812,10 +783,10 @@ class _GlassSampleState extends State<_GlassSample> {
                         ),
                       ),
                     ),
-                  ],
-                ),
-              );
-            },
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -823,8 +794,9 @@ class _GlassSampleState extends State<_GlassSample> {
   }
 }
 
-/// iOS 27's Liquid Glass slider: clear at the left, tinted at the right. The glass changes as
-/// the thumb moves; near the middle, the glass as it comes, the thumb settles on it.
+/// iOS 27's Liquid Glass slider (the package's GlassSlider): clear at the left, tinted at the
+/// right. The glass changes as the thumb moves; near the middle, the glass as it comes, the
+/// thumb settles on it.
 class _GlassTint extends StatelessWidget {
   const _GlassTint({required this.tint, required this.onChanged});
   final double tint;
@@ -843,7 +815,7 @@ class _GlassTint extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Semantics(
                 label: 'Glass opacity, from clear to tinted',
-                child: CupertinoSlider(
+                child: GlassSlider(
                   key: const ValueKey('glass tint'),
                   value: tint,
                   onChanged: (v) => onChanged((v - tintRegular).abs() < 0.04 ? tintRegular : v),
@@ -882,7 +854,7 @@ class _BlurStrengthState extends State<_BlurStrength> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: CupertinoSlider(
+              child: GlassSlider(
                 value: _value,
                 max: 100,
                 onChanged: (v) => setState(() => _value = v),
@@ -929,7 +901,7 @@ class _IconPackPageState extends State<IconPackPage> {
         builder: (context, snap) {
           final palette = Palette.of(context);
           final packs = snap.data ?? const <IconPackInfo>[];
-          Widget option(String? package, String label, String? subtitle) => ListRow(
+          Widget option(String? package, String label, String? subtitle) => GlassListTile(
             title: Text(label),
             subtitle: subtitle == null ? null : Text(subtitle),
             trailing: store.iconPack == package
@@ -979,34 +951,29 @@ class EditCategoriesPage extends StatelessWidget {
           onPressed: () => addCategory(context, store),
         ),
         children: [
-          section([
-            // In the card, as tall as its rows: the page scrolls, not this list.
-            ReorderableListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              buildDefaultDragHandles: false,
+          // In a card as tall as its rows (the page scrolls, not this list), in edit mode as
+          // iOS's lists: each row has a grabber at its end, to drag it by.
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: GlassReorderableList.grouped(
+              surfaceStyle: GlassSurfaceStyle.solid,
               itemCount: store.categories.length,
               onReorderItem: store.reorderCategories,
               itemBuilder: (context, i) {
                 final c = store.categories[i];
-                return ListRow(
+                return GlassListTile(
                   key: ValueKey(c.id),
                   leading: Icon(categoryIcon(c.icon)),
                   title: Text(c.label),
                   subtitle: Text('${store.countIn(c.id)} items'),
-                  // The grabber, as iOS's lists in edit mode: drag a row by it.
-                  trailing: ReorderableDragStartListener(
-                    index: i,
-                    child: const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(CupertinoIcons.line_horizontal_3, size: 22),
-                    ),
-                  ),
+                  isEditing: true,
+                  canReorder: true,
+                  reorderIndex: i,
                   onTap: () => showCategoryMenu(context, store, c.id),
                 );
               },
             ),
-          ]),
+          ),
         ],
       ),
     );
@@ -1014,7 +981,8 @@ class EditCategoriesPage extends StatelessWidget {
 }
 
 /// A few choices side by side, one of them picked, as iOS's segmented control, as wide as
-/// there is room.
+/// there is room: the package's GlassSegmentedControl, whose pill lifts off as a lens of
+/// glass while it is dragged.
 class _Segments extends StatelessWidget {
   const _Segments({required this.labels, required this.selected, required this.onSelected});
   final List<String> labels;
@@ -1023,67 +991,12 @@ class _Segments extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
     return SizedBox(
       width: double.infinity,
-      child: CupertinoSlidingSegmentedControl<int>(
-        groupValue: selected,
-        onValueChanged: (i) {
-          if (i != null) onSelected(i);
-        },
-        children: {
-          for (final (i, label) in labels.indexed)
-            i: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Text(label, style: TextStyle(fontSize: 15, color: palette.text)),
-            ),
-        },
-      ),
-    );
-  }
-}
-
-/// A number raised and lowered with − and +, from [min] to [max], as iOS's stepper.
-class _Stepper extends StatelessWidget {
-  const _Stepper({required this.value, required this.min, required this.max, required this.onChanged});
-  final int value;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    Widget button(IconData icon, String label, int to) {
-      final on = to >= min && to <= max;
-      return Semantics(
-        button: true,
-        enabled: on,
-        label: label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: on ? () => onChanged(to) : null,
-          child: SizedBox(
-            width: 46,
-            height: 34,
-            child: Icon(icon, size: 18, color: on ? palette.text : palette.dim.withValues(alpha: 0.3)),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.text.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(17),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          button(CupertinoIcons.minus, 'Fewer', value - 1),
-          Container(width: 1, height: 18, color: palette.text.withValues(alpha: 0.14)),
-          button(CupertinoIcons.plus, 'More', value + 1),
-        ],
+      child: GlassSegmentedControl(
+        segments: [for (final label in labels) GlassSegment(label: label)],
+        selectedIndex: selected,
+        onSegmentSelected: onSelected,
       ),
     );
   }

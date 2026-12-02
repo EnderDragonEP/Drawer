@@ -167,17 +167,6 @@ class _PopupRoute extends PopupRoute<void> {
   ) => growGlass(animation, alignment: _origin(anchor, MediaQuery.sizeOf(context)), from: 0.85, child: child);
 }
 
-/// Grows glass ([child]) in from [from] of its size at [alignment], and out again, fading it
-/// with [animation]. The glass fades itself ([GlassAppear]), not a fading layer around it:
-/// glass in a fading layer sees only what is in that layer, not what is behind it, so it came
-/// in flat grey and turned to glass only once the fade was over.
-Widget growGlass(
-  Animation<double> animation, {
-  required Alignment alignment,
-  required double from,
-  required Widget child,
-}) => GlassAppear(animation: animation, alignment: alignment, from: from, child: child);
-
 /// The popup while the finger is down: looks like the route that replaces it.
 class _HeldPopup extends StatefulWidget {
   const _HeldPopup({super.key, required this.anchor, required this.barrier, required this.child});
@@ -304,8 +293,8 @@ class _PopupCard extends StatelessWidget {
   }
 }
 
-/// The glass of a menu or folder: thick glass, with more of its own colour and more blur than
-/// a bar's, so the text on it stays readable over a busy wallpaper, as iOS's menus.
+/// The glass of a menu or folder: thick glass (see [GlassLook.settings]), fully frosted, so
+/// the text on it stays readable over a busy wallpaper, as iOS's menus.
 class MenuGlass extends StatelessWidget {
   const MenuGlass({super.key, required this.radius, required this.child});
   final double radius;

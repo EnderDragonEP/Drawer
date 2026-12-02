@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 Map<String, Object> app(String package, String label) => {
   'component': '$package/.Main',
@@ -719,7 +720,7 @@ void main() {
     await tester.tap(find.text('Blur'));
     await tester.pumpAndSettle();
     expect(store.appearance.blur, isTrue);
-    final strength = find.byType(CupertinoSlider).last;
+    final strength = find.byType(GlassSlider).last;
     await reveal(tester, strength);
     await tester.drag(strength, const Offset(60, 0));
     await tester.pumpAndSettle();
@@ -740,6 +741,39 @@ void main() {
     store.setAppearance(store.appearance.withoutWallpaper());
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets("the App page's glass is the package's: read back together, or not at all without a picture", (
+    tester,
+  ) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    final bar = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryBar');
+    GlassContainer glass() =>
+        tester.widget<GlassContainer>(find.descendant(of: bar, matching: find.byType(GlassContainer)).first);
+    GlassQuality? themed() => GlassTheme.of(tester.element(bar)).data.light.quality;
+    // All of the page's glass reads what is behind it together, once.
+    expect(find.ancestor(of: bar, matching: find.byType(GlassBackdropGroup)), findsOneWidget);
+    // No picture: the real wallpaper is outside Flutter. There is nothing to blur, so nothing
+    // is read back, and the glass is not the one that samples what is behind it.
+    expect(glass().settings!.blur, 0);
+    expect(glass().settings!.frost, 0);
+    expect(glass().quality, isNull);
+    expect(themed(), GlassQuality.standard);
+
+    // A picture: the package's iOS 27 glass as it comes, at its full quality.
+    store.setAppearance(store.appearance.withWallpaper('/x/light.jpg', null, null));
+    await tester.pumpAndSettle();
+    expect(glass().settings, LiquidGlassSettings.ios27Light);
+    expect(glass().quality, GlassQuality.premium);
+    expect(themed(), isNull); // each of the package's widgets at the quality it was made for
+
+    // Fast: the package's shader-free glass, for all of its widgets.
+    store.setAppearance(store.appearance.copyWith(level: GlassLevel.fast));
+    await tester.pumpAndSettle();
+    expect(glass().quality, isNull);
+    expect(themed(), GlassQuality.minimal);
   });
 
   testWidgets('the category bar shares its length among all categories, and never scrolls', (tester) async {
@@ -960,16 +994,16 @@ void main() {
     expect(find.text('1 apps'), findsOneWidget);
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
-    expect(find.byType(DialogPanel), findsOneWidget);
+    expect(find.byType(GlassDialog), findsOneWidget);
     expect(find.text('Folder name'), findsOneWidget);
     await tester.enterText(
-      find.descendant(of: find.byType(DialogPanel), matching: find.byType(EditableText)),
+      find.descendant(of: find.byType(GlassDialog), matching: find.byType(EditableText)),
       'Talk',
     );
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(store.folders[folder.id]!.name, 'Talk');
-    expect(find.byType(DialogPanel), findsNothing);
+    expect(find.byType(GlassDialog), findsNothing);
     expect(find.text('Talk'), findsOneWidget);
 
     // Cancel keeps the name.

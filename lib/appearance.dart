@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassQuality;
 
 /// Light, dark, or following the system, as iOS's Appearance setting.
 enum AppearanceMode {
@@ -26,15 +27,18 @@ Color tintBetween(double tint, Color clear, Color regular, Color tinted) => tint
     ? Color.lerp(clear, regular, tint * 2)!
     : Color.lerp(regular, tinted, (tint - tintRegular) * 2)!;
 
-/// How much work the glass does. Best bends the wallpaper near the glass's edge, as a lens;
-/// Balanced does not; Fast, besides, does not blur what is behind menus, sheets and folders.
+/// How much work the glass does, as liquid_glass_widgets' quality tiers. Best is its full
+/// glass, which bends what is behind it as a lens and frosts it (premium); Balanced is its
+/// lighter glass, a blur under one small shader (standard); Fast is a blur under a tint, with
+/// no shader at all (minimal).
 enum GlassLevel {
-  best('Best'),
-  balanced('Balanced'),
-  fast('Fast');
+  best('Best', GlassQuality.premium),
+  balanced('Balanced', GlassQuality.standard),
+  fast('Fast', GlassQuality.minimal);
 
-  const GlassLevel(this.label);
+  const GlassLevel(this.label, this.quality);
   final String label;
+  final GlassQuality quality;
 }
 
 /// How the App page looks: Liquid Glass over a picture of the wallpaper, set up like iOS's
@@ -218,23 +222,52 @@ ThemeData _theme(Brightness brightness, Color tint) => ThemeData(
 );
 
 /// Gives the widgets below how opaque the glass is ([Appearance.tint]), how much work it
-/// does ([Appearance.level]), and whether the wallpaper as a whole is dark ([wallpaperDark];
-/// null when that is not known).
+/// does ([Appearance.level]), whether there is a picture of the wallpaper behind the App page
+/// ([picture]; without one Android draws the real wallpaper there, outside Flutter), and
+/// whether the wallpaper as a whole is dark ([wallpaperDark]; null when that is not known).
 class GlassLookScope extends InheritedWidget {
   const GlassLookScope({
     super.key,
     required this.tint,
     this.level = GlassLevel.best,
+    this.picture = false,
     this.wallpaperDark,
     required super.child,
   });
   final double tint;
   final GlassLevel level;
+  final bool picture;
   final bool? wallpaperDark;
 
   @override
   bool updateShouldNotify(GlassLookScope oldWidget) =>
-      tint != oldWidget.tint || level != oldWidget.level || wallpaperDark != oldWidget.wallpaperDark;
+      tint != oldWidget.tint ||
+      level != oldWidget.level ||
+      picture != oldWidget.picture ||
+      wallpaperDark != oldWidget.wallpaperDark;
+}
+
+/// Marks a solid page (Settings): what is on it, glass controls too, follows the appearance,
+/// not the wallpaper, which is not behind it. With [solid] false, undoes that for a part of
+/// such a page that does show the wallpaper (the sample of glass in Appearance).
+class SolidPage extends InheritedWidget {
+  const SolidPage({super.key, this.solid = true, required super.child});
+  final bool solid;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SolidPage>()?.solid ?? false;
+
+  @override
+  bool updateShouldNotify(SolidPage oldWidget) => solid != oldWidget.solid;
+}
+
+/// Whether liquid_glass_widgets' glass at [context] is the dark or the light one: as
+/// [Palette.onGlass], so see-through glass is light or dark as the wallpaper behind it needs,
+/// and its controls on a [SolidPage] follow the appearance. Given to the package as its
+/// brightness resolver (see `drawerRoot`).
+Brightness glassBrightness(BuildContext context) {
+  if (SolidPage.of(context)) return Theme.of(context).brightness;
+  return Palette.onGlass(context).dark ? Brightness.dark : Brightness.light;
 }
 
 /// Tells the widgets below, which sit straight on the wallpaper, whether it is dark there
