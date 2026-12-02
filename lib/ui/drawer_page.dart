@@ -726,10 +726,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       );
     }
 
-    // The icons come up into place, growing a little; the apps under a letter, and the
-    // categories after them, come up too. With the bar along the bottom the index strip is
-    // at their right.
-    final grid = _arriving(
+    /// The icons: they come up into place, growing a little; the apps under a letter, and
+    /// the categories after them, come up too. With the bar along the bottom the index strip
+    /// is at their right. [lane] is the room they keep for a bar that lies over their page
+    /// (at a side): each page keeps it, inside itself, so a page swiped away or in goes all
+    /// the way to that edge of the screen, under the bar.
+    Widget grid([EdgeInsets lane = EdgeInsets.zero]) => _arriving(
       _enter,
       from: const Offset(0, 36),
       scale: 0.95,
@@ -739,7 +741,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
             child: _arriving(
               _swap,
               from: const Offset(0, 20),
-              letter != null ? _swipeBack(_letterResults(letter)) : _pager(),
+              letter != null
+                  ? _swipeBack(Padding(padding: lane, child: _letterResults(letter)))
+                  : _pager(lane),
             ),
           ),
           if (store.searchByIndex && besideGrid) strip(atLeft: false),
@@ -747,66 +751,69 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       ),
     );
 
-    /// The bar at a side, with the index strip in it, to pull out ([SideBar]): how the index
-    /// is at a side. The bar's lane is over the icons' page, not beside it, as the strip comes
-    /// out over their edge.
-    Widget pulledOut(BoxConstraints box) {
+    /// The bar at a side: it floats over the icons' pages, in a lane at that edge. The pages
+    /// are as wide as the screen and keep the lane free while they are at rest; swiped, they
+    /// pass under the bar, and show through its glass.
+    ///
+    /// The index strip is pulled out of the bar ([SideBar]), over the edge of the icons, but
+    /// with a screen reader, which cannot hold a pull and slide along it: the strip is then
+    /// on screen, to be touched. The two share the lane: the bar at the bottom, as long as
+    /// its categories need, and the strip right above it, in the room the bar leaves, so the
+    /// icons get all the width beside one lane. With so many categories that the letters
+    /// would get too small to read above the bar, the strip goes to the other side of the
+    /// icons, and the bar has the whole height.
+    Widget atSide(BuildContext context, BoxConstraints box) {
       const width = SideBar.laneWidth;
-      return Stack(
+      final onScreen = store.searchByIndex && MediaQuery.accessibleNavigationOf(context);
+      final barExtent = SideBar.extent(store.categories.length);
+      final stacked = onScreen && box.maxHeight - barExtent >= _IndexStrip.leastExtent(letters.length) + 8;
+      final Widget lane;
+      if (store.searchByIndex && !onScreen) {
+        lane = WallpaperRegion(
+          store: store,
+          child: _arriving(_enter, from: barFrom, after: 0.12, sideBar(pulled: true)),
+        );
+      } else if (stacked) {
+        lane = Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: strip(atLeft: barAtLeft, arriving: true, alignment: Alignment.bottomCenter),
+              ),
+            ),
+            SizedBox(width: width, height: barExtent, child: bar),
+          ],
+        );
+      } else {
+        lane = bar;
+      }
+      final pages = Stack(
         children: [
           Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.only(left: barAtLeft ? width : 0, right: barAtLeft ? 0 : width),
-              child: KeyedSubtree(key: const ValueKey('grid'), child: grid),
+            child: KeyedSubtree(
+              key: const ValueKey('grid'),
+              child: grid(EdgeInsets.only(left: barAtLeft ? width : 0, right: barAtLeft ? 0 : width)),
             ),
           ),
           Positioned(
+            key: const ValueKey('lane'),
             top: 0,
             bottom: 0,
             left: barAtLeft ? 0 : null,
             right: barAtLeft ? null : 0,
             width: width,
-            child: WallpaperRegion(
-              store: store,
-              child: _arriving(_enter, from: barFrom, after: 0.12, sideBar(pulled: true)),
-            ),
+            // The glass of the page's group reads what is behind it when the first of it is
+            // painted, which is in the pages (a title's buttons, a folder): before the icons
+            // after it, which the bar would then not blur. So the bar's glass reads for
+            // itself, once the pages are painted.
+            child: GlassBackdropGroup(child: lane),
           ),
         ],
       );
-    }
-
-    /// The bar at a side. The index strip is pulled out of it ([pulledOut]), but with a
-    /// screen reader, which cannot hold a pull and slide along it: the strip is then on
-    /// screen, to be touched. The two share one lane at that edge of the screen: the bar at
-    /// the bottom, as long as its categories need, and the strip right above it, in the room
-    /// the bar leaves, so the icons get all the width beside one lane. With so many
-    /// categories that the letters would get too small to read above the bar, the strip goes
-    /// to the other side of the icons, and the bar has the whole height.
-    Widget atSide(BuildContext context, BoxConstraints box) {
-      if (store.searchByIndex && !MediaQuery.accessibleNavigationOf(context)) return pulledOut(box);
-      final barExtent = SideBar.extent(store.categories.length);
-      final stacked =
-          store.searchByIndex && box.maxHeight - barExtent >= _IndexStrip.leastExtent(letters.length) + 8;
-      final children = [
-        if (stacked)
-          Column(
-            key: const ValueKey('lane'),
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: strip(atLeft: barAtLeft, arriving: true, alignment: Alignment.bottomCenter),
-                ),
-              ),
-              SizedBox(width: SideBar.laneWidth, height: barExtent, child: bar),
-            ],
-          )
-        else
-          SizedBox(key: const ValueKey('lane'), width: SideBar.laneWidth, child: bar),
-        Expanded(key: const ValueKey('grid'), child: grid),
-        if (store.searchByIndex && !stacked) strip(atLeft: !barAtLeft, arriving: true),
-      ];
-      return Row(children: barAtLeft ? children : children.reversed.toList());
+      if (!onScreen || stacked) return pages;
+      final children = [strip(atLeft: !barAtLeft, arriving: true), Expanded(child: pages)];
+      return Row(children: barAtLeft ? children.reversed.toList() : children);
     }
 
     return Scaffold(
@@ -824,7 +831,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                     : besideGrid
                     ? Column(
                         children: [
-                          Expanded(child: grid),
+                          Expanded(child: grid()),
                           bar,
                         ],
                       )
@@ -1017,7 +1024,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     );
   }
 
-  Widget _pager() {
+  /// The categories' pages, to swipe between. Each keeps [lane] free inside itself, for a
+  /// bar that lies over the pages.
+  Widget _pager(EdgeInsets lane) {
     final cats = store.categories;
     return PageView.custom(
       controller: _pages,
@@ -1025,7 +1034,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         if (!_nearing) _setCurrent(cats[i].id);
       },
       childrenDelegate: SliverChildBuilderDelegate(
-        (context, i) => _CategoryGrid(store: store, categoryId: cats[i].id, title: _titleBar(cats[i].id)),
+        (context, i) => Padding(
+          padding: lane,
+          child: _CategoryGrid(store: store, categoryId: cats[i].id, title: _titleBar(cats[i].id)),
+        ),
         childCount: cats.length,
       ),
     );

@@ -335,13 +335,14 @@ void main() {
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     // The strip's capsule of glass (the strip as it is seen), the bar with the room it keeps
-    // around itself, and the icons' page.
+    // around itself, the icons' pages, and the open one's icons with their title.
     final strip = find.descendant(
       of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip'),
       matching: find.byType(Glass),
     );
     final bar = find.byType(SideBar);
     final page = find.byType(PageView);
+    final open = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
     final screen = tester.getSize(find.byType(Scaffold).first);
 
     // With the bar along the bottom: at the right of the icons, in the middle of their height.
@@ -356,10 +357,11 @@ void main() {
       expect(tester.getRect(bar).bottom, closeTo(screen.height, 0.01));
       expect(tester.getRect(strip).bottom, closeTo(tester.getRect(bar).top, 0.01));
       expect(tester.getRect(strip).center.dx, closeTo(tester.getRect(bar).center.dx, 0.01));
-      // The icons have all the width beside it.
-      final icons = tester.getRect(page);
+      // The icons have all the width beside it, and their pages the lane's too, under it.
+      final icons = tester.getRect(open);
       expect(left ? icons.right : icons.left, left ? screen.width : 0);
       expect(left ? icons.left : icons.right, left ? tester.getRect(bar).right : tester.getRect(bar).left);
+      expect(tester.getRect(page).width, screen.width);
     }
 
     // A letter still opens its apps, and the bubble with it is beside the strip, over the page.
@@ -390,18 +392,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(bar).height, closeTo(screen.height, 0.01));
     expect(tester.getRect(strip).right, lessThanOrEqualTo(tester.getRect(page).left));
-    expect(tester.getRect(page).right, tester.getRect(bar).left);
+    expect(tester.getRect(open).right, tester.getRect(bar).left);
+    expect(tester.getRect(page).right, screen.width);
     expect(tester.getRect(strip).center.dy, closeTo(screen.height / 2, 1));
     store.setBarPosition(BarPosition.left);
     await tester.pumpAndSettle();
     expect(tester.getRect(strip).left, greaterThanOrEqualTo(tester.getRect(page).right));
-    expect(tester.getRect(page).left, tester.getRect(bar).right);
+    expect(tester.getRect(open).left, tester.getRect(bar).right);
+    expect(tester.getRect(page).left, 0);
 
     // Without the index there is the bar alone.
     store.setSearchByIndex(false);
     await tester.pumpAndSettle();
     expect(strip, findsNothing);
-    expect(tester.getRect(page).right, screen.width);
+    expect(tester.getRect(open).right, screen.width);
+  });
+
+  testWidgets('a bar at a side floats over the pages: swiped, their icons pass under it', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    final bar = find.byType(SideBar);
+    final pages = find.byType(PageView);
+    final shown = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
+    final screen = tester.getSize(find.byType(Scaffold).first);
+
+    for (final position in [BarPosition.right, BarPosition.left]) {
+      store.setBarPosition(position);
+      await tester.pumpAndSettle();
+      final left = position == BarPosition.left;
+      final lane = tester.getRect(bar);
+      // The pages are as wide as the screen, under the bar's lane. At rest the open page
+      // keeps the lane free: its icons are beside the bar, never under it.
+      expect(tester.getRect(pages).left, 0);
+      expect(tester.getRect(pages).right, screen.width);
+      expect(shown, findsOneWidget);
+      final rest = tester.getRect(shown);
+      expect(rest.width, screen.width - lane.width);
+      expect(left ? rest.left : rest.right, left ? lane.right : lane.left);
+
+      // Swiped to the next page, a page crosses the lane, all the way to the edge of the
+      // screen (the next one coming in at the right, the open one leaving at the left): it
+      // is not cut off beside the bar.
+      final finger = await tester.startGesture(tester.getCenter(shown));
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(const Offset(-20, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(shown, findsNWidgets(2));
+      final crossing = [for (final e in shown.evaluate()) tester.getRect(find.byWidget(e.widget))]
+          .where((r) => r.overlaps(lane));
+      expect(crossing, hasLength(1));
+      expect(crossing.single.left, lessThan(lane.left));
+      expect(crossing.single.right, greaterThan(lane.right));
+      // The bar is over it: a touch there is the bar's.
+      final hit = tester.hitTestOnBinding(tester.getCenter(slots.at(2)));
+      expect(hit.path.map((e) => e.target), contains(tester.renderObject(slots.at(2))));
+      await finger.up();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('the lens of a side bar is pulled out as the index strip, and back', (tester) async {
@@ -411,6 +460,7 @@ void main() {
     final strip = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip');
     final side = find.byType(SideBar);
     final page = find.byType(PageView);
+    final open = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
     final screen = tester.getSize(find.byType(Scaffold).first);
     SideBarState lens() => tester.state<SideBarState>(side);
 
@@ -426,7 +476,8 @@ void main() {
     expect(find.text('C'), findsNothing);
     final lane = tester.getRect(side);
     expect(lane.right, screen.width);
-    expect(tester.getRect(page), Rect.fromLTRB(0, lane.top, lane.left, lane.bottom));
+    expect(tester.getRect(open), Rect.fromLTRB(0, lane.top, lane.left, lane.bottom));
+    expect(tester.getRect(page), Rect.fromLTRB(0, lane.top, screen.width, lane.bottom));
     // Android is told that a swipe in from the edge there is the app's, not Back: the lane's
     // bottom 200.
     final ratio = tester.view.devicePixelRatio;
@@ -532,7 +583,7 @@ void main() {
     await tester.pumpAndSettle();
     final left = tester.getRect(side);
     expect(left.left, 0);
-    expect(tester.getRect(page).left, left.right);
+    expect(tester.getRect(open).left, left.right);
     finger = await tester.startGesture(tester.getCenter(slots.at(2)));
     await finger.moveBy(const Offset(30, 0));
     await finger.moveBy(const Offset(30, 0));
