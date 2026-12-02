@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassQuality;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassPageTransitionsBuilder, GlassQuality;
 
 /// Light, dark, or following the system, as iOS's Appearance setting.
 enum AppearanceMode {
@@ -126,9 +127,15 @@ class Appearance {
   /// The picture to draw behind the App page, if any.
   String? get background => blur && blurredWallpaper != null ? blurredWallpaper : wallpaper;
 
-  /// What Android draws behind the App page when there is no picture: the real wallpaper,
-  /// toned down so text on it stays readable.
-  int windowColor(Brightness brightness) => brightness == Brightness.dark ? 0x80000000 : 0x80F2F2F7;
+  /// What Android draws behind the App page. Without a picture: the real wallpaper, toned
+  /// down so text on it stays readable. With one, nothing: the picture covers the wallpaper,
+  /// and a tone under it would only darken the page while it fades in or out (twice over
+  /// while Android shows its snapshot of the drawer over the drawer itself, as it comes back).
+  int windowColor(Brightness brightness) => background != null
+      ? 0x00000000
+      : brightness == Brightness.dark
+      ? 0x80000000
+      : 0x80F2F2F7;
 
   /// Over the picture: a dim in dark appearance (when asked for), else nothing.
   Color pictureOverlay(Brightness brightness) =>
@@ -253,8 +260,9 @@ class Appearance {
   );
 }
 
-/// The light or the dark theme, tinted with [accent]; screens slide in as on iOS. Kept once
-/// made: a theme is asked for at every build of what is on glass ([OnGlass]).
+/// The light or the dark theme, tinted with [accent]. Screens slide in as on iOS 26 and
+/// later: as a card with the display's round corners, over the one before, which moves aside
+/// (liquid_glass_widgets' transition; swiping from the left edge goes back). Kept once made: a theme is asked for at every build of what is on glass ([OnGlass]).
 ThemeData themeFor(Brightness brightness, [Accent accent = Accent.blue]) {
   final tint = accent.of(brightness);
   if (_themes.length > 8) _themes.clear();
@@ -270,7 +278,7 @@ ThemeData _theme(Brightness brightness, Color tint) => ThemeData(
   // tint from here.
   cupertinoOverrideTheme: CupertinoThemeData(brightness: brightness, primaryColor: tint),
   pageTransitionsTheme: const PageTransitionsTheme(
-    builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()},
+    builders: {TargetPlatform.android: GlassPageTransitionsBuilder()},
   ),
 );
 

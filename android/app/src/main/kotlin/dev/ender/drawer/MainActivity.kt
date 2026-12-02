@@ -25,6 +25,7 @@ class MainActivity : FlutterActivity() {
     private val apps by lazy { Apps(this) }
     private var stopWatching: (() -> Unit)? = null
     private var pendingBackup: MethodChannel.Result? = null
+    private var channel: MethodChannel? = null
 
     // Draw over the wallpaper, like a launcher's app page.
     override fun getBackgroundMode() = BackgroundMode.transparent
@@ -57,7 +58,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         val messenger = engine.dartExecutor.binaryMessenger
 
-        MethodChannel(messenger, "drawer/apps").setMethodCallHandler { call, result ->
+        channel = MethodChannel(messenger, "drawer/apps")
+        channel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "dataDir" -> result.success(filesDir.absolutePath)
                 "getApps" -> background(result) { apps.list() }
@@ -110,7 +112,16 @@ class MainActivity : FlutterActivity() {
         })
     }
 
+    // Flutter's first frame on a new surface is on screen: at the start, and each time the
+    // drawer is back from the background. Dart opens the drawer then (its opening animation),
+    // not sooner: until this frame Android shows its own picture of the drawer in its place.
+    override fun onFlutterUiDisplayed() {
+        super.onFlutterUiDisplayed()
+        channel?.invokeMethod("shown", null)
+    }
+
     override fun onDestroy() {
+        channel = null
         stopWatching?.invoke()
         stopWatching = null
         io.shutdown()

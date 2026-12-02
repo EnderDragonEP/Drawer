@@ -110,6 +110,22 @@ class Native {
     await _apps.invokeMapMethod<String, Object?>('captureWallpaper', {'amount': amount}),
   );
 
+  /// Called when Flutter's first frame on a new surface is on screen: at the start, and each
+  /// time the drawer is back from the background, where Android takes its surface away. Until
+  /// then Android shows the picture it kept of the drawer in its place.
+  static set onShown(VoidCallback? callback) {
+    _onShown = callback;
+    _apps.setMethodCallHandler(
+      callback == null
+          ? null
+          : (call) async {
+              if (call.method == 'shown') _onShown?.call();
+            },
+    );
+  }
+
+  static VoidCallback? _onShown;
+
   /// The report of Drawer's last crash, if it crashed since this was last asked.
   static Future<String?> lastCrash() => _apps.invokeMethod<String>('lastCrash');
 

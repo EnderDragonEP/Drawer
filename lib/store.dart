@@ -344,9 +344,16 @@ class DrawerStore extends ChangeNotifier {
     if (f == null) return;
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 400), () async {
-      final tmp = File('${f.path}.tmp');
-      await tmp.writeAsString(jsonEncode(toJson()));
-      await tmp.rename(f.path);
+      // A save that fails (its folder is gone, the disk is full) is not an error of the
+      // moment it happens to run in: the state is still here, and is saved again at the next
+      // change.
+      try {
+        final tmp = File('${f.path}.tmp');
+        await tmp.writeAsString(jsonEncode(toJson()));
+        await tmp.rename(f.path);
+      } on FileSystemException catch (e) {
+        debugPrint('Could not save ${f.path}: $e');
+      }
     });
   }
 
@@ -670,6 +677,21 @@ class DrawerStore extends ChangeNotifier {
 
   // ---- Using apps ----
 
+  /// Whether the drawer has left, for an app it opened or closed by a pull: nothing of it is
+  /// drawn until it is back (see [beforeLaunch]).
+  final away = ValueNotifier<bool>(false);
+
+  /// Whether the picture of the wallpaper is drawn by itself under everything: while the
+  /// drawer is away for an app it opened, and as it opens again, over the picture.
+  final backdrop = ValueNotifier<bool>(false);
+
+  /// Called, and waited for, before an app is opened; [launchFailed] when it then did not
+  /// open. The App page takes the drawer off screen there: what Android keeps of an app left
+  /// behind, a picture of its screen which it shows first when the app is back, is then
+  /// without the drawer, which can open again after it (see `_DrawerPageState._leave`).
+  Future<void> Function()? beforeLaunch;
+  VoidCallback? launchFailed;
+
   Future<void> launch(AppInfo app, {Rect? bounds}) async {
     launches[app.component] = (launches[app.component] ?? 0) + 1;
     _save();
@@ -678,7 +700,13 @@ class DrawerStore extends ChangeNotifier {
       // Re-sort after the app has opened, so icons do not jump under the finger.
       Future.delayed(const Duration(milliseconds: 600), notifyListeners);
     }
-    await Native.launch(app.component, bounds: bounds);
+    await beforeLaunch?.call();
+    var opened = false;
+    try {
+      opened = await Native.launch(app.component, bounds: bounds);
+    } finally {
+      if (!opened) launchFailed?.call();
+    }
   }
 
   void setLastCategory(String id) {

@@ -38,9 +38,24 @@ Kotlin files, and the one package is pure Dart and shaders.
   of a category, or on anything that doesn't scroll (the top bar, empty space, the category
   bar). The drawer follows your finger. Let go past about 100 dp, or flick down, and it
   closes. Otherwise it springs back.
-- Back leaves it running in the background, so it opens again at once. When it does have to
-  start, it shows the app list from last time right away, and refreshes it from Android
-  behind the scenes (`apps.json`, beside `drawer.json`).
+- Back closes it the same way: it goes down and fades away. Closed, it stays running in the
+  background, so it opens again at once. When it does have to start, it shows the app list
+  from last time right away, and refreshes it from Android behind the scenes (`apps.json`,
+  beside `drawer.json`).
+- **It opens with an animation:** the page fades in over the wallpaper, the icons come up
+  into place, growing a little, and the category bar slides in from its edge (`_enter` in
+  `lib/ui/drawer_page.dart`). That is what is in Drawer's window; the window itself is
+  animated by Android or by your launcher (the zoom out of its icon, say), which an app that
+  is not the launcher has no say in. It plays when Drawer starts, and when it is back after
+  it left by itself: closed by a pull or with Back, or left for an app you opened from it.
+  It does not play when Drawer is back after Home or the recents screen, where it is shown as
+  you left it (see [Opening, and Android's snapshot](#opening-and-androids-snapshot)).
+  With animations removed in Android's accessibility settings, nothing moves.
+- **Screens inside it open with a movement of their own:** a category opened from the bar
+  slides in from its side, however far away it is; search, the apps under an index letter,
+  and the categories again after either come into place; Settings pages slide in as cards
+  with round corners, as on iOS 26 and later, over the page before (the package's
+  `GlassPageTransitionsBuilder`), and swiping from the left edge goes back.
 
 ## Auto sorting
 
@@ -294,6 +309,38 @@ layout of its own on the package's glass:
 
 `.claude/skills/liquid-glass-widgets/SKILL.md` is the package's guide for coding agents, as
 it ships with the version in `pubspec.lock`.
+
+## Opening, and Android's snapshot
+
+When an app goes to the background Android keeps a snapshot of its screen, and shows that
+snapshot first when the app is brought back, until the app has drawn a frame of its own. A
+snapshot of the open drawer would show it open, then gone, then opening. So:
+
+- **Before it leaves by itself, the drawer takes itself off screen**, and waits for that frame
+  (`_leave`): the snapshot is then without it. For an app it opens, the picture of the
+  wallpaper stays, drawn by itself under everything (`DrawerStore.backdrop`, `WallpaperBackdrop`
+  in `lib/main.dart`), so the icons go and the app opens over what looks like the wallpaper.
+  Closed by a pull or with Back, the picture has faded away with the page.
+- **Back, it opens once Flutter's first frame on the new surface is on screen**
+  (`onFlutterUiDisplayed` in `MainActivity.kt` tells Dart, `Native.onShown`), not when the
+  activity resumes, which is while the snapshot still covers it. Should that never be told,
+  it opens a moment later anyway; and if nothing covered the drawer at all (the app opened
+  beside it in a split screen), it comes back by itself.
+- **It opens over the picture of the wallpaper**, there from the first frame. As Android
+  swaps its snapshot for the drawer, the real wallpaper is gone for a few frames, and what is
+  see-through then shows black. (Without a picture there is nothing to put there, and that
+  blink shows, as it does when the drawer is back after Home.)
+- **Under a picture the window has no tone of its own** (`Appearance.windowColor`): the
+  snapshot would carry that tone too, and darken the screen twice while it is over the drawer.
+- **Left any other way (Home, the recents screen, a notification), the snapshot has the drawer
+  in it**, and the drawer is shown as it was, with no opening: Android takes the snapshot
+  before the app is told that it is leaving.
+- **Glass is moved, not faded by itself** (`_arriving`): in a fade of its own, glass loses
+  sight of what is behind it. The opening fades the whole page, the picture with it, over the
+  same picture beneath.
+
+In recents, Drawer's card is the picture alone after you opened an app from it, and empty
+after you closed it.
 
 ## Rendering: keeping the glass fast and see-through
 

@@ -26,7 +26,30 @@ class DrawerPage extends StatefulWidget {
   State<DrawerPage> createState() => _DrawerPageState();
 }
 
-class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+/// The picture of the wallpaper (blurred, with Blur), dimmed in dark appearance: behind the
+/// App page, which the glass bends, and by itself while the drawer is away for an app it
+/// opened. [appearance] has a picture.
+class WallpaperBackdrop extends StatelessWidget {
+  const WallpaperBackdrop({super.key, required this.appearance, required this.brightness});
+  final Appearance appearance;
+  final Brightness brightness;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Image.file(
+        File(appearance.background!),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+      ),
+      ColoredBox(color: appearance.pictureOverlay(brightness)),
+    ],
+  );
+}
+
+class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, WidgetsBindingObserver {
   DrawerStore get store => widget.store;
 
   PageController? _pages;
@@ -45,6 +68,143 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   final _query = TextEditingController();
   StreamSubscription<String?>? _changes;
   Timer? _reload;
+
+  // ---- Opening ----
+
+  /// The drawer opening, from 0 to 1: the page fades in over the wallpaper, its icons come up
+  /// into place, growing a little, and the category bar slides in from its edge. Android (or
+  /// the launcher) animates the window itself; this is what is in it, which the window,
+  /// see-through over the wallpaper, leaves to the app.
+  ///
+  /// It opens so when it starts, and when it is back after it left by itself: for an app it
+  /// opened, or closed by a pull or with Back. Not when it is back from elsewhere (after
+  /// Home, say):
+  /// Android keeps a snapshot of an app left behind, and shows that first when the app is
+  /// back, until the app has drawn. That snapshot has the drawer open in it, and opening
+  /// under it would show the drawer open, gone, then opening. When it leaves by itself the
+  /// drawer first takes itself off screen ([_leave]), so the snapshot is without it; and it
+  /// opens once its own first frame is on screen ([_onShown]), not under the snapshot.
+  late final AnimationController _enter =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+        ..addStatusListener((status) {
+          if (status != AnimationStatus.completed || !mounted) return;
+          // The page has its own picture of the wallpaper again.
+          store.backdrop.value = false;
+          // What looks where it is on the wallpaper (WallpaperRegion) looked while it was still
+          // on its way: build it again, so that it looks from where it has come to rest.
+          setState(() {});
+        });
+
+  /// The start: opens once the picture of the wallpaper is there to fade in with the rest,
+  /// or after a moment without it.
+  void _openWhenReady() {
+    final picture = store.appearance.background;
+    if (picture == null) return _play(_enter);
+    void open() {
+      if (_ready == null || !mounted) return;
+      _ready?.cancel();
+      _ready = null;
+      _play(_enter);
+    }
+
+    _ready = Timer(const Duration(milliseconds: 300), open);
+    precacheImage(FileImage(File(picture)), context, onError: (_, _) {}).then((_) => open());
+  }
+
+  Timer? _ready;
+
+  /// Takes the drawer off screen before it opens an app or closes, and waits for the frame
+  /// without it. If nothing then covers the drawer (the app opened beside it, in a split
+  /// screen), the drawer comes back by itself.
+  ///
+  /// For an app the picture of the wallpaper stays ([picture]), as if the drawer had left
+  /// the wallpaper behind: Android's snapshot is then that picture, and the drawer opens
+  /// again over it ([_comeBack]), with no change of what is behind. Closed by a pull, the
+  /// picture has faded away with the rest already.
+  Future<void> _leave({bool picture = true}) async {
+    store.away.value = true;
+    store.backdrop.value = picture;
+    _covered = false;
+    _enter.value = 0;
+    _stay?.cancel();
+    _stay = Timer(const Duration(milliseconds: 800), _comeBack);
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  /// Flutter's first frame on a new surface is on screen (see [Native.onShown]): back from
+  /// where it left for, the drawer opens.
+  void _onShown() {
+    if (store.away.value && _covered) _comeBack();
+  }
+
+  /// Back from where it left for (or the app did not open): the drawer opens again.
+  void _comeBack() {
+    _stay?.cancel();
+    _stay = null;
+    if (!store.away.value) return;
+    store.away.value = false;
+    // In place again, should it be back without having been in the background.
+    _settle.stop();
+    _pull.value = 0;
+    _closing = false;
+    // Over the picture of the wallpaper, there from the first frame: as Android swaps its
+    // snapshot for the drawer, the real wallpaper is gone for a few frames, and what is
+    // see-through then shows black.
+    store.backdrop.value = true;
+    _play(_enter);
+  }
+
+  /// Whether the drawer is closing: the page then fades away altogether.
+  bool _closing = false;
+
+  /// Brings the drawer back when the app it opened does not cover it.
+  Timer? _stay;
+
+  /// Whether the drawer has been out of sight since it left for an app.
+  bool _covered = false;
+
+  /// A screen of the App page opening, from 0 to 1: search, the apps under an index letter,
+  /// and the categories again after either. It comes up into place.
+  late final AnimationController _swap = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 1,
+  );
+
+  /// Plays [animation] from its start, or skips to its end when Android is set to remove
+  /// animations.
+  void _play(AnimationController animation) {
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+      animation.value = 1;
+    } else {
+      animation.forward(from: 0);
+    }
+  }
+
+  /// [child], [from] away and scaled by [scale] at the start of [animation], and in its place
+  /// at the end; it sets off [after] that much of the animation (0 to 1). Glass may be in
+  /// [child], so it is moved, not faded: faded by itself, glass loses sight of what is behind
+  /// it.
+  Widget _arriving(
+    Animation<double> animation,
+    Widget child, {
+    required Offset from,
+    double scale = 1,
+    double after = 0,
+  }) {
+    final curve = Interval(after, 1, curve: Curves.easeOutCubic);
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final left = 1 - curve.transform(animation.value);
+        return Transform.translate(
+          offset: from * left,
+          child: Transform.scale(scale: 1 - (1 - scale) * left, child: child),
+        );
+      },
+    );
+  }
 
   // ---- Gesture support: pull the drawer down to close it ----
 
@@ -76,10 +236,22 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     final pull = _pull.value;
     if (pull <= 0) return;
     if (pull >= _closeAt || (velocity > 800 && pull > 16)) {
-      _animatePull(MediaQuery.sizeOf(context).height).then((_) => SystemNavigator.pop());
+      _close();
     } else {
       _animatePull(0);
     }
+  }
+
+  /// Closes the drawer, after a pull or with Back: it goes down and fades away, and once it
+  /// is gone from the screen Android puts it in the background (see `popSystemNavigator` in
+  /// MainActivity.kt), from where it opens again.
+  void _close() {
+    if (_closing) return;
+    _closing = true;
+    _animatePull(MediaQuery.sizeOf(context).height).then((_) async {
+      await _leave(picture: false);
+      SystemNavigator.pop();
+    });
   }
 
   TickerFuture _animatePull(double to) {
@@ -103,13 +275,33 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     return false;
   }
 
-  // Once the drawer is in the background, put it back in place for next time.
+  // Once the drawer is in the background, put it back in place for next time. Having left by
+  // itself, it opens again once its first frame is back on screen ([_onShown]; or a moment
+  // after it is back, should that never be told), or when it is back in front without
+  // having been covered at all.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final away = store.away.value;
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _settle.stop();
       _pull.value = 0;
+      _closing = false;
+      if (away) {
+        _covered = true;
+        _stay?.cancel();
+      }
+    } else if (state == AppLifecycleState.inactive) {
+      if (away && _covered) {
+        _stay?.cancel();
+        _stay = Timer(const Duration(milliseconds: 700), _comeBack);
+      } else if (away) {
+        // The app is opening over the drawer: give it longer to cover it.
+        _stay?.cancel();
+        _stay = Timer(const Duration(milliseconds: 2500), _comeBack);
+      }
     } else if (state == AppLifecycleState.resumed) {
+      // The app never covered the drawer (one that does not fill the screen).
+      if (away && !_covered) _comeBack();
       store.refreshAccent();
       _checkWallpaper();
     }
@@ -142,10 +334,14 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     WidgetsBinding.instance.addObserver(this);
     store.addListener(_onStore);
     IconCache.instance.onColor = store.iconColor;
+    Native.onShown = _onShown;
+    store.beforeLaunch = _leave;
+    store.launchFailed = _comeBack;
     // Apps from last time are already in the store: show them now, refresh behind.
     _sync();
     _loadApps();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _openWhenReady();
       // A crash since last time: show what happened, to copy and send on.
       final crash = await Native.lastCrash().catchError((Object _) => null);
       if (crash != null && mounted) await showLastCrash(context, crash);
@@ -165,7 +361,16 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _ready?.cancel();
+    _stay?.cancel();
+    Native.onShown = null;
+    if (store.beforeLaunch == _leave) store.beforeLaunch = null;
+    if (store.launchFailed == _comeBack) store.launchFailed = null;
+    store.away.value = false;
+    store.backdrop.value = false;
     _settle.dispose();
+    _enter.dispose();
+    _swap.dispose();
     _pull.dispose();
     _open.dispose();
     store.removeListener(_onStore);
@@ -232,16 +437,24 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     }
   }
 
+  /// Whether the pager is being put next to the category to open (see [_openCategory]).
+  bool _nearing = false;
+
   void _openCategory(String id) {
     _closeLetter();
     final pages = _pages;
     if (pages == null || !pages.hasClients) return;
     final to = _indexOf(id);
     final from = pages.page?.round() ?? to;
-    if ((to - from).abs() == 1) {
-      pages.animateToPage(to, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
-    } else {
-      pages.jumpToPage(to);
+    // Its page slides in, from the side it is on. From further away than the next page, the
+    // slide starts at the page before it: sliding past all those between would build each.
+    if ((to - from).abs() > 1) {
+      _nearing = true;
+      pages.jumpToPage(to > from ? to - 1 : to + 1);
+      _nearing = false;
+    }
+    if (to != from) {
+      pages.animateToPage(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
     }
     _setCurrent(id);
   }
@@ -252,10 +465,21 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     store.setLastCategory(id);
   }
 
-  void _openLetter(String letter) => setState(() => _letter = letter);
+  void _openLetter(String letter) {
+    if (_letter == letter) return;
+    setState(() => _letter = letter);
+    _play(_swap);
+  }
 
   void _closeLetter() {
-    if (_letter != null) setState(() => _letter = null);
+    if (_letter == null) return;
+    setState(() => _letter = null);
+    _play(_swap);
+  }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    _play(_swap);
   }
 
   void _closeSearch() {
@@ -264,6 +488,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
       _searching = false;
       _query.clear();
     });
+    _play(_swap);
   }
 
   @override
@@ -287,16 +512,30 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
         systemNavigationBarColor: Colors.transparent,
       ),
       child: PopScope(
-        canPop: !_searching && letter == null,
+        // Back closes search, then the apps under a letter, then the drawer: as a pull does,
+        // not at once, so that it is gone from the screen before Android takes it away, and
+        // opens again when it is back.
+        canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          _searching ? _closeSearch() : _closeLetter();
+          if (_searching) {
+            _closeSearch();
+          } else if (letter != null) {
+            _closeLetter();
+          } else {
+            _close();
+          }
         },
         // Pulled down, the whole page fades, the picture with it: the home screen's wallpaper
-        // shows through as the drawer goes.
-        child: ValueListenableBuilder<double>(
-          valueListenable: _pull,
-          builder: (context, pull, page) => Opacity(opacity: (1 - pull / 400).clamp(0.2, 1.0), child: page),
+        // shows through as the drawer goes. Opening, it fades in the same way.
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_pull, _enter]),
+          builder: (context, page) => Opacity(
+            opacity:
+                (1 - _pull.value / 400).clamp(_closing ? 0.0 : 0.2, 1.0) *
+                const Interval(0, 0.6, curve: Curves.easeOut).transform(_enter.value),
+            child: page,
+          ),
           // The glass bends the picture of the wallpaper drawn behind the page (Android draws
           // the real wallpaper outside Flutter, where nothing can blur it). All of the page's
           // glass reads what is behind it together, once: each read on its own would end the
@@ -326,22 +565,46 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   Widget _scaffold(BuildContext context) {
     final letter = store.searchByIndex ? _letter : null;
     // What is on the bar's and the strip's glass is coloured for the wallpaper behind them.
+    // Opening, the bar comes in from the edge it is at, a moment after the icons set off.
     final bar = WallpaperRegion(
       store: store,
-      child: ValueListenableBuilder(
-        valueListenable: _open,
-        builder: (context, current, _) => _CategoryBar(store: store, current: current, onOpen: _openCategory),
+      child: _arriving(
+        _enter,
+        from: switch (store.barPosition) {
+          BarPosition.left => const Offset(-80, 0),
+          BarPosition.right => const Offset(80, 0),
+          BarPosition.bottom => const Offset(0, 80),
+        },
+        after: 0.12,
+        ValueListenableBuilder(
+          valueListenable: _open,
+          builder: (context, current, _) =>
+              _CategoryBar(store: store, current: current, onOpen: _openCategory),
+        ),
       ),
     );
-    final grid = Row(
-      children: [
-        Expanded(child: letter != null ? _letterResults(letter) : _pager()),
-        if (store.searchByIndex)
-          WallpaperRegion(
-            store: store,
-            child: _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
+    // The icons come up into place, growing a little; the apps under a letter, and the
+    // categories after them, come up too.
+    final grid = _arriving(
+      _enter,
+      from: const Offset(0, 36),
+      scale: 0.95,
+      Row(
+        children: [
+          Expanded(
+            child: _arriving(
+              _swap,
+              from: const Offset(0, 20),
+              letter != null ? _letterResults(letter) : _pager(),
+            ),
           ),
-      ],
+          if (store.searchByIndex)
+            WallpaperRegion(
+              store: store,
+              child: _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
+            ),
+        ],
+      ),
     );
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -356,14 +619,18 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
               if (_searching || !store.titleAboveList)
                 WallpaperRegion(
                   store: store,
-                  // Shows the open category's name.
-                  child: ValueListenableBuilder(valueListenable: _open, builder: (_, _, _) => _titleBar()),
+                  // Shows the open category's name. The search field comes down into place.
+                  child: _arriving(
+                    _swap,
+                    from: Offset(0, _searching ? -16 : 0),
+                    ValueListenableBuilder(valueListenable: _open, builder: (_, _, _) => _titleBar()),
+                  ),
                 ),
               Expanded(
                 child: !store.loaded || _pages == null
                     ? const Center(child: CupertinoActivityIndicator(radius: 14))
                     : _searching
-                    ? _searchResults()
+                    ? _arriving(_swap, from: const Offset(0, 20), _searchResults())
                     : switch (store.barPosition) {
                         BarPosition.left => Row(
                           children: [
@@ -396,20 +663,8 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
   /// without one, when the real wallpaper shows through the window.
   Widget? _background(Brightness brightness) {
     final a = store.appearance;
-    final picture = a.background;
-    if (picture == null) return null;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.file(
-          File(picture),
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          filterQuality: FilterQuality.medium,
-        ),
-        ColoredBox(color: a.pictureOverlay(brightness)),
-      ],
-    );
+    if (a.background == null) return null;
+    return WallpaperBackdrop(appearance: a, brightness: brightness);
   }
 
   /// Pulling down closes the drawer: overscrolling a grid at its top, or dragging anywhere
@@ -523,7 +778,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
                 letter != null ? CupertinoIcons.xmark : CupertinoIcons.search,
                 color: Palette.onGlass(context).text,
               ),
-              onPressed: () => letter != null ? _closeLetter() : setState(() => _searching = true),
+              onPressed: () => letter != null ? _closeLetter() : _openSearch(),
             ),
           ),
           const SizedBox(width: 8),
@@ -567,7 +822,9 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
     final cats = store.categories;
     return PageView.custom(
       controller: _pages,
-      onPageChanged: (i) => _setCurrent(cats[i].id),
+      onPageChanged: (i) {
+        if (!_nearing) _setCurrent(cats[i].id);
+      },
       childrenDelegate: SliverChildBuilderDelegate(
         (context, i) => _CategoryGrid(
           store: store,

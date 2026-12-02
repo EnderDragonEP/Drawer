@@ -236,6 +236,9 @@ void main() {
     expect(Appearance.fromJson({'glass': 'clear'}).tint, tintRegular);
     expect(Appearance.fromJson({'glass': 'tinted'}).tint, tintTinted);
     expect(Appearance.fromJson(const Appearance(tint: 0.3).toJson()).tint, 0.3);
+    // Android tones the real wallpaper down behind the App page; not under a picture of it.
+    expect(const Appearance().windowColor(Brightness.dark), 0x80000000);
+    expect(const Appearance().withWallpaper('/x/w.jpg', null, null).windowColor(Brightness.dark), 0);
     // Material You is off unless asked for, and kept.
     expect(Appearance.fromJson({}).materialYou, isFalse);
     expect(Appearance.fromJson(const Appearance(materialYou: true).toJson()).materialYou, isTrue);

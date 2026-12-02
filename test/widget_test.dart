@@ -2,6 +2,7 @@ import 'package:drawer/appearance.dart';
 import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
+import 'package:drawer/ui/drawer_page.dart';
 import 'package:drawer/ui/folder_view.dart';
 import 'package:drawer/ui/glass.dart';
 import 'package:drawer/ui/popup.dart';
@@ -34,6 +35,40 @@ Future<void> reveal(WidgetTester tester, Finder f) async {
 /// The app's slot over each category in the bar, in the bar's order: where an icon is dropped
 /// on a category, and, as it lets touches through, where to tap the bar's tab under it.
 final slots = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategorySlot');
+
+/// What Android tells when Flutter's first frame on a new surface is on screen: at the start,
+/// and when the drawer is back from the background (see Native.onShown).
+Future<void> shown(WidgetTester tester) => tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+  'drawer/apps',
+  const StandardMethodCodec().encodeMethodCall(const MethodCall('shown')),
+  (_) {},
+);
+
+/// Android takes the drawer to the background, and brings it back.
+Future<void> awayAndBack(WidgetTester tester) async {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pump();
+}
+
+/// How much of the App page shows (it fades in as the drawer opens), and whether anything of
+/// the app is drawn at all (nothing once the drawer has left by itself).
+double pageOpacity(WidgetTester tester) => tester
+    .widget<Opacity>(find.descendant(of: find.byType(DrawerPage), matching: find.byType(Opacity)).first)
+    .opacity;
+bool drawn(WidgetTester tester) =>
+    tester
+        .widget<Opacity>(find.ancestor(of: find.byType(Navigator), matching: find.byType(Opacity)).first)
+        .opacity ==
+    1;
 
 /// Taps the glass back button of the page on top.
 Future<void> back(WidgetTester tester) async {
@@ -268,22 +303,46 @@ void main() {
       await tester.drag(find.text('WhatsApp'), const Offset(0, 200));
       await tester.pumpAndSettle();
       expect(closed, 1);
+      // Nothing of it is drawn by then: the picture Android keeps of it is an empty one.
+      expect(drawn(tester), isFalse);
 
-      // Android puts the drawer in the background; it is back in place for next time.
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
+      // Android puts the drawer in the background. Back, it opens again once its first frame
+      // is on screen, and is in place.
+      await awayAndBack(tester);
+      expect(drawn(tester), isFalse);
+      await shown(tester);
+      await tester.pump();
+      expect(drawn(tester), isTrue);
+      expect(pageOpacity(tester), 0);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(pageOpacity(tester), inExclusiveRange(0, 1));
+      expect(tester.getTopLeft(find.text('Communication')).dy, greaterThan(rest)); // coming up
       await tester.pumpAndSettle();
+      expect(pageOpacity(tester), 1);
       expect(tester.getTopLeft(find.text('Communication')).dy, rest);
 
       await tester.drag(find.text('Communication'), const Offset(0, 200));
       await tester.pumpAndSettle();
       expect(closed, 2);
+      await awayAndBack(tester);
+      await shown(tester);
+      await tester.pumpAndSettle();
+
+      // Back closes it the same way: it goes down and away first.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(closed, 2);
+      expect(tester.getTopLeft(find.text('Communication')).dy, greaterThan(rest));
+      await tester.pumpAndSettle();
+      expect(closed, 3);
+      expect(drawn(tester), isFalse);
+      // Should Android leave it where it is, it comes back by itself, in place.
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pumpAndSettle();
+      expect(drawn(tester), isTrue);
+      expect(pageOpacity(tester), 1);
+      expect(tester.getTopLeft(find.text('Communication')).dy, rest);
     });
 
     testWidgets('from the top of a grid that scrolls', (tester) async {
@@ -704,6 +763,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.accent, Accent.blue);
     expect(bar().selectedIconColor, Accent.blue.light);
+  });
+
+  testWidgets('the drawer opens with an animation at the start, and back from an app it opened', (
+    tester,
+  ) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pump();
+    // The start: the page fades in, its icons come up into place, the bar slides in.
+    expect(pageOpacity(tester), 0);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(pageOpacity(tester), inExclusiveRange(0, 1));
+    final rising = tester.getTopLeft(find.text('WhatsApp')).dy;
+    final sliding = tester.getTopLeft(find.byType(GlassTabBar)).dy;
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
+    final icon = tester.getTopLeft(find.text('WhatsApp')).dy;
+    final bar = tester.getTopLeft(find.byType(GlassTabBar)).dy;
+    expect(rising, greaterThan(icon));
+    expect(sliding, greaterThan(bar));
+
+    // Left for Home and back: as it was, with no opening (Android shows its picture of the
+    // drawer as it was first).
+    await awayAndBack(tester);
+    await shown(tester);
+    await tester.pump();
+    expect(drawn(tester), isTrue);
+    expect(pageOpacity(tester), 1);
+    expect(tester.getTopLeft(find.text('WhatsApp')).dy, icon);
+
+    // Opening an app: the drawer takes itself off screen first, then opens the app.
+    await tester.tap(find.text('WhatsApp'));
+    expect(launched, isEmpty);
+    await tester.pump();
+    expect(drawn(tester), isFalse);
+    expect(launched, ['com.whatsapp/.Main']);
+    // Back from it, the drawer opens again, once its first frame is on screen.
+    await awayAndBack(tester);
+    expect(drawn(tester), isFalse);
+    await shown(tester);
+    await tester.pump();
+    expect(drawn(tester), isTrue);
+    expect(pageOpacity(tester), 0);
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
+    expect(tester.getTopLeft(find.text('WhatsApp')).dy, icon);
+
+    // Should Android never tell, it opens a moment after it is back.
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    await awayAndBack(tester);
+    expect(drawn(tester), isFalse);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(drawn(tester), isTrue);
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
+
+    // An app that opens without covering the drawer (beside it, in a split screen): the
+    // drawer comes back by itself.
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    expect(drawn(tester), isFalse);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(drawn(tester), isTrue);
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
   });
 
   testWidgets('choosing an icon pack loads the icons again from it', (tester) async {

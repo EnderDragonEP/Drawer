@@ -80,7 +80,26 @@ class DrawerApp extends StatelessWidget {
               // A Material over everything gives the text style to what is put straight on
               // the navigator's overlay, such as toasts, which otherwise has none (Flutter's
               // yellow-underlined fallback).
-              child: Material(type: MaterialType.transparency, child: child),
+              child: Material(
+                type: MaterialType.transparency,
+                // Nothing is drawn once the drawer has left (for an app it opened, or closed),
+                // but, for an app, the picture of the wallpaper; the drawer then opens again
+                // over it.
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([store.away, store.backdrop]),
+                  child: child,
+                  builder: (context, child) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (store.backdrop.value && a.background != null)
+                        WallpaperBackdrop(appearance: a, brightness: Theme.of(context).brightness)
+                      else
+                        const SizedBox.shrink(),
+                      Opacity(opacity: store.away.value ? 0 : 1, child: child),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           home: DrawerPage(store: store),
