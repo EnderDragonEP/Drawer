@@ -322,14 +322,30 @@ class SettingsPage extends StatelessWidget {
               icon: settingIcon(CupertinoIcons.rectangle_stack_fill, CupertinoColors.systemIndigo),
             ),
           ]),
-          section(header: 'Backup', [
-            _link(
-              settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemOrange),
-              'Import from Smart Launcher',
-              null,
-              () => importFromSmartLauncher(Navigator.of(context).context, store),
-            ),
-          ]),
+          section(
+            header: 'Backup',
+            footer: 'A backup holds your categories, folders, hidden apps and settings.',
+            [
+              _link(
+                settingIcon(CupertinoIcons.arrow_up_doc_fill, CupertinoColors.systemBlue),
+                'Export backup',
+                null,
+                () => exportBackup(Navigator.of(context).context, store),
+              ),
+              _link(
+                settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemBlue),
+                'Import backup',
+                null,
+                () => importBackup(Navigator.of(context).context, store),
+              ),
+              _link(
+                settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemOrange),
+                'Import from Smart Launcher',
+                null,
+                () => importFromSmartLauncher(Navigator.of(context).context, store),
+              ),
+            ],
+          ),
           const _About(),
         ],
       ),

@@ -100,6 +100,10 @@ void main() {
   final excluded = <List<int>>[];
   // Whether Android was told to keep the drawer off its Recents screen.
   final hiddenFromRecents = <bool>[];
+  // The files saved with Android's file picker (name and text), and the text of the one that
+  // is picked there; null for none.
+  final savedFiles = <(String, String)>[];
+  String? pickedText;
   // The web pages opened in the browser, and whether there is one to open them.
   final opened = <String>[];
   var browser = true;
@@ -110,6 +114,8 @@ void main() {
     hiddenFromRecents.clear();
     opened.clear();
     browser = true;
+    savedFiles.clear();
+    pickedText = null;
     launched.clear();
     iconsAsked.clear();
     windowLooks.clear();
@@ -156,6 +162,12 @@ void main() {
         case 'setWindowLook':
           windowLooks.add(Map<String, Object?>.from(call.arguments as Map));
           return null;
+        case 'saveTextFile':
+          final args = call.arguments as Map;
+          savedFiles.add((args['name'] as String, args['text'] as String));
+          return true;
+        case 'pickTextFile':
+          return pickedText;
         case 'openUrl':
           opened.add((call.arguments as Map)['url'] as String);
           return browser;
@@ -802,6 +814,48 @@ void main() {
     await tester.scrollUntilVisible(find.text('Import from Smart Launcher'), 300, scrollable: page);
     expect(find.text('Import from Smart Launcher'), findsOneWidget);
     expect(find.text('BACKUP'), findsOneWidget);
+
+    // Backup: Export saves a file of the categories and settings where the user chooses.
+    await tester.tap(find.text('Export backup'));
+    await tester.pumpAndSettle();
+    expect(savedFiles, hasLength(1));
+    expect(savedFiles.single.$1, matches(RegExp(r'^Drawer-backup-\d{8}-\d{6}\.json$')));
+    expect(savedFiles.single.$2, contains('"drawerBackup": 1'));
+    expect(find.text('Backup saved'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    // Import asks first, then takes in the file that is picked: here one made with the bar
+    // at the left and five columns.
+    pickedText =
+        (DrawerStore()
+              ..setApps([
+                AppInfo(component: 'com.whatsapp/.Main', package: 'com.whatsapp', label: 'WhatsApp'),
+              ])
+              ..setBarPosition(BarPosition.left)
+              ..setColumns(5))
+            .exportBackup();
+    await tester.tap(find.text('Import backup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import a backup?'), findsOneWidget);
+    await tester.tap(find.text('Pick backup'));
+    await tester.pumpAndSettle();
+    expect(store.barPosition, BarPosition.left);
+    expect(store.columns, 5);
+    expect(find.text('Backup imported'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    // A file that is not a backup says so, and changes nothing.
+    pickedText = 'hello';
+    await tester.scrollUntilVisible(find.text('Import backup'), 300, scrollable: page);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pick backup'));
+    await tester.pumpAndSettle();
+    expect(find.text('That file is not a Drawer backup.'), findsOneWidget);
+    expect(store.columns, 5);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
     // About, at the end: the repository and the third-party notices open in the browser, and
     // Drawer's version is under them.

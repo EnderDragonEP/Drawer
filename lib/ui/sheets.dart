@@ -1204,6 +1204,49 @@ Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
 
 /// The import in Settings: takes over the categories, folders, order and hidden apps of a
 /// backup (.slbk).
+/// Saves a backup of the categories, folders, hidden apps and settings to a file the user
+/// places with Android's file picker.
+Future<void> exportBackup(BuildContext root, DrawerStore store) async {
+  final now = DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final name =
+      'Drawer-backup-${now.year}${two(now.month)}${two(now.day)}-'
+      '${two(now.hour)}${two(now.minute)}${two(now.second)}.json';
+  try {
+    final saved = await Native.saveTextFile(name, store.exportBackup(now: now));
+    if (saved && root.mounted) toast(root, 'Backup saved', type: GlassToastType.success);
+  } on PlatformException catch (e) {
+    if (root.mounted) toast(root, e.message ?? 'Could not save the backup.', type: GlassToastType.error);
+  }
+}
+
+/// Replaces the categories, folders, hidden apps and settings with those of a backup file
+/// the user picks, after asking.
+Future<void> importBackup(BuildContext root, DrawerStore store) async {
+  final go = await confirm(
+    root,
+    'Import a backup?',
+    body: 'Its categories, folders, hidden apps and settings replace the ones here.',
+    yes: 'Pick backup',
+    no: 'Cancel',
+  );
+  if (!go) return;
+  try {
+    final text = await Native.pickTextFile();
+    if (text == null) return;
+    store.importBackup(text);
+    if (root.mounted) toast(root, 'Backup imported', type: GlassToastType.success);
+  } on PlatformException catch (e) {
+    if (root.mounted) toast(root, e.message ?? 'Could not read the backup.', type: GlassToastType.error);
+  } on BackupException catch (e) {
+    if (!root.mounted) return;
+    toast(root, switch (e.problem) {
+      BackupProblem.notABackup => 'That file is not a Drawer backup.',
+      BackupProblem.newer => 'That backup was made by a newer Drawer. Update Drawer to import it.',
+    }, type: GlassToastType.error);
+  }
+}
+
 Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async {
   final go = await confirm(
     root,

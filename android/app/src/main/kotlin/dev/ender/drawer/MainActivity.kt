@@ -103,6 +103,8 @@ class MainActivity : FlutterActivity() {
                 }
                 "uninstall" -> result.success(apps.uninstall(call.argument("component")!!))
                 "pickSmartLauncherBackup" -> pickBackup(result)
+                "saveTextFile" -> saveText(result, call.argument("name")!!, call.argument("text")!!)
+                "pickTextFile" -> pickText(result)
                 "iconPacks" -> background(result) { apps.iconPacks() }
                 "setWindowLook" -> {
                     val background = (call.argument<Number>("background") ?: 0).toInt()
@@ -211,6 +213,41 @@ class MainActivity : FlutterActivity() {
         overridePendingTransition(android.R.anim.fade_in, 0)
     }
 
+    private var pendingSave: MethodChannel.Result? = null
+    private var textToSave = ""
+
+    /** Lets the user choose where to save [text] as a file called [name]; answers whether it was saved. */
+    private fun saveText(result: MethodChannel.Result, name: String, text: String) {
+        pendingSave?.success(false)
+        pendingSave = result
+        textToSave = text
+        val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, name)
+        try {
+            startActivityForResult(create, SAVE_TEXT)
+        } catch (e: Exception) {
+            pendingSave = null
+            result.error("failed", "There is no file picker on this phone.", null)
+        }
+    }
+
+    private var pendingText: MethodChannel.Result? = null
+
+    /** Lets the user pick a file; answers with its text, or null. */
+    private fun pickText(result: MethodChannel.Result) {
+        pendingText?.success(null)
+        pendingText = result
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        try {
+            startActivityForResult(pick, PICK_TEXT)
+        } catch (e: Exception) {
+            pendingText = null
+            result.error("failed", "There is no file picker on this phone.", null)
+        }
+    }
+
     /** Lets the user pick a backup file to import; answers with its contents, or null. */
     private fun pickBackup(result: MethodChannel.Result) {
         pendingBackup?.success(null)
@@ -257,6 +294,38 @@ class MainActivity : FlutterActivity() {
             }
             return
         }
+        if (requestCode == SAVE_TEXT) {
+            val result = pendingSave ?: return
+            pendingSave = null
+            val text = textToSave
+            textToSave = ""
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) {
+                result.success(false)
+            } else {
+                background(result) {
+                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+                    true
+                }
+            }
+            return
+        }
+        if (requestCode == PICK_TEXT) {
+            val result = pendingText ?: return
+            pendingText = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) {
+                result.success(null)
+            } else {
+                background(result) {
+                    // A backup is some kilobytes: a file far bigger than that is not one.
+                    val bytes = contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(MAX_TEXT + 1) }
+                    if (bytes.size > MAX_TEXT) throw IllegalArgumentException("That file is too big to be a backup.")
+                    String(bytes)
+                }
+            }
+            return
+        }
         if (requestCode != PICK_BACKUP) {
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -286,7 +355,22 @@ class MainActivity : FlutterActivity() {
         private const val PICK_BACKUP = 41
         private const val PICK_PICTURE = 42
         private const val CAPTURE_WALLPAPER = 43
+        private const val SAVE_TEXT = 44
+        private const val PICK_TEXT = 45
+        private const val MAX_TEXT = 8 * 1024 * 1024
     }
+}
+
+/** Reads up to [limit] bytes (InputStream.readNBytes is not there before Android 13). */
+private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val chunk = ByteArray(64 * 1024)
+    while (out.size() < limit) {
+        val n = read(chunk, 0, minOf(chunk.size, limit - out.size()))
+        if (n < 0) break
+        out.write(chunk, 0, n)
+    }
+    return out.toByteArray()
 }
 
 private const val CRASH_FILE = "last_crash.txt"

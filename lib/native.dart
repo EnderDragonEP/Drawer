@@ -165,6 +165,15 @@ class Native {
   static Future<void> uninstall(String component) =>
       _apps.invokeMethod('uninstall', {'component': component});
 
+  /// Lets the user choose where to save [text] as a file called [name], with Android's file
+  /// picker; false if they chose nowhere.
+  static Future<bool> saveTextFile(String name, String text) async =>
+      await _apps.invokeMethod<bool>('saveTextFile', {'name': name, 'text': text}) ?? false;
+
+  /// Lets the user pick a file with Android's file picker, and returns its text; null if
+  /// they picked none.
+  static Future<String?> pickTextFile() => _apps.invokeMethod<String>('pickTextFile');
+
   /// Opens Android's file picker for a backup to import (.slbk) and returns its
   /// Category and DrawerItem rows, or null if nothing was picked.
   static Future<Map<Object?, Object?>?> pickSmartLauncherBackup() =>

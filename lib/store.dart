@@ -348,6 +348,77 @@ class DrawerStore extends ChangeNotifier {
     'iconPackLabel': iconPackLabel,
   };
 
+  // ---- Backup ----
+
+  /// The version of the backup file this app writes; it reads this one and older ones.
+  static const backupVersion = 1;
+
+  /// A backup, as the text of its file: the categories, folders, icon order, hidden apps,
+  /// usage counts and settings, as they are saved. Not what belongs to this phone alone: its
+  /// picture of the wallpaper, what was measured of it, and its colours.
+  String exportBackup({DateTime? now}) {
+    // As plain JSON first: the saved state holds objects that turn into it.
+    final state = jsonDecode(jsonEncode(toJson())) as Map<String, Object?>;
+    for (final key in const ['wallpaperLight', 'wallpaperLightOf', 'accent', 'askedForWallpaper']) {
+      state.remove(key);
+    }
+    final look = state['appearance']! as Map<String, Object?>;
+    for (final key in const ['wallpaper', 'blurredWallpaper', 'wallpaperId']) {
+      look.remove(key);
+    }
+    return const JsonEncoder.withIndent('  ').convert({
+      'drawerBackup': backupVersion,
+      'exported': (now ?? DateTime.now()).toIso8601String(),
+      'state': state,
+    });
+  }
+
+  /// Replaces the categories, folders, icon order, hidden apps, usage counts and settings
+  /// with those of a backup ([text], its file's). This phone keeps its picture of the
+  /// wallpaper. Apps the backup does not know are sorted into its categories; those it knows
+  /// that are not installed here keep their place, in case they are installed later.
+  ///
+  /// Throws a [BackupException] for a file that is not a backup, or one of a newer app.
+  void importBackup(String text) {
+    final Object? backup;
+    try {
+      backup = jsonDecode(text);
+    } on FormatException {
+      throw const BackupException(BackupProblem.notABackup);
+    }
+    final version = backup is Map ? backup['drawerBackup'] : null;
+    final state = backup is Map ? backup['state'] : null;
+    if (version is! int || state is! Map) throw const BackupException(BackupProblem.notABackup);
+    if (version > backupVersion) throw const BackupException(BackupProblem.newer);
+
+    // What is here now, to go back to should the backup not be in the shape the app saves.
+    final before = jsonDecode(jsonEncode(toJson())) as Map<String, Object?>;
+    final picture = appearance;
+    final light = _wallpaperLight, lightOf = _wallpaperLightOf, accent = _phoneAccent;
+    final pack = iconPack;
+    try {
+      _fromJson(state.cast<String, Object?>());
+    } on Object {
+      _fromJson(before);
+      throw const BackupException(BackupProblem.notABackup);
+    }
+    final wallpaper = picture.wallpaper;
+    appearance = wallpaper == null
+        ? appearance.withoutWallpaper()
+        : appearance.withWallpaper(wallpaper, picture.blurredWallpaper, picture.wallpaperId);
+    _wallpaperLight = light;
+    _wallpaperLightOf = lightOf;
+    _phoneAccent = accent;
+    if (iconPack != pack) {
+      for (final a in apps.values) {
+        IconCache.instance.load(a.component);
+      }
+    }
+    // The apps here go where the backup has them, and the rest where sorting puts them.
+    setApps(apps.values.toList());
+    refreshAccent();
+  }
+
   Timer? _saveTimer;
 
   /// Saves soon; several changes in a row are written once.
@@ -1070,6 +1141,24 @@ class DrawerStore extends ChangeNotifier {
     _changed();
     if (recolor) refreshAccent();
   }
+}
+
+/// What is wrong with a file given as a backup.
+enum BackupProblem {
+  /// It is not a backup of Drawer's.
+  notABackup,
+
+  /// It was made by a newer Drawer than this one.
+  newer,
+}
+
+/// Thrown by [DrawerStore.importBackup].
+class BackupException implements Exception {
+  const BackupException(this.problem);
+  final BackupProblem problem;
+
+  @override
+  String toString() => 'BackupException(${problem.name})';
 }
 
 /// The Material You tint for a picture (of the wallpaper): of its main colour, as Material

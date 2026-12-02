@@ -165,7 +165,7 @@ screen.
 
 ## Importing from Smart Launcher
 
-**⋯ › Settings › Import from Smart Launcher**, then pick a Smart Launcher 6 backup (`.slbk`, made in Smart
+**⋯ › Settings › Backup › Import from Smart Launcher**, then pick a Smart Launcher 6 backup (`.slbk`, made in Smart
 Launcher's backup settings). Its categories, folders, icon order and hidden apps replace the
 ones here, and its launch counts are added, so By usage starts out useful. The order is taken
 exactly as Smart Launcher shows it, and sorting becomes Custom. Apps the backup doesn't mention
@@ -265,6 +265,22 @@ and opening one asks you to turn work apps on. Their keys end in `@<user id>`, s
 `com.tencent.mm/com.tencent.mm.ui.LauncherUI@10`. Smart Launcher's backups use the same ids.
 A private space (Android 15) is not listed: Android shows it only to the default launcher.
 
+## Backup
+
+**⋯ › Settings › Backup** saves and restores what you have set up.
+
+- **Export backup** writes a file (`Drawer-backup-<date>-<time>.json`) where you choose with
+  Android's file picker. It holds your categories, folders, icon order, hidden apps, usage
+  counts and settings, as Drawer saves them (`DrawerStore.exportBackup`). Not the picture of
+  the wallpaper, which belongs to the phone it was taken on.
+- **Import backup** asks first, then replaces all of that with what a backup file holds
+  (`DrawerStore.importBackup`). The phone keeps its own wallpaper picture. Apps the backup
+  does not know are sorted into its categories; apps it knows that are not installed keep
+  their place, in case you install them. A file that is not a Drawer backup, or one made by
+  a newer Drawer, changes nothing and says so.
+- **Import from Smart Launcher** is here too (see
+  [Importing from Smart Launcher](#importing-from-smart-launcher)).
+
 ## Other
 
 - Long press an app for a small popup next to it, as in Smart Launcher. The header has its name,
@@ -278,8 +294,8 @@ A private space (Android 15) is not listed: Android shows it only to the default
   Hidden apps and **Settings**. Settings is a set of pages as in iOS's Settings app: Appearance,
   Icon pack, the layout options (columns, category bar position, Stack apps from bottom, Move
   icons down, Icon labels, Categories label),
-  Search apps by index, Gesture support, Hide from Recents, Import from Smart Launcher (under
-  Backup), and About: links to this repository and to its
+  Search apps by index, Gesture support, Hide from Recents, Backup (see [Backup](#backup)),
+  and About: links to this repository and to its
   [third-party notices](THIRD_PARTY_NOTICES.md), which open in the browser, and Drawer's
   version.
 

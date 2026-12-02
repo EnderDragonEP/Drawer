@@ -355,4 +355,79 @@ void main() {
     expect(third.askForWallpaper, isFalse);
     await dir.delete(recursive: true);
   });
+
+  test('a backup holds the user\'s data and settings, and is taken in on another phone', () {
+    s.createFolder('internet', name: 'Web', apps: [chrome.component]);
+    s.renameCategory('utility', 'Tools');
+    s.hide(termux.component);
+    s.setSort(SortMode.custom);
+    s.setBarPosition(BarPosition.left);
+    s.setColumns(5);
+    s.setHideFromRecents(false);
+    s.setAppearance(
+      const Appearance(
+        mode: AppearanceMode.dark,
+        materialYou: false,
+        tint: 0.8,
+        level: GlassLevel.balanced,
+        wallpaper: '/phone/a/wallpaper_1.jpg',
+        blurredWallpaper: '/phone/a/blur_1.png',
+        wallpaperId: 7,
+      ),
+    );
+    final text = s.exportBackup(now: DateTime(2026, 12, 2, 22, 30));
+    final file = jsonDecode(text) as Map<String, Object?>;
+    expect(file['drawerBackup'], DrawerStore.backupVersion);
+    expect(file['exported'], '2026-12-02T22:30:00.000');
+    // Not what belongs to the phone it was made on: its picture of the wallpaper.
+    expect(text, isNot(contains('/phone/a/')));
+    expect(text, isNot(contains('wallpaperId')));
+
+    // Another phone, with a picture of its own wallpaper, and an app the first did not have.
+    final other = DrawerStore()
+      ..setApps([chrome, firefox, whatsapp, termux, app('com.spotify.music', 'Spotify')])
+      ..setAppearance(const Appearance(wallpaper: '/phone/b/wallpaper_9.jpg', wallpaperId: 3));
+    other.importBackup(text);
+    expect(other.category('utility')!.label, 'Tools');
+    expect(other.folders.values.single.name, 'Web');
+    expect(other.folders.values.single.apps, [chrome.component]);
+    expect(other.hidden, {termux.component});
+    expect(other.sort, SortMode.custom);
+    expect(other.barPosition, BarPosition.left);
+    expect(other.columns, 5);
+    expect(other.hideFromRecents, isFalse);
+    expect(other.appearance.mode, AppearanceMode.dark);
+    expect(other.appearance.materialYou, isFalse);
+    expect(other.appearance.tint, 0.8);
+    expect(other.appearance.level, GlassLevel.balanced);
+    // Its own picture stays.
+    expect(other.appearance.wallpaper, '/phone/b/wallpaper_9.jpg');
+    expect(other.appearance.wallpaperId, 3);
+    // The app the backup does not know is sorted into a category; the one that is not here
+    // (Brave) keeps its place for later.
+    expect(other.categoryOf('com.spotify.music/.Main'), isNotNull);
+    expect(other.assigned[brave.component], 'internet');
+    expect(labels(other, 'internet'), contains('Firefox'));
+
+    // What is not a backup changes nothing, and says what is wrong with it.
+    final before = jsonEncode(other.toJson());
+    for (final bad in [
+      'not json',
+      '{"categories": []}',
+      '[1, 2]',
+      '{"drawerBackup": 1, "state": {"categories": 5}}',
+    ]) {
+      expect(
+        () => other.importBackup(bad),
+        throwsA(isA<BackupException>().having((e) => e.problem, 'problem', BackupProblem.notABackup)),
+        reason: bad,
+      );
+      expect(jsonEncode(other.toJson()), before, reason: bad);
+    }
+    expect(
+      () => other.importBackup('{"drawerBackup": 99, "state": {}}'),
+      throwsA(isA<BackupException>().having((e) => e.problem, 'problem', BackupProblem.newer)),
+    );
+    expect(jsonEncode(other.toJson()), before);
+  });
 }
