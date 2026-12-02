@@ -6,6 +6,7 @@ import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
 import 'folder_view.dart';
+import 'glass.dart';
 import 'popup.dart';
 import 'sheets.dart';
 
@@ -85,35 +86,43 @@ class _AppIconState extends State<AppIcon> {
   }
 }
 
-/// A folder's icon: a rounded square showing its first four apps.
+/// A folder's icon: a rounded square of Liquid Glass showing its first four apps.
 class FolderIcon extends StatelessWidget {
-  const FolderIcon(this.apps, {super.key, this.size = iconSize});
+  const FolderIcon(this.apps, {super.key, this.size = iconSize, this.glass = true});
   final List<AppInfo> apps;
   final double size;
 
+  /// On glass of its own. Off where the icon is on a glass panel already (a sheet, a menu):
+  /// glass on glass bends what is behind twice, so it is a plain tinted square there.
+  final bool glass;
+
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.onWallpaper(context);
     final mini = (size - 14) / 2;
     final shown = apps.take(4).toList();
     Widget cell(int i) => i < shown.length
         ? AppIcon(shown[i].component, size: mini, paused: shown[i].paused)
         : SizedBox.square(dimension: mini);
+    final grid = Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [cell(0), cell(1)]),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [cell(2), cell(3)]),
+      ],
+    );
+    const padding = EdgeInsets.all(5);
+    if (glass) {
+      return Glass(radius: size * 0.3, width: size, height: size, padding: padding, child: grid);
+    }
     return Container(
       width: size,
       height: size,
-      padding: const EdgeInsets.all(5),
+      padding: padding,
       decoration: BoxDecoration(
-        color: palette.text.withValues(alpha: 0.22),
+        color: Palette.onWallpaper(context).text.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [cell(0), cell(1)]),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [cell(2), cell(3)]),
-        ],
-      ),
+      child: grid,
     );
   }
 }

@@ -806,7 +806,7 @@ Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) asy
               ),
               for (final f in existing)
                 GlassListTile(
-                  leading: FolderIcon(store.folderApps(f), size: 36),
+                  leading: FolderIcon(store.folderApps(f), size: 36, glass: false),
                   title: Text(f.title),
                   onTap: () => Navigator.pop(sheet, f.id),
                 ),
@@ -844,7 +844,7 @@ Future<void> showFolderMenu(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Row(
           children: [
-            FolderIcon(apps, size: 36),
+            FolderIcon(apps, size: 36, glass: false),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
