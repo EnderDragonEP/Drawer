@@ -94,10 +94,13 @@ void main() {
   var systemColors = <String, int>{};
   // Where Android was told that swipes in from the screen's edge are the app's (pixels).
   final excluded = <List<int>>[];
+  // Whether Android was told to keep the drawer off its Recents screen.
+  final hiddenFromRecents = <bool>[];
 
   setUp(() {
     systemColors = {};
     excluded.clear();
+    hiddenFromRecents.clear();
     launched.clear();
     iconsAsked.clear();
     windowLooks.clear();
@@ -143,6 +146,9 @@ void main() {
           return '/data/drawer/blur_2.png';
         case 'setWindowLook':
           windowLooks.add(Map<String, Object?>.from(call.arguments as Map));
+          return null;
+        case 'hideFromRecents':
+          hiddenFromRecents.add((call.arguments as Map)['hide'] as bool);
           return null;
         case 'excludeBackGesture':
           excluded.add(((call.arguments as Map)['rects'] as List).cast<int>());
@@ -784,6 +790,15 @@ void main() {
     await tester.tap(find.text('Gesture support'));
     await tester.pumpAndSettle();
     expect(store.gestures, isFalse);
+    // The drawer is kept off Android's Recents screen unless that is turned off: Android is
+    // told at the start, and when it changes.
+    expect(hiddenFromRecents, [true]);
+    await tester.scrollUntilVisible(find.text('Hide from Recents'), 300, scrollable: page);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide from Recents'));
+    await tester.pumpAndSettle();
+    expect(store.hideFromRecents, isFalse);
+    expect(hiddenFromRecents, [true, false]);
     await tester.scrollUntilVisible(find.text('Import from Smart Launcher'), 300, scrollable: page);
     expect(find.text('Import from Smart Launcher'), findsOneWidget);
   });

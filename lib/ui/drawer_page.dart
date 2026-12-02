@@ -417,6 +417,15 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     Native.setWindowLook(color).catchError((Object e) => debugPrint('$e'));
   }
 
+  /// Tells Android whether the drawer is on its Recents screen, when that changes.
+  bool? _sentHideFromRecents;
+  void _sendHideFromRecents() {
+    final hide = store.hideFromRecents;
+    if (hide == _sentHideFromRecents) return;
+    _sentHideFromRecents = hide;
+    Native.setHideFromRecents(hide).catchError((Object e) => debugPrint('$e'));
+  }
+
   /// Keeps the same category on screen when categories are added, removed or reordered.
   void _sync() {
     final cats = store.categories;
@@ -512,6 +521,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     _sendWindowColor(brightness);
+    _sendHideFromRecents();
     final letter = store.searchByIndex ? _letter : null;
     // What is straight on the wallpaper (the status bar's icons, the title, icon labels) is
     // light or dark as the wallpaper behind it needs, when a picture of it tells; else as the

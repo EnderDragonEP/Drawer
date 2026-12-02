@@ -1,5 +1,6 @@
 package dev.ender.drawer
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
@@ -47,6 +48,26 @@ class MainActivity : FlutterActivity() {
         // moment the drawer opens, before Flutter draws.
         val look = getSharedPreferences("look", MODE_PRIVATE)
         window.setBackgroundDrawable(ColorDrawable(look.getInt("background", getColor(R.color.scrim))))
+        hideFromRecents(look.getBoolean("hideFromRecents", true))
+    }
+
+    /**
+     * Keeps the drawer off the Recents screen once it is left ([hide]), as a launcher's app
+     * page is, or puts it back there. Android then shows it in Recents only while it is the
+     * app in front. Its task stays, so it opens again at once all the same.
+     *
+     * Every task of the drawer's: Android may still list one from before it was last stopped,
+     * opened another way (from a shortcut, say), beside the one it runs in now.
+     */
+    private fun hideFromRecents(hide: Boolean) {
+        try {
+            val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+            manager.appTasks
+                .filter { it.taskInfo.baseIntent.component?.className == MainActivity::class.java.name }
+                .forEach { it.setExcludeFromRecents(hide) }
+        } catch (e: Exception) {
+            android.util.Log.w("Drawer", "Could not change the Recents screen: $e")
+        }
     }
 
     // Back on the App page (and swiping it closed) leaves the drawer running in the
@@ -86,6 +107,12 @@ class MainActivity : FlutterActivity() {
                     val background = (call.argument<Number>("background") ?: 0).toInt()
                     window.setBackgroundDrawable(ColorDrawable(background))
                     getSharedPreferences("look", MODE_PRIVATE).edit().putInt("background", background).apply()
+                    result.success(null)
+                }
+                "hideFromRecents" -> {
+                    val hide = call.argument<Boolean>("hide") ?: true
+                    getSharedPreferences("look", MODE_PRIVATE).edit().putBoolean("hideFromRecents", hide).apply()
+                    hideFromRecents(hide)
                     result.success(null)
                 }
                 "excludeBackGesture" -> {

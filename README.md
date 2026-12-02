@@ -46,6 +46,10 @@ Kotlin files, and the one package is pure Dart and shaders.
   background, so it opens again at once. When it does have to start, it shows the app list
   from last time right away, and refreshes it from Android behind the scenes (`apps.json`,
   beside `drawer.json`).
+- **Hide from Recents** (⋯ › Settings, on by default): once you leave Drawer it is not on
+  Android's Recents screen, as a launcher's app page is not. Android shows it there only
+  while it is the app in front. It stays running in the background all the same
+  (`setExcludeFromRecents` on its task, in `MainActivity.kt`).
 - **It opens with an animation:** the page fades in over the wallpaper, the icons come up
   into place, growing a little, and the category bar slides in from its edge (`_enter` in
   `lib/ui/drawer_page.dart`). That is what is in Drawer's window; the window itself is
@@ -272,7 +276,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
   Hidden apps and **Settings**. Settings is a set of pages as in iOS's Settings app: Appearance,
   Icon pack, the layout options (columns, category bar position, Stack apps from bottom, Move
   icons down, Icon labels, Categories label),
-  Search apps by index, Gesture support, and Import from Smart Launcher.
+  Search apps by index, Gesture support, Hide from Recents, and Import from Smart Launcher.
 
 ## Code
 

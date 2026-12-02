@@ -105,6 +105,12 @@ class Native {
     ],
   });
 
+  /// Whether the drawer is kept off Android's Recents screen once it is left, as a
+  /// launcher's app page is: Android then shows it there only while it is the app in front.
+  /// It stays running in the background all the same, and opens again at once. Android keeps
+  /// the choice, for the next start.
+  static Future<void> setHideFromRecents(bool hide) => _apps.invokeMethod('hideFromRecents', {'hide': hide});
+
   /// Lets the user pick a picture of their wallpaper (a screenshot of the home screen, or the
   /// wallpaper image); returns the paths of its copy and of a copy blurred by [amount], or null
   /// if none was picked.

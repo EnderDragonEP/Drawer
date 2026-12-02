@@ -305,6 +305,15 @@ class SettingsPage extends StatelessWidget {
               icon: settingIcon(CupertinoIcons.hand_draw_fill, CupertinoColors.systemGreen),
             ),
           ]),
+          section(header: 'System', [
+            toggle(
+              'Hide from Recents',
+              store.hideFromRecents,
+              store.setHideFromRecents,
+              description: "Drawer is not on Android's Recents screen once you leave it",
+              icon: settingIcon(CupertinoIcons.rectangle_stack_fill, CupertinoColors.systemIndigo),
+            ),
+          ]),
           section(header: 'Backup', [
             _link(
               settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemOrange),

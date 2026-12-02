@@ -152,6 +152,10 @@ class DrawerStore extends ChangeNotifier {
   /// Pulling the drawer down closes it.
   bool gestures = true;
 
+  /// The drawer is not on Android's Recents screen once it is left (see
+  /// [Native.setHideFromRecents]).
+  bool hideFromRecents = true;
+
   /// Light or dark, the Liquid Glass look, and the picture of the wallpaper behind it.
   Appearance appearance = const Appearance();
 
@@ -286,6 +290,7 @@ class DrawerStore extends ChangeNotifier {
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
     gestures = (j['gestures'] as bool?) ?? true;
+    hideFromRecents = (j['hideFromRecents'] as bool?) ?? true;
     // The old theme ("look") is not carried over: Liquid Glass replaced it.
     appearance = j['appearance'] is Map
         ? Appearance.fromJson((j['appearance']! as Map).cast())
@@ -319,6 +324,7 @@ class DrawerStore extends ChangeNotifier {
     'categoryLabels': categoryLabels,
     'searchByIndex': searchByIndex,
     'gestures': gestures,
+    'hideFromRecents': hideFromRecents,
     'appearance': appearance.toJson(),
     'wallpaperLight': _wallpaperLight,
     'wallpaperLightOf': _wallpaperLightOf,
@@ -1023,6 +1029,11 @@ class DrawerStore extends ChangeNotifier {
 
   void setGestures(bool v) {
     gestures = v;
+    _changed();
+  }
+
+  void setHideFromRecents(bool v) {
+    hideFromRecents = v;
     _changed();
   }
 
