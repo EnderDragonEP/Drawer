@@ -265,6 +265,34 @@ and opening one asks you to turn work apps on. Their keys end in `@<user id>`, s
 `com.tencent.mm/com.tencent.mm.ui.LauncherUI@10`. Smart Launcher's backups use the same ids.
 A private space (Android 15) is not listed: Android shows it only to the default launcher.
 
+## Languages
+
+Drawer is written in English, and none of its text is in its code, so that it can be
+translated without touching it.
+
+- **The app's text** is in `lib/l10n/app_en.arb`: one entry for each piece of text, with a
+  key (`"cancel": "Cancel"`), a note for the translator where the English alone would not
+  say what it is for, and `{placeholders}` where a value goes in (`"Add to {name}"`, and
+  plurals as `{count, plural, =1{1 item} other{{count} items}}`).
+- **A translation** is a copy of that file beside it, named for its language (`app_de.arb`,
+  `app_zh.arb`, `app_zh_TW.arb`), with `"@@locale"` set to it and the same keys. The entries
+  that start with `@` are notes and need not be copied. A key that a translation leaves out
+  shows in English. The next build takes it in: nothing else has to change.
+- **What Android itself shows or says** (the app's name, the notification while the
+  wallpaper is captured, a few errors of its file pickers) is in
+  `android/app/src/main/res/values/strings.xml`; its translation goes in
+  `values-<language>/strings.xml`.
+- Drawer uses the phone's language when there is a translation for it, and English
+  otherwise. Flutter's own text (the copy and paste menu, say) follows the same language.
+- In the code, text is read from `tr` (`lib/l10n/l10n.dart`): `tr.cancel`,
+  `tr.itemCount(3)`. Flutter generates `AppLocalizations`, with a getter or a method for every
+  key, from the `.arb` files (`l10n.yaml`; `flutter gen-l10n`, which every build runs). The
+  names of the app's own kinds of things (sortings, the glass qualities, the built-in
+  categories) are in `lib/l10n/labels.dart`. A built-in category is saved with its English
+  name and shown in the phone's language for as long as it has not been renamed.
+- `test/l10n_test.dart` checks that every key is used, and that the code holds no text of
+  its own.
+
 ## Backup
 
 **⋯ › Settings › Backup** saves and restores what you have set up.
@@ -312,6 +340,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/store.dart` | All state: categories, folders, sort modes, custom order, hidden apps. Saved to one JSON file |
 | `lib/ui/drawer_page.dart` | The App page: top bar, category pager, category bar, search |
 | `lib/ui/tiles.dart` | Icons, folder icons, draggable tiles, the grid |
+| `lib/l10n/` | The app's text: `app_en.arb` (and translations beside it), `l10n.dart` (`tr`, the text in the language in use) and `labels.dart` (what the app's own kinds of things are called). `app_localizations*.dart` are generated |
 | `lib/ui/covering.dart` | Tells the App page while a sheet, menu or page moves over it, so it draws as one picture meanwhile |
 | `lib/ui/folder_view.dart` | An open folder |
 | `lib/appearance.dart` | The appearance settings, the app's tint (`Accent`) and themes, and the colours of text and of what is on glass |

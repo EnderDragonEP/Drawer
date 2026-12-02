@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../l10n/labels.dart';
 import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
@@ -905,7 +906,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   Widget _titleBar([String? categoryId]) {
     final letter = store.searchByIndex ? _letter : null;
     final page = categoryId ?? _current;
-    final title = letter ?? store.category(page ?? '')?.label ?? '';
+    final title = letter ?? store.category(page ?? '')?.name ?? '';
     // The title is straight on the wallpaper: coloured for the wallpaper behind it.
     final heading = Builder(
       builder: (context) => Text(
@@ -958,7 +959,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           const SizedBox(width: 8),
           Builder(
             builder: (context) => RoundGlassButton(
-              semanticLabel: letter != null ? 'Close search' : 'Search',
+              semanticLabel: letter != null ? tr.closeSearch : tr.search,
               icon: Icon(
                 letter != null ? CupertinoIcons.xmark : CupertinoIcons.search,
                 color: Palette.onGlass(context).text,
@@ -969,7 +970,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           const SizedBox(width: 8),
           Builder(
             builder: (context) => RoundGlassButton(
-              semanticLabel: 'Menu',
+              semanticLabel: tr.menu,
               icon: Icon(CupertinoIcons.ellipsis, color: Palette.onGlass(context).text),
               onPressed: () =>
                   showDrawerMenu(this.context, store, currentCategory: page, openCategory: _openCategory),
@@ -1003,7 +1004,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       title: _titleBar(),
       empty: (context) => Padding(
         padding: const EdgeInsets.all(32),
-        child: Text('No apps', style: TextStyle(color: Palette.onWallpaper(context).dim)),
+        child: Text(tr.noApps, style: TextStyle(color: Palette.onWallpaper(context).dim)),
       ),
       count: apps.length,
       tileBuilder: (context, i, width) => ItemTile(
@@ -1042,7 +1043,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         alignment: Alignment.bottomCenter,
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('No apps found', style: TextStyle(color: palette.dim)),
+          child: Text(tr.noAppsFound, style: TextStyle(color: palette.dim)),
         ),
       );
     }
@@ -1063,7 +1064,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   }
 }
 
-/// "Search apps by index": the strip of index letters beside the grid. Touching or sliding
+/// tr.searchByIndex: the strip of index letters beside the grid. Touching or sliding
 /// along it picks a letter; a bubble shows it under the finger.
 class _IndexStrip extends StatefulWidget {
   const _IndexStrip({
@@ -1225,11 +1226,10 @@ class _CategoryGrid extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('This category is empty', style: TextStyle(color: palette.text, fontSize: 18)),
+              Text(tr.emptyCategoryTitle, style: TextStyle(color: palette.text, fontSize: 18)),
               const SizedBox(height: 8),
               Text(
-                "Drag icons from other categories onto this category's icon to fill it. "
-                "If you don't need it anymore, you can safely remove it.",
+                tr.emptyCategoryBody,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: palette.dim),
               ),
@@ -1345,7 +1345,7 @@ class _CategoryBar extends StatelessWidget {
                 for (final c in categories)
                   GlassTab(
                     icon: TabFace(category: c, width: slot - 8, label: labels, labelSize: labelSize),
-                    semanticLabel: c.label,
+                    semanticLabel: c.name,
                   ),
               ],
               selectedIndex: open,

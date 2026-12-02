@@ -196,7 +196,7 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(pick, PICK_PICTURE)
         } catch (e: Exception) {
             pendingPicture = null
-            result.error("failed", "There is no file picker on this phone.", null)
+            result.error("failed", getString(R.string.no_file_picker), null)
         }
     }
 
@@ -229,7 +229,7 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(create, SAVE_TEXT)
         } catch (e: Exception) {
             pendingSave = null
-            result.error("failed", "There is no file picker on this phone.", null)
+            result.error("failed", getString(R.string.no_file_picker), null)
         }
     }
 
@@ -244,7 +244,7 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(pick, PICK_TEXT)
         } catch (e: Exception) {
             pendingText = null
-            result.error("failed", "There is no file picker on this phone.", null)
+            result.error("failed", getString(R.string.no_file_picker), null)
         }
     }
 
@@ -257,7 +257,7 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(pick, PICK_BACKUP)
         } catch (e: Exception) {
             pendingBackup = null
-            result.error("failed", "There is no file picker on this phone.", null)
+            result.error("failed", getString(R.string.no_file_picker), null)
         }
     }
 
@@ -320,7 +320,7 @@ class MainActivity : FlutterActivity() {
                 background(result) {
                     // A backup is some kilobytes: a file far bigger than that is not one.
                     val bytes = contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(MAX_TEXT + 1) }
-                    if (bytes.size > MAX_TEXT) throw IllegalArgumentException("That file is too big to be a backup.")
+                    if (bytes.size > MAX_TEXT) throw IllegalArgumentException(getString(R.string.file_too_big))
                     String(bytes)
                 }
             }

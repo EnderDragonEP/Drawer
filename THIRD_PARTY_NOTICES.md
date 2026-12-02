@@ -15,14 +15,17 @@ Drawer is built on the open-source components below. The released APK contains a
 
 ## Supporting packages
 
-Dart packages that Flutter itself depends on:
+Dart packages that Flutter itself, and its support for other languages (`flutter_localizations`, a part of Flutter), depend on:
 
 | Package | Version | License | Source |
 | --- | --- | --- | --- |
 | characters | 1.4.1 | BSD-3-Clause | <https://github.com/dart-lang/core/tree/main/pkgs/characters> |
+| clock | 1.1.3 | Apache-2.0 | <https://github.com/dart-lang/tools/tree/main/pkgs/clock> |
 | collection | 1.19.1 | BSD-3-Clause | <https://github.com/dart-lang/core/tree/main/pkgs/collection> |
+| intl | 0.20.3 | BSD-3-Clause | <https://github.com/dart-lang/i18n/tree/main/pkgs/intl> |
 | material_color_utilities | 0.13.0 | Apache-2.0 | <https://github.com/material-foundation/material-color-utilities/tree/main/dart> |
 | meta | 1.18.3 | BSD-3-Clause | <https://github.com/dart-lang/sdk/tree/main/pkg/meta> |
+| path | 1.9.1 | BSD-3-Clause | <https://github.com/dart-lang/core/tree/main/pkgs/path> |
 | vector_math | 2.4.0 | BSD-3-Clause | <https://github.com/flutter/core-packages/tree/main/packages/vector_math> |
 
 Android libraries that Flutter's Android embedding brings in:

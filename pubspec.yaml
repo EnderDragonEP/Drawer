@@ -8,10 +8,15 @@ environment:
 
 # No plugins: the Android side is a few Kotlin files. The Liquid Glass is
 # liquid_glass_widgets' (itself pure Dart and shaders, with no dependencies of its own).
+# flutter_localizations and intl are Flutter's own, for the app's text in other languages
+# (see l10n.yaml).
 dependencies:
   cupertino_icons: ^2.0.0
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
   liquid_glass_widgets: ^1.24.0
 
 dev_dependencies:
@@ -24,4 +29,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
+  # Makes lib/l10n/app_localizations*.dart from the .arb files beside them (see l10n.yaml).
+  generate: true
   uses-material-design: true

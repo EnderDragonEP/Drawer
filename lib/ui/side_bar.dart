@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../l10n/labels.dart';
 import '../appearance.dart';
 import '../categories.dart';
 import '../native.dart';
@@ -478,7 +479,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
                   child: Semantics(
                     button: true,
                     selected: c.id == widget.current && widget.letter == null,
-                    label: c.label,
+                    label: c.name,
                     onTap: () => widget.onOpen(c.id),
                     child: CategorySlot(store: store, category: c, menu: false),
                   ),
@@ -816,7 +817,7 @@ class TabFace extends StatelessWidget {
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: max(1.0, width)),
             child: Text(
-              category.label,
+              category.name,
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,

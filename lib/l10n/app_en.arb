@@ -1,0 +1,421 @@
+{
+  "@@locale": "en",
+  "appName": "Drawer",
+  "cancel": "Cancel",
+  "ok": "OK",
+  "yes": "Yes",
+  "no": "No",
+  "back": "Back",
+  "search": "Search",
+  "closeSearch": "Close search",
+  "menu": "Menu",
+  "clear": "Clear",
+  "copy": "Copy",
+  "rename": "Rename",
+  "remove": "Remove",
+  "capture": "Capture",
+  "notNow": "Not now",
+  "settings": "Settings",
+  "add": "Add",
+  "@add": {
+    "description": "A menu row that opens the choices of what to add (a folder, a category)."
+  },
+  "searchApps": "Search apps",
+  "noApps": "No apps",
+  "noAppsFound": "No apps found",
+  "emptyCategoryTitle": "This category is empty",
+  "emptyCategoryBody": "Drag icons from other categories onto this category's icon to fill it. If you don't need it anymore, you can safely remove it.",
+  "quickMenu": "Quick menu",
+  "closeMenu": "Close menu",
+  "categoryBar": "Category bar",
+  "category": "Category",
+  "@category": {
+    "description": "In the Add menu: adds a category."
+  },
+  "folder": "Folder",
+  "@folder": {
+    "description": "In the Add menu: adds a folder. Also the name a folder has until it is given one."
+  },
+  "newCategoryName": "New",
+  "@newCategoryName": {
+    "description": "The name a new category has when none was typed."
+  },
+  "closeFolder": "Close folder",
+  "folderName": "Folder name",
+  "addApps": "Add apps",
+  "emptyFolderTitle": "This folder is empty",
+  "emptyFolderBody": "Tap the \"+\" button to start adding icons here",
+  "addToFolderNamed": "Add to {name}",
+  "@addToFolderNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newFolder": "New folder",
+  "addToFolder": "Add to folder",
+  "removeFromFolder": "Remove from folder",
+  "removeFolderKeepApps": "Remove folder (keep apps)",
+  "appCount": "{count, plural, =1{1 app} other{{count} apps}}",
+  "@appCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appInfo": "App info",
+  "moveToCategory": "Move to category",
+  "hide": "Hide",
+  "uninstall": "Uninstall",
+  "appHidden": "{name} is hidden. Menu › Hidden apps brings it back.",
+  "@appHidden": {
+    "description": "{name} is an app. \"Menu › Hidden apps\" is the path to the list of hidden apps.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "versionLabel": "Version {version}",
+  "@versionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryName": "Category name",
+  "changeIcon": "Change icon",
+  "icon": "Icon",
+  "moveTo": "Move to",
+  "removeCategory": "Remove \"{name}\" category",
+  "@removeCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeCategoryQuestion": "Remove \"{name}\" category?",
+  "@removeCategoryQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotRemoveLastCategory": "You cannot remove the last category.",
+  "moveItemsTo": "{count, plural, =1{Move its 1 item to} other{Move its {count} items to}}",
+  "@moveItemsTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@itemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addCategory": "Add category",
+  "customCategory": "Custom category",
+  "suggested": "Suggested",
+  "newCategory": "New category",
+  "editCategories": "Edit categories",
+  "organizeTitle": "Do you want to automatically organize apps into the new category?",
+  "organizeBody": "{apps} would move to \"{category}\".",
+  "@organizeBody": {
+    "description": "{apps} is a list of app names, {category} the new category.",
+    "placeholders": {
+      "apps": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "listAndMore": "{shown} and {count} more",
+  "@listAndMore": {
+    "description": "{shown} is a list of names, {count} how many more there are.",
+    "placeholders": {
+      "shown": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addFolder": "Add folder",
+  "sorting": "Sorting",
+  "reorderApps": "Reorder apps",
+  "reorderQuestion": "Reorder apps?",
+  "reorderBody": "Every app outside a folder is sorted into a category again. Apps you moved by hand go back to where auto sorting puts them.",
+  "reorder": "Reorder",
+  "reorderDone": "Done! Your apps are now sorted into categories.",
+  "hiddenApps": "Hidden apps",
+  "noHiddenTitle": "You didn't hide any icon yet",
+  "noHiddenBody": "To hide an icon, long press it, then select \"Hide\".",
+  "makeVisible": "Make visible",
+  "addCount": "Add {count}",
+  "@addCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customOrderTitle": "Do you want to use a custom order for your icons?",
+  "customOrderBody": "Sorting changes from \"{from}\" to \"{to}\": icons stay where you drag them.",
+  "@customOrderBody": {
+    "description": "{from} and {to} are names of sortings, such as \"By name\" and \"Custom\".",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "sortByName": "By name",
+  "sortByInstallTime": "By install time",
+  "sortByUsage": "By usage",
+  "sortByIconColor": "By icon color",
+  "sortCustom": "Custom",
+  "@sortCustom": {
+    "description": "The sorting in which icons stay where the user drags them."
+  },
+  "sortName": "Name",
+  "@sortName": {
+    "description": "A short label on a button: sort by name."
+  },
+  "sortInstallTime": "Install time",
+  "@sortInstallTime": {
+    "description": "A short label on a button: sort by install time."
+  },
+  "sortUsage": "Usage",
+  "@sortUsage": {
+    "description": "A short label on a button: sort by how often apps are opened."
+  },
+  "sortIconColor": "Icon color",
+  "@sortIconColor": {
+    "description": "A short label on a button: sort by the colour of the icons."
+  },
+  "left": "Left",
+  "@left": {
+    "description": "Where the category bar is."
+  },
+  "bottom": "Bottom",
+  "@bottom": {
+    "description": "Where the category bar is."
+  },
+  "right": "Right",
+  "@right": {
+    "description": "Where the category bar is."
+  },
+  "appearance": "Appearance",
+  "iconPack": "Icon pack",
+  "systemIcons": "System icons",
+  "layout": "Layout",
+  "columns": "Columns",
+  "categoryBarPosition": "Category bar position",
+  "stackFromBottom": "Stack apps from bottom",
+  "stackFromBottomDescription": "The first apps are in the bottom row, and the rows fill upwards",
+  "moveIconsDown": "Move icons down",
+  "moveIconsDownDescription": "Brings the icons closer to your thumb to reach them more easily",
+  "iconLabels": "Icon labels",
+  "iconLabelsDescription": "Show each app's name under its icon",
+  "categoriesLabel": "Categories label",
+  "categoriesLabelDescription": "Show the category's name under its icon",
+  "gestures": "Gestures",
+  "searchByIndex": "Search apps by index",
+  "searchByIndexDescription": "Find apps by their first letter on the A to Z strip. With the category bar at a side, pull the strip out of the bar",
+  "gestureSupport": "Gesture support",
+  "gestureSupportDescription": "Pull the drawer down to close it",
+  "system": "System",
+  "hideFromRecents": "Hide from Recents",
+  "hideFromRecentsDescription": "Drawer is not on Android's Recents screen once you leave it",
+  "backup": "Backup",
+  "backupFooter": "A backup holds your categories, folders, hidden apps and settings.",
+  "exportBackup": "Export backup",
+  "importBackup": "Import backup",
+  "importFromSmartLauncher": "Import from Smart Launcher",
+  "about": "About",
+  "githubRepository": "GitHub repository",
+  "thirdPartyNotices": "Third-party notices",
+  "aboutVersion": "Drawer {version}",
+  "@aboutVersion": {
+    "description": "Under the About section: the app and its version.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "noAppOpensLink": "No app on this phone opens the link.",
+  "light": "Light",
+  "@light": {
+    "description": "The light appearance."
+  },
+  "dark": "Dark",
+  "@dark": {
+    "description": "The dark appearance."
+  },
+  "automatic": "Automatic",
+  "@automatic": {
+    "description": "The appearance follows the phone: light or dark."
+  },
+  "automaticDescription": "Light or dark as the rest of your phone",
+  "materialYou": "Material You",
+  "materialYouDescription": "Your phone's colours, from its wallpaper, instead of blue",
+  "liquidGlass": "Liquid Glass",
+  "liquidGlassFooter": "Clear is more transparent and tinted increases opacity, adding contrast to content and controls.",
+  "glassOpacity": "Glass opacity, from clear to tinted",
+  "wallpaper": "Wallpaper",
+  "wallpaperFooter": "The glass bends and blurs a picture of your wallpaper: Android does not let apps see the wallpaper itself. To capture it, as Smart Launcher does, Drawer hides everything, Android asks to capture the screen, and one picture of the bare wallpaper is kept.",
+  "wallpaperPicture": "Wallpaper picture",
+  "wallpaperPictureNone": "Capture your wallpaper, so the glass can show it",
+  "wallpaperPictureAgain": "Capture it again when you change your wallpaper",
+  "removePicture": "Remove picture",
+  "chooseAPictureInstead": "Choose a picture instead",
+  "chooseAPictureDescription": "A screenshot of your home screen, or your wallpaper image",
+  "chooseAPicture": "Choose a picture",
+  "blur": "Blur",
+  "blurDescription": "A blurred picture of your wallpaper behind the drawer",
+  "darkDimsWallpaper": "Dark Appearance Dims Wallpaper",
+  "askWhenWallpaperChanges": "Ask when the wallpaper changes",
+  "askWhenWallpaperChangesDescription": "Offer to capture the new wallpaper whenever a change is detected",
+  "glassQuality": "Glass quality",
+  "glassQualityFooter": "Best bends the wallpaper at the edges of the glass, as a lens. Balanced does not. Fast also leaves what is behind menus and sheets unblurred, for slower phones.",
+  "best": "Best",
+  "@best": {
+    "description": "A glass quality: the richest."
+  },
+  "balanced": "Balanced",
+  "@balanced": {
+    "description": "A glass quality: the middle one."
+  },
+  "fast": "Fast",
+  "@fast": {
+    "description": "A glass quality: the simplest."
+  },
+  "wallpaperCaptured": "Wallpaper captured",
+  "wallpaperCaptureFailed": "Couldn’t capture the wallpaper. Try again.",
+  "pictureFailed": "Could not use that picture.",
+  "setUpWallpaperTitle": "Set up your wallpaper",
+  "setUpWallpaperBody": "The glass bends and blurs a picture of your wallpaper, as Android does not let apps see the wallpaper itself. To capture it, Drawer hides everything, Android asks to capture the screen, and one picture of the bare wallpaper is kept. You can also do this later, in Settings › Appearance.",
+  "wallpaperChangedTitle": "Your wallpaper changed",
+  "wallpaperChangedBody": "Capture the new one, so the glass shows it?",
+  "dontAskAgain": "Don't ask again",
+  "noIconPacks": "No icon packs are installed. Icon packs from the Play Store work here.",
+  "iconPackStyles": "Styles each icon (Icon Pack Studio)",
+  "backupSaved": "Backup saved",
+  "backupSaveFailed": "Could not save the backup.",
+  "importBackupQuestion": "Import a backup?",
+  "importBackupBody": "Its categories, folders, hidden apps and settings replace the ones here.",
+  "pickBackup": "Pick backup",
+  "backupImported": "Backup imported",
+  "backupReadFailed": "Could not read the backup.",
+  "notADrawerBackup": "That file is not a Drawer backup.",
+  "backupNewer": "That backup was made by a newer Drawer. Update Drawer to import it.",
+  "slImportQuestion": "Import from Smart Launcher?",
+  "slImportBody": "Pick a Smart Launcher backup (.slbk). Its categories, folders, icon order and hidden apps replace the ones here.",
+  "@slImportBody": {
+    "description": "Smart Launcher is another app; .slbk is the file type of its backups."
+  },
+  "slImportedTitle": "Imported from Smart Launcher",
+  "slSummary": "{categories} categories, {folders} folders and {apps} apps, in Smart Launcher's order. Sorting is now Custom.",
+  "@slSummary": {
+    "placeholders": {
+      "categories": {
+        "type": "int"
+      },
+      "folders": {
+        "type": "int"
+      },
+      "apps": {
+        "type": "int"
+      }
+    }
+  },
+  "slSummaryHidden": "{categories} categories, {folders} folders and {apps} apps ({hidden} hidden), in Smart Launcher's order. Sorting is now Custom.",
+  "@slSummaryHidden": {
+    "placeholders": {
+      "categories": {
+        "type": "int"
+      },
+      "folders": {
+        "type": "int"
+      },
+      "apps": {
+        "type": "int"
+      },
+      "hidden": {
+        "type": "int"
+      }
+    }
+  },
+  "slOtherProfile": "From a profile Drawer cannot see: {list}. They keep their place, in case it comes back.",
+  "@slOtherProfile": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "slShortcuts": "Not shown: {count} shortcuts ({list}). Drawer has no shortcuts yet.",
+  "@slShortcuts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "slNotInstalled": "Not installed here (or archived): {list}. They keep their place, in case you install them again.",
+  "@slNotInstalled": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "slNoCategories": "The backup has no App page categories.",
+  "crashTitle": "Drawer stopped last time",
+  "crashCopied": "Copied the crash report",
+  "categoryPhone": "Communication",
+  "categorySocial": "Social",
+  "categoryInternet": "Internet",
+  "categoryMedia": "Media",
+  "categoryCamera": "Photography",
+  "categoryMusic": "Music",
+  "categoryGames": "Games",
+  "categoryEntertain": "Entertainment",
+  "categoryReading": "News & Reading",
+  "categoryProductivity": "Productivity",
+  "categoryBusiness": "Business",
+  "categoryEducation": "Education",
+  "categoryFinance": "Finance",
+  "categoryShopping": "Shopping",
+  "categoryLifestyle": "Lifestyle",
+  "categoryTravel": "Travel",
+  "categoryNavigation": "Navigation",
+  "categoryFitness": "Fitness",
+  "categoryMedical": "Health",
+  "categorySport": "Sport",
+  "categoryWeather": "Weather",
+  "categoryWearable": "Wearables",
+  "categoryTheming": "Personalization",
+  "categoryUtility": "Utilities",
+  "categorySettings": "Settings"
+}

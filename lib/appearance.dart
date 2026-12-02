@@ -5,12 +5,9 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 
 /// Light, dark, or following the system, as iOS's Appearance setting.
 enum AppearanceMode {
-  light('Light'),
-  dark('Dark'),
-  automatic('Automatic');
-
-  const AppearanceMode(this.label);
-  final String label;
+  light,
+  dark,
+  automatic;
 
   ThemeMode get themeMode => switch (this) {
     AppearanceMode.light => ThemeMode.light,
@@ -33,12 +30,11 @@ Color tintBetween(double tint, Color clear, Color regular, Color tinted) => tint
 /// lighter glass, a blur under one small shader (standard); Fast is a blur under a tint, with
 /// no shader at all (minimal).
 enum GlassLevel {
-  best('Best', GlassQuality.premium),
-  balanced('Balanced', GlassQuality.standard),
-  fast('Fast', GlassQuality.minimal);
+  best(GlassQuality.premium),
+  balanced(GlassQuality.standard),
+  fast(GlassQuality.minimal);
 
-  const GlassLevel(this.label, this.quality);
-  final String label;
+  const GlassLevel(this.quality);
   final GlassQuality quality;
 }
 

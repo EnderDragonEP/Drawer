@@ -6,38 +6,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'categories.dart';
+import 'l10n/l10n.dart';
 import 'appearance.dart';
 import 'native.dart';
 
-enum SortMode {
-  name('By name'),
-  install('By install time'),
-  usage('By usage'),
-  color('By icon color'),
-  custom('Custom');
-
-  const SortMode(this.label);
-  final String label;
-
-  /// For a chip: the label without "By".
-  String get short => switch (this) {
-    SortMode.name => 'Name',
-    SortMode.install => 'Install time',
-    SortMode.usage => 'Usage',
-    SortMode.color => 'Icon color',
-    SortMode.custom => 'Custom',
-  };
-}
+/// How a category's icons are sorted. (What each is called is in `l10n/labels.dart`.)
+enum SortMode { name, install, usage, color, custom }
 
 /// Where the category bar is.
-enum BarPosition {
-  left('Left'),
-  bottom('Bottom'),
-  right('Right');
-
-  const BarPosition(this.label);
-  final String label;
-}
+enum BarPosition { left, bottom, right }
 
 class Category {
   Category({required this.id, required this.label, required this.icon});
@@ -63,7 +40,7 @@ class Folder {
   String get key => 'folder:$id';
 
   /// The name to show where a blank one would not do (menus, the open folder).
-  String get title => name.isEmpty ? 'Folder' : name;
+  String get title => name.isEmpty ? tr.folder : name;
 
   Map<String, Object?> toJson() => {'id': id, 'name': name, 'category': category, 'apps': apps};
   factory Folder.fromJson(Map<String, Object?> j) => Folder(
@@ -878,12 +855,12 @@ class DrawerStore extends ChangeNotifier {
 
   // ---- Folders ----
 
-  Folder createFolder(String categoryId, {String name = 'Folder', List<String> apps = const []}) {
+  Folder createFolder(String categoryId, {String? name, List<String> apps = const []}) {
     var n = 1;
     while (folders.containsKey('f$n')) {
       n++;
     }
-    final folder = Folder(id: 'f$n', name: name, category: categoryId);
+    final folder = Folder(id: 'f$n', name: name ?? tr.folder, category: categoryId);
     folders[folder.id] = folder;
     if (sort == SortMode.custom) {
       final keys = order[categoryId] ??= [for (final i in items(categoryId)) i.key];
@@ -980,7 +957,11 @@ class DrawerStore extends ChangeNotifier {
       while (category('custom$n') != null) {
         n++;
       }
-      c = Category(id: 'custom$n', label: (label ?? '').trim().isEmpty ? 'New' : label!.trim(), icon: icon);
+      c = Category(
+        id: 'custom$n',
+        label: (label ?? '').trim().isEmpty ? tr.newCategoryName : label!.trim(),
+        icon: icon,
+      );
       categories.add(c);
     }
     _changed();

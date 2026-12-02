@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drawer/appearance.dart';
+import 'package:drawer/l10n/labels.dart';
 import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
@@ -1825,7 +1826,7 @@ void main() {
 
     await tester.longPress(find.text('Chats'));
     await tester.pumpAndSettle();
-    expect(find.text('1 apps'), findsOneWidget);
+    expect(find.text('1 app'), findsOneWidget);
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     expect(find.byType(GlassDialog), findsOneWidget);

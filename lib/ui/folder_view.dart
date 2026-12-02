@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/labels.dart';
 import '../appearance.dart';
 import '../store.dart';
 import 'glass.dart';
@@ -26,7 +27,7 @@ Future<void> openFolder(BuildContext context, DrawerStore store, String folderId
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Close folder',
+    barrierLabel: tr.closeFolder,
     barrierColor: Palette.of(context).dimBehindGlass(regular: Colors.black38),
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (_, _, _) => OnGlass(
@@ -95,7 +96,7 @@ class FolderView extends StatelessWidget {
                                     onTap: () async {
                                       final name = await textPrompt(
                                         context,
-                                        title: 'Folder name',
+                                        title: tr.folderName,
                                         initial: folder.name,
                                       );
                                       if (name != null) store.renameFolder(folder.id, name);
@@ -118,7 +119,7 @@ class FolderView extends StatelessWidget {
                               ),
                               // Plain, not a glass button: no glass inside glass.
                               IconButton(
-                                tooltip: 'Add apps',
+                                tooltip: tr.addApps,
                                 color: palette.accent,
                                 icon: const Icon(CupertinoIcons.plus),
                                 onPressed: () => _addApps(context, folder),
@@ -131,12 +132,12 @@ class FolderView extends StatelessWidget {
                               child: Column(
                                 children: [
                                   Text(
-                                    'This folder is empty',
+                                    tr.emptyFolderTitle,
                                     style: TextStyle(color: palette.text, fontSize: 16),
                                   ),
                                   SizedBox(height: 6),
                                   Text(
-                                    'Tap the "+" button to start adding icons here',
+                                    tr.emptyFolderBody,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(color: palette.dim),
                                   ),
@@ -177,7 +178,7 @@ class FolderView extends StatelessWidget {
     final picked = await pickApps(
       context,
       store,
-      title: 'Add to ${folder.title}',
+      title: tr.addToFolderNamed(folder.title),
       exclude: folder.apps.toSet(),
     );
     for (final c in picked) {

@@ -102,7 +102,7 @@ class WallpaperCaptureActivity : Activity() {
         try {
             startActivityForResult(ask, ASK)
         } catch (e: Exception) {
-            finishWith(null, "This phone cannot capture its screen.")
+            finishWith(null, getString(R.string.capture_unsupported))
         }
     }
 
@@ -121,7 +121,7 @@ class WallpaperCaptureActivity : Activity() {
                 runOnUiThread { finishWith(picture, error) }
             }
         } catch (e: Exception) {
-            finishWith(null, WallpaperCaptureService.failed(e))
+            finishWith(null, WallpaperCaptureService.failed(this, e))
         }
     }
 
@@ -193,7 +193,7 @@ class WallpaperCaptureService : Service() {
             val amount = intent?.getIntExtra(WallpaperCaptureActivity.EXTRA_AMOUNT, 50) ?: 50
             val size = intent?.getIntArrayExtra(EXTRA_SIZE)
             if (done == null || data == null || size == null || size.size < 3) {
-                done?.invoke(null, FAILED)
+                done?.invoke(null, failed(this@WallpaperCaptureService))
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -208,7 +208,7 @@ class WallpaperCaptureService : Service() {
                 }
             }
         } catch (e: Throwable) {
-            done?.invoke(null, failed(e))
+            done?.invoke(null, failed(this@WallpaperCaptureService, e))
             stopSelf()
         }
         return START_NOT_STICKY
@@ -223,12 +223,12 @@ class WallpaperCaptureService : Service() {
     private fun goForeground() {
         val notifications = getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Wallpaper capture", NotificationManager.IMPORTANCE_MIN)
+            NotificationChannel(CHANNEL, getString(R.string.capture_channel), NotificationManager.IMPORTANCE_MIN)
         )
         val notification = Notification.Builder(this, CHANNEL)
             // The icon's one-colour layer: the status bar draws only the shape of its icons.
             .setSmallIcon(R.mipmap.ic_launcher_monochrome)
-            .setContentTitle("Capturing the wallpaper")
+            .setContentTitle(getString(R.string.capture_notification))
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -271,19 +271,19 @@ class WallpaperCaptureService : Service() {
             try {
                 step()
             } catch (e: Throwable) {
-                finish(null, failed(e))
+                finish(null, failed(this@WallpaperCaptureService, e))
             }
         }
         guarded {
             val (width, height, dpi) = size
             val started = SystemClock.uptimeMillis()
             val mediaProjection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(code, data)
-                ?: return@guarded finish(null, FAILED)
+                ?: return@guarded finish(null, failed(this@WallpaperCaptureService))
             projection = mediaProjection
             // Android 14 asks for a callback before the capture starts.
             mediaProjection.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
-                    handler.post { finish(null, FAILED) }
+                    handler.post { finish(null, failed(this@WallpaperCaptureService)) }
                 }
             }, handler)
             val frames = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
@@ -309,7 +309,7 @@ class WallpaperCaptureService : Service() {
                     val frame = last
                     if (frame == null) {
                         if (SystemClock.uptimeMillis() - started < TIMEOUT) handler.postDelayed(::take, 100)
-                        else finish(null, FAILED)
+                        else finish(null, failed(this@WallpaperCaptureService))
                         return@guarded
                     }
                     val picture = bitmapOf(frame)
@@ -358,10 +358,13 @@ class WallpaperCaptureService : Service() {
         private const val EXTRA_SIZE = "size"
         private const val SETTLE = 700L
         private const val TIMEOUT = 4000L
-        const val FAILED = "Couldn’t capture the wallpaper. Try again."
+        /** What is said when the capture fails. */
+        fun failed(context: Context): String = context.getString(R.string.capture_failed)
 
-        /** [FAILED], with what went wrong, to tell when it keeps failing. */
-        fun failed(e: Throwable) = "$FAILED (${e.javaClass.simpleName}: ${e.message})"
+        /** That, with what went wrong, to tell when it keeps failing. */
+        fun failed(context: Context, e: Throwable): String = context.getString(
+            R.string.capture_failed_because, failed(context), e.javaClass.simpleName, e.message ?: ""
+        )
 
         private var pending: ((Map<String, Any?>?, String?) -> Unit)? = null
 

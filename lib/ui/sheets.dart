@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../l10n/labels.dart';
 import '../appearance.dart';
 import '../categories.dart';
 import '../native.dart';
@@ -356,14 +357,14 @@ class SearchField extends StatelessWidget {
     return GlassSearchBar(
       controller: controller,
       autofocus: autofocus,
-      placeholder: 'Search apps',
+      placeholder: tr.searchApps,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       onCancel: onCancel,
       showsCancelButton: onCancel != null,
       cancelButtonAlwaysVisible: true,
-      cancelButtonSemanticLabel: 'Cancel',
-      clearButtonSemanticLabel: 'Clear',
+      cancelButtonSemanticLabel: tr.cancel,
+      clearButtonSemanticLabel: tr.clear,
       height: glass ? 44 : 40,
       textStyle: TextStyle(fontSize: 17, color: ink.text),
       placeholderStyle: TextStyle(fontSize: 17, color: ink.dim),
@@ -385,7 +386,7 @@ Future<void> showLastCrash(BuildContext context, String report) {
   final shown = lines.take(14).join('\n') + (lines.length > 14 ? '\n…' : '');
   return showGlassDialog<void>(
     root,
-    title: 'Drawer stopped last time',
+    title: tr.crashTitle,
     content: ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.45),
       child: SingleChildScrollView(
@@ -393,14 +394,14 @@ Future<void> showLastCrash(BuildContext context, String report) {
       ),
     ),
     actions: [
-      GlassDialogAction(label: 'OK', onPressed: () => Navigator.pop(root)),
+      GlassDialogAction(label: tr.ok, onPressed: () => Navigator.pop(root)),
       GlassDialogAction(
-        label: 'Copy',
+        label: tr.copy,
         isPrimary: true,
         onPressed: () {
           Clipboard.setData(ClipboardData(text: report));
           Navigator.pop(root);
-          toast(root, 'Copied the crash report', type: GlassToastType.success);
+          toast(root, tr.crashCopied, type: GlassToastType.success);
         },
       ),
     ],
@@ -427,8 +428,8 @@ Future<String?> textPrompt(BuildContext context, {required String title, String 
       ),
     ),
     actions: [
-      GlassDialogAction(label: 'Cancel', onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(label: 'OK', isPrimary: true, onPressed: () => Navigator.pop(root, controller.text)),
+      GlassDialogAction(label: tr.cancel, onPressed: () => Navigator.pop(root)),
+      GlassDialogAction(label: tr.ok, isPrimary: true, onPressed: () => Navigator.pop(root, controller.text)),
     ],
   );
 }
@@ -437,8 +438,8 @@ Future<bool> confirm(
   BuildContext context,
   String title, {
   String? body,
-  String yes = 'Yes',
-  String no = 'No',
+  String? yes,
+  String? no,
   bool destructive = false,
 }) async {
   final root = _stable(context);
@@ -448,9 +449,9 @@ Future<bool> confirm(
     message: body,
     dismissible: true,
     actions: [
-      GlassDialogAction(label: no, onPressed: () => Navigator.pop(root, false)),
+      GlassDialogAction(label: no ?? tr.no, onPressed: () => Navigator.pop(root, false)),
       GlassDialogAction(
-        label: yes,
+        label: yes ?? tr.yes,
         isPrimary: !destructive,
         isDestructive: destructive,
         onPressed: () => Navigator.pop(root, true),
@@ -470,7 +471,7 @@ Future<void> inform(BuildContext context, String title, String message) {
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.5),
       child: SingleChildScrollView(child: Text(message, textAlign: TextAlign.center)),
     ),
-    actions: [GlassDialogAction(label: 'OK', isPrimary: true, onPressed: () => Navigator.pop(root))],
+    actions: [GlassDialogAction(label: tr.ok, isPrimary: true, onPressed: () => Navigator.pop(root))],
   );
 }
 
@@ -479,29 +480,24 @@ Future<bool> confirmCustomOrder(BuildContext context, DrawerStore store) async {
   if (store.sort == SortMode.custom) return true;
   final ok = await confirm(
     context,
-    'Do you want to use a custom order for your icons?',
-    body: 'Sorting changes from "${store.sort.label}" to "Custom": icons stay where you drag them.',
+    tr.customOrderTitle,
+    body: tr.customOrderBody(store.sort.label, SortMode.custom.label),
   );
   if (ok) store.useCustomOrder();
   return ok;
 }
 
-Future<String?> pickCategory(
-  BuildContext context,
-  DrawerStore store, {
-  String? exclude,
-  String title = 'Move to',
-}) {
+Future<String?> pickCategory(BuildContext context, DrawerStore store, {String? exclude, String? title}) {
   return _sheet<String>(
     context,
-    title: title,
+    title: title ?? tr.moveTo,
     (sheet) => [
       sheetSection([
         for (final c in store.categories)
           if (c.id != exclude)
             GlassListTile(
               leading: Icon(categoryIcon(c.icon), color: Palette.of(sheet).accent),
-              title: Text(c.label),
+              title: Text(c.name),
               trailing: Text('${store.countIn(c.id)}', style: TextStyle(color: Palette.of(sheet).dim)),
               onTap: () => Navigator.pop(sheet, c.id),
             ),
@@ -569,7 +565,7 @@ class _AppPickerState extends State<_AppPicker> {
                 CupertinoButton(
                   padding: EdgeInsets.zero,
                   onPressed: () => Navigator.pop(context),
-                  child: Text('Cancel', style: TextStyle(color: palette.accent)),
+                  child: Text(tr.cancel, style: TextStyle(color: palette.accent)),
                 ),
                 Expanded(
                   child: Text(
@@ -584,7 +580,7 @@ class _AppPickerState extends State<_AppPicker> {
                   padding: EdgeInsets.zero,
                   onPressed: () => Navigator.pop(context, _picked.toList()),
                   child: Text(
-                    'Add ${_picked.length}',
+                    tr.addCount(_picked.length),
                     style: TextStyle(color: palette.accent, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -597,7 +593,7 @@ class _AppPickerState extends State<_AppPicker> {
             Expanded(
               child: shown.isEmpty
                   ? Center(
-                      child: Text('No apps found', style: TextStyle(color: palette.dim)),
+                      child: Text(tr.noAppsFound, style: TextStyle(color: palette.dim)),
                     )
                   : ListView.builder(
                       controller: ScrollControllerProvider.of(context)?.controller,
@@ -609,7 +605,7 @@ class _AppPickerState extends State<_AppPicker> {
                         final on = _picked.contains(a.component);
                         return _AppChoice(
                           app: a,
-                          subtitle: store.category(store.categoryOf(a.component) ?? '')?.label ?? '',
+                          subtitle: store.category(store.categoryOf(a.component) ?? '')?.name ?? '',
                           picked: on,
                           onTap: () =>
                               setState(() => on ? _picked.remove(a.component) : _picked.add(a.component)),
@@ -676,7 +672,7 @@ class _AppChoice extends StatelessWidget {
 Future<String?> pickIcon(BuildContext context) {
   return _sheet<String>(
     context,
-    title: 'Icon',
+    title: tr.icon,
     (sheet) => [
       Wrap(
         alignment: WrapAlignment.center,
@@ -740,7 +736,7 @@ Future<void> showAppMenu(
             ),
             // App details is a button in the popup's header.
             IconButton(
-              tooltip: 'App info',
+              tooltip: tr.appInfo,
               visualDensity: VisualDensity.compact,
               color: Palette.of(popup).accent,
               icon: const Icon(CupertinoIcons.info_circle, size: 24),
@@ -757,23 +753,23 @@ Future<void> showAppMenu(
         popupItem(
           popup,
           CupertinoIcons.folder_badge_plus,
-          'Add to folder',
+          tr.addToFolder,
           () => _addToFolder(root, store, app),
         )
       else
         popupItem(
           popup,
           CupertinoIcons.folder_badge_minus,
-          'Remove from folder',
+          tr.removeFromFolder,
           () => store.removeFromFolder(app.component),
         ),
-      popupItem(popup, CupertinoIcons.arrow_right_square, 'Move to category', () async {
+      popupItem(popup, CupertinoIcons.arrow_right_square, tr.moveToCategory, () async {
         final id = await pickCategory(root, store, exclude: category?.id);
         if (id != null) store.moveToCategory(app.component, id);
       }),
-      popupItem(popup, CupertinoIcons.eye_slash, 'Hide', () {
+      popupItem(popup, CupertinoIcons.eye_slash, tr.hide, () {
         store.hide(app.component);
-        toast(root, '${app.label} is hidden. Menu › Hidden apps brings it back.');
+        toast(root, tr.appHidden(app.label));
       }),
       // Uninstall last, apart.
       if (!app.system) ...[
@@ -781,7 +777,7 @@ Future<void> showAppMenu(
         popupItem(
           popup,
           CupertinoIcons.trash,
-          'Uninstall',
+          tr.uninstall,
           () => Native.uninstall(app.component),
           destructive: true,
         ),
@@ -800,12 +796,12 @@ Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) asy
       ? ''
       : await _sheet<String>(
           root,
-          title: 'Add to folder',
+          title: tr.addToFolder,
           (sheet) => [
             sheetSection([
               GlassListTile(
                 leading: Icon(CupertinoIcons.folder_badge_plus, color: Palette.of(sheet).accent),
-                title: const Text('New folder'),
+                title: Text(tr.newFolder),
                 onTap: () => Navigator.pop(sheet, ''),
               ),
               for (final f in existing)
@@ -823,9 +819,9 @@ Future<void> _addToFolder(BuildContext root, DrawerStore store, AppInfo app) asy
     return;
   }
   if (!root.mounted) return;
-  final name = await textPrompt(root, title: 'New folder', initial: 'Folder');
+  final name = await textPrompt(root, title: tr.newFolder, initial: tr.folder);
   if (name == null) return;
-  store.createFolder(categoryId, name: name.trim().isEmpty ? 'Folder' : name.trim(), apps: [app.component]);
+  store.createFolder(categoryId, name: name.trim().isEmpty ? tr.folder : name.trim(), apps: [app.component]);
 }
 
 /// A folder's long press menu: a small glass popup next to it ([anchor]).
@@ -862,7 +858,10 @@ Future<void> showFolderMenu(
                       color: Palette.of(popup).text,
                     ),
                   ),
-                  Text('${apps.length} apps', style: TextStyle(fontSize: 12, color: Palette.of(popup).dim)),
+                  Text(
+                    tr.appCount(apps.length),
+                    style: TextStyle(fontSize: 12, color: Palette.of(popup).dim),
+                  ),
                 ],
               ),
             ),
@@ -870,18 +869,18 @@ Future<void> showFolderMenu(
         ),
       ),
       popupGap(popup),
-      popupItem(popup, CupertinoIcons.pencil, 'Rename', () async {
-        final name = await textPrompt(root, title: 'Folder name', initial: folder.name);
+      popupItem(popup, CupertinoIcons.pencil, tr.rename, () async {
+        final name = await textPrompt(root, title: tr.folderName, initial: folder.name);
         if (name != null) store.renameFolder(folderId, name);
       }),
-      popupItem(popup, CupertinoIcons.arrow_right_square, 'Move to category', () async {
+      popupItem(popup, CupertinoIcons.arrow_right_square, tr.moveToCategory, () async {
         final id = await pickCategory(root, store, exclude: folder.category);
         if (id != null) store.moveToCategory(folder.key, id);
       }),
       popupItem(
         popup,
         CupertinoIcons.folder_badge_minus,
-        'Remove folder (keep apps)',
+        tr.removeFolderKeepApps,
         () => store.ungroup(folderId),
         destructive: true,
       ),
@@ -896,14 +895,14 @@ Future<void> showCategoryMenu(BuildContext context, DrawerStore store, String ca
   final c = store.category(categoryId)!;
   return _sheet(
     root,
-    title: c.label,
+    title: c.name,
     (sheet) => [
-      sheetSection(footer: '${store.countIn(c.id)} items', [
-        _action(sheet, CupertinoIcons.pencil, 'Rename', () async {
-          final name = await textPrompt(root, title: 'Category name', initial: c.label);
+      sheetSection(footer: tr.itemCount(store.countIn(c.id)), [
+        _action(sheet, CupertinoIcons.pencil, tr.rename, () async {
+          final name = await textPrompt(root, title: tr.categoryName, initial: c.name);
           if (name != null) store.renameCategory(c.id, name);
         }),
-        _action(sheet, CupertinoIcons.photo, 'Change icon', () async {
+        _action(sheet, CupertinoIcons.photo, tr.changeIcon, () async {
           final icon = await pickIcon(root);
           if (icon != null) store.setCategoryIcon(c.id, icon);
         }),
@@ -912,7 +911,7 @@ Future<void> showCategoryMenu(BuildContext context, DrawerStore store, String ca
         _action(
           sheet,
           CupertinoIcons.trash,
-          'Remove "${c.label}" category',
+          tr.removeCategory(c.name),
           () => _removeCategory(root, store, c),
           destructive: true,
         ),
@@ -923,16 +922,16 @@ Future<void> showCategoryMenu(BuildContext context, DrawerStore store, String ca
 
 Future<void> _removeCategory(BuildContext root, DrawerStore store, Category c) async {
   if (store.categories.length <= 1) {
-    toast(root, 'You cannot remove the last category.', type: GlassToastType.warning);
+    toast(root, tr.cannotRemoveLastCategory, type: GlassToastType.warning);
     return;
   }
   final count = store.countIn(c.id);
   if (count == 0) {
     if (await confirm(
       root,
-      'Remove "${c.label}" category?',
-      yes: 'Remove',
-      no: 'Cancel',
+      tr.removeCategoryQuestion(c.name),
+      yes: tr.remove,
+      no: tr.cancel,
       destructive: true,
     )) {
       store.removeCategory(c.id);
@@ -940,33 +939,33 @@ Future<void> _removeCategory(BuildContext root, DrawerStore store, Category c) a
     return;
   }
   // "Before removing this category, you need to move these apps into a different category."
-  final dest = await pickCategory(root, store, exclude: c.id, title: 'Move its $count items to');
+  final dest = await pickCategory(root, store, exclude: c.id, title: tr.moveItemsTo(count));
   if (dest != null) store.removeCategory(c.id, moveTo: dest);
 }
 
-/// "Add category": a built-in one (offering to move its apps in) or a custom one.
+/// tr.addCategory: a built-in one (offering to move its apps in) or a custom one.
 /// Returns the new category's id.
 Future<String?> addCategory(BuildContext context, DrawerStore store) async {
   final root = _stable(context);
   final missing = store.missingBuiltIns;
   final choice = await _sheet<Object>(
     root,
-    title: 'Add category',
+    title: tr.addCategory,
     (sheet) => [
       sheetSection([
         GlassListTile(
           leading: Icon(CupertinoIcons.plus_circle, color: Palette.of(sheet).accent),
-          title: const Text('Custom category'),
+          title: Text(tr.customCategory),
           trailing: GlassListTile.chevron,
           onTap: () => Navigator.pop(sheet, 'custom'),
         ),
       ]),
       if (missing.isNotEmpty)
-        sheetSection(header: 'Suggested', [
+        sheetSection(header: tr.suggested, [
           for (final d in missing)
             GlassListTile(
               leading: Icon(categoryIcon(d.icon), color: Palette.of(sheet).accent),
-              title: Text(d.label),
+              title: Text(d.name),
               onTap: () => Navigator.pop(sheet, d),
             ),
         ]),
@@ -974,7 +973,7 @@ Future<String?> addCategory(BuildContext context, DrawerStore store) async {
   );
   if (choice == null || !root.mounted) return null;
   if (choice is! CategoryDef) {
-    final name = await textPrompt(root, title: 'New category');
+    final name = await textPrompt(root, title: tr.newCategory);
     if (name == null) return null;
     final icon = root.mounted ? await pickIcon(root) : null;
     return store.addCategory(label: name, icon: icon ?? 'folder').id;
@@ -982,13 +981,9 @@ Future<String?> addCategory(BuildContext context, DrawerStore store) async {
   final c = store.addCategory(def: choice);
   final fits = store.appsBelongingTo(c.id);
   if (fits.isNotEmpty && root.mounted) {
-    final names = fits.take(6).map((a) => a.label).join(', ');
-    final more = fits.length > 6 ? ' and ${fits.length - 6} more' : '';
-    if (await confirm(
-      root,
-      'Do you want to automatically organize apps into the new category?',
-      body: '$names$more would move to "${c.label}".',
-    )) {
+    final shown = fits.take(6).map((a) => a.label).join(', ');
+    final names = fits.length > 6 ? tr.listAndMore(shown, fits.length - 6) : shown;
+    if (await confirm(root, tr.organizeTitle, body: tr.organizeBody(names, c.name))) {
       store.moveAppsTo(fits.map((a) => a.component), c.id);
     }
   }
@@ -1021,7 +1016,7 @@ Future<void> showDrawerMenu(
                 _quickAction(
                   sheet,
                   CupertinoIcons.folder_badge_plus,
-                  'Add folder',
+                  tr.addFolder,
                   currentCategory == null
                       ? null
                       : () {
@@ -1030,50 +1025,46 @@ Future<void> showDrawerMenu(
                         },
                 ),
                 const SizedBox(width: 12),
-                _quickAction(sheet, CupertinoIcons.square_grid_2x2, 'Add category', () async {
+                _quickAction(sheet, CupertinoIcons.square_grid_2x2, tr.addCategory, () async {
                   final id = await addCategory(root, store);
                   if (id != null) openCategory(id);
                 }),
               ],
             ),
             const SizedBox(height: 14),
-            _label(sheet, 'Sorting'),
+            _label(sheet, tr.sorting),
             _SortPicker(store: store),
             const SizedBox(height: 14),
             sheetSection([
-              _action(sheet, CupertinoIcons.square_list, 'Edit categories', () {
+              _action(sheet, CupertinoIcons.square_list, tr.editCategories, () {
                 Navigator.of(root)
                     .push(MaterialPageRoute<void>(builder: (_) => EditCategoriesPage(store: store)));
               }, trailing: GlassListTile.chevron),
-              _action(sheet, CupertinoIcons.wand_stars, 'Reorder apps', () async {
+              _action(sheet, CupertinoIcons.wand_stars, tr.reorderApps, () async {
                 if (await confirm(
                   root,
-                  'Reorder apps?',
-                  body: 'Every app outside a folder is sorted into a category again. Apps you moved by hand go back to where auto sorting puts them.',
-                  yes: 'Reorder',
-                  no: 'Cancel',
+                  tr.reorderQuestion,
+                  body: tr.reorderBody,
+                  yes: tr.reorder,
+                  no: tr.cancel,
                 )) {
                   store.autoSortAgain();
                   if (root.mounted) {
-                    toast(
-                      root,
-                      'Done! Your apps are now sorted into categories.',
-                      type: GlassToastType.success,
-                    );
+                    toast(root, tr.reorderDone, type: GlassToastType.success);
                   }
                 }
               }),
               _action(
                 sheet,
                 CupertinoIcons.eye_slash,
-                'Hidden apps',
+                tr.hiddenApps,
                 () => showHiddenApps(root, store),
                 trailing: Text('${store.hiddenApps.length}', style: TextStyle(color: Palette.of(sheet).dim)),
               ),
               _action(
                 sheet,
                 CupertinoIcons.gear,
-                'Settings',
+                tr.settings,
                 () => openSettings(root, store),
                 trailing: GlassListTile.chevron,
               ),
@@ -1153,7 +1144,7 @@ Widget _quickAction(BuildContext sheet, IconData icon, String label, VoidCallbac
 Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
   return _sheet(
     _stable(context),
-    title: 'Hidden apps',
+    title: tr.hiddenApps,
     (sheet) => [
       ListenableBuilder(
         listenable: store,
@@ -1168,12 +1159,12 @@ Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
                   Icon(CupertinoIcons.eye_slash, size: 40, color: palette.dim),
                   const SizedBox(height: 12),
                   Text(
-                    "You didn't hide any icon yet",
+                    tr.noHiddenTitle,
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: palette.text),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'To hide an icon, long press it, then select "Hide".',
+                    tr.noHiddenBody,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: palette.dim),
                   ),
@@ -1190,7 +1181,7 @@ Future<void> showHiddenApps(BuildContext context, DrawerStore store) {
                   padding: EdgeInsets.zero,
                   minimumSize: const Size(44, 32),
                   onPressed: () => store.unhide(a.component),
-                  child: Text('Make visible', style: TextStyle(color: palette.accent, fontSize: 15)),
+                  child: Text(tr.makeVisible, style: TextStyle(color: palette.accent, fontSize: 15)),
                 ),
               ),
           ]);
@@ -1214,9 +1205,9 @@ Future<void> exportBackup(BuildContext root, DrawerStore store) async {
       '${two(now.hour)}${two(now.minute)}${two(now.second)}.json';
   try {
     final saved = await Native.saveTextFile(name, store.exportBackup(now: now));
-    if (saved && root.mounted) toast(root, 'Backup saved', type: GlassToastType.success);
+    if (saved && root.mounted) toast(root, tr.backupSaved, type: GlassToastType.success);
   } on PlatformException catch (e) {
-    if (root.mounted) toast(root, e.message ?? 'Could not save the backup.', type: GlassToastType.error);
+    if (root.mounted) toast(root, e.message ?? tr.backupSaveFailed, type: GlassToastType.error);
   }
 }
 
@@ -1225,24 +1216,24 @@ Future<void> exportBackup(BuildContext root, DrawerStore store) async {
 Future<void> importBackup(BuildContext root, DrawerStore store) async {
   final go = await confirm(
     root,
-    'Import a backup?',
-    body: 'Its categories, folders, hidden apps and settings replace the ones here.',
-    yes: 'Pick backup',
-    no: 'Cancel',
+    tr.importBackupQuestion,
+    body: tr.importBackupBody,
+    yes: tr.pickBackup,
+    no: tr.cancel,
   );
   if (!go) return;
   try {
     final text = await Native.pickTextFile();
     if (text == null) return;
     store.importBackup(text);
-    if (root.mounted) toast(root, 'Backup imported', type: GlassToastType.success);
+    if (root.mounted) toast(root, tr.backupImported, type: GlassToastType.success);
   } on PlatformException catch (e) {
-    if (root.mounted) toast(root, e.message ?? 'Could not read the backup.', type: GlassToastType.error);
+    if (root.mounted) toast(root, e.message ?? tr.backupReadFailed, type: GlassToastType.error);
   } on BackupException catch (e) {
     if (!root.mounted) return;
     toast(root, switch (e.problem) {
-      BackupProblem.notABackup => 'That file is not a Drawer backup.',
-      BackupProblem.newer => 'That backup was made by a newer Drawer. Update Drawer to import it.',
+      BackupProblem.notABackup => tr.notADrawerBackup,
+      BackupProblem.newer => tr.backupNewer,
     }, type: GlassToastType.error);
   }
 }
@@ -1250,12 +1241,10 @@ Future<void> importBackup(BuildContext root, DrawerStore store) async {
 Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async {
   final go = await confirm(
     root,
-    'Import from Smart Launcher?',
-    body:
-        'Pick a Smart Launcher backup (.slbk). Its categories, folders, icon order and hidden apps '
-        'replace the ones here.',
-    yes: 'Pick backup',
-    no: 'Cancel',
+    tr.slImportQuestion,
+    body: tr.slImportBody,
+    yes: tr.pickBackup,
+    no: tr.cancel,
   );
   if (!go) return;
   final SmartLauncherImport result;
@@ -1264,7 +1253,7 @@ Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async
     if (backup == null) return;
     result = importSmartLauncher(store, backup);
   } on PlatformException catch (e) {
-    if (root.mounted) toast(root, e.message ?? 'Could not read the backup.', type: GlassToastType.error);
+    if (root.mounted) toast(root, e.message ?? tr.backupReadFailed, type: GlassToastType.error);
     return;
   } on FormatException catch (e) {
     if (root.mounted) toast(root, e.message, type: GlassToastType.error);
@@ -1275,25 +1264,20 @@ Future<void> importFromSmartLauncher(BuildContext root, DrawerStore store) async
   String list(List<String> labels) {
     final unique = labels.where((l) => l.isNotEmpty).toSet().toList();
     final shown = unique.take(8).join(', ');
-    return unique.length > 8 ? '$shown and ${unique.length - 8} more' : shown;
+    return unique.length > 8 ? tr.listAndMore(shown, unique.length - 8) : shown;
   }
 
   await inform(
     root,
-    'Imported from Smart Launcher',
+    tr.slImportedTitle,
     [
-      '${result.categories} categories, ${result.folders} folders and ${result.apps} apps'
-          '${result.hidden > 0 ? ' (${result.hidden} hidden)' : ''}, in Smart Launcher\'s order. '
-          'Sorting is now Custom.',
-      if (result.otherProfile.isNotEmpty)
-        'From a profile Drawer cannot see: ${list(result.otherProfile)}. They keep their '
-            'place, in case it comes back.',
+      result.hidden > 0
+          ? tr.slSummaryHidden(result.categories, result.folders, result.apps, result.hidden)
+          : tr.slSummary(result.categories, result.folders, result.apps),
+      if (result.otherProfile.isNotEmpty) tr.slOtherProfile(list(result.otherProfile)),
       if (result.shortcuts.isNotEmpty)
-        'Not shown: ${result.shortcuts.toSet().length} shortcuts (${list(result.shortcuts)}). '
-            'Drawer has no shortcuts yet.',
-      if (result.notInstalled.isNotEmpty)
-        'Not installed here (or archived): ${list(result.notInstalled)}. They keep their place, '
-            'in case you install them again.',
+        tr.slShortcuts(result.shortcuts.toSet().length, list(result.shortcuts)),
+      if (result.notInstalled.isNotEmpty) tr.slNotInstalled(list(result.notInstalled)),
     ].join('\n\n'),
   );
 }
@@ -1341,7 +1325,7 @@ class _AppVersionState extends State<_AppVersion> {
           children: [
             Text(widget.app.package, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(
-              version == null ? ' ' : 'Version $version',
+              version == null ? ' ' : tr.versionLabel(version),
               style: style,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1378,7 +1362,7 @@ class QuickMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Quick menu',
+      label: tr.quickMenu,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
@@ -1427,9 +1411,12 @@ class _QuickMenuRows extends StatefulWidget {
   State<_QuickMenuRows> createState() => _QuickMenuRowsState();
 }
 
+/// The rows of the quick menu that have more under them.
+enum _More { add, sorting, bar }
+
 class _QuickMenuRowsState extends State<_QuickMenuRows> {
   /// The row whose submenu shows, or null for the menu itself.
-  String? _open;
+  _More? _open;
 
   @override
   Widget build(BuildContext context) {
@@ -1476,39 +1463,44 @@ class _QuickMenuRowsState extends State<_QuickMenuRows> {
               run();
             },
     );
-    Widget more(String label) =>
-        row(label, icon: CupertinoIcons.chevron_forward, onTap: () => setState(() => _open = label));
+    String title(_More more) => switch (more) {
+      _More.add => tr.add,
+      _More.sorting => tr.sorting,
+      _More.bar => tr.categoryBar,
+    };
+    Widget more(_More more) =>
+        row(title(more), icon: CupertinoIcons.chevron_forward, onTap: () => setState(() => _open = more));
     IconData? check(bool on) => on ? CupertinoIcons.checkmark : null;
 
     final category = widget.currentCategory;
     final rows = switch (_open) {
       null => [
-        more('Add'),
-        more('Sorting'),
-        more('Category bar'),
+        more(_More.add),
+        more(_More.sorting),
+        more(_More.bar),
         popupGap(context),
-        action('Hidden apps', CupertinoIcons.eye_slash, () => showHiddenApps(root, store)),
-        action('Settings', CupertinoIcons.gear, () => openSettings(root, store)),
+        action(tr.hiddenApps, CupertinoIcons.eye_slash, () => showHiddenApps(root, store)),
+        action(tr.settings, CupertinoIcons.gear, () => openSettings(root, store)),
       ],
       final open => [
-        row(open, heading: true, onTap: () => setState(() => _open = null)),
+        row(title(open), heading: true, onTap: () => setState(() => _open = null)),
         popupGap(context),
         ...switch (open) {
-          'Add' => [
+          _More.add => [
             action(
-              'Folder',
+              tr.folder,
               CupertinoIcons.folder_badge_plus,
               category == null ? null : () => openFolder(root, store, store.createFolder(category).id),
             ),
-            action('Category', CupertinoIcons.square_grid_2x2, () async {
+            action(tr.category, CupertinoIcons.square_grid_2x2, () async {
               final id = await addCategory(root, store);
               if (id != null) widget.openCategory(id);
             }),
           ],
-          'Sorting' => [
+          _More.sorting => [
             for (final m in SortMode.values) action(m.label, check(store.sort == m), () => store.setSort(m)),
           ],
-          _ => [
+          _More.bar => [
             for (final p in BarPosition.values)
               action(p.label, check(store.barPosition == p), () => store.setBarPosition(p)),
           ],

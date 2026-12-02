@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/labels.dart';
 import '../appearance.dart';
 import 'glass.dart';
 
@@ -141,7 +142,7 @@ class _PopupRoute extends PopupRoute<void> {
   @override
   bool get barrierDismissible => true;
   @override
-  String? get barrierLabel => 'Close menu';
+  String? get barrierLabel => tr.closeMenu;
   @override
   Duration get transitionDuration => instant ? Duration.zero : const Duration(milliseconds: 160);
   @override

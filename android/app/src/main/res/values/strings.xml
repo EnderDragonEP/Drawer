@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The text that Android itself shows or says for Drawer: its name, the notification while
+  the wallpaper is captured, and what the Android side answers when something cannot be done.
+  The rest of the app's text is in lib/l10n/app_en.arb. A translation goes in
+  values-<language>/strings.xml, with the same names.
+-->
+<resources>
+    <string name="app_name">Drawer</string>
+
+    <!-- Android's file picker could not be opened. -->
+    <string name="no_file_picker">There is no file picker on this phone.</string>
+    <!-- A file picked as a backup is far bigger than a backup can be. -->
+    <string name="file_too_big">That file is too big to be a backup.</string>
+
+    <!-- Importing a Smart Launcher backup (another app's; .slbk files). -->
+    <string name="backup_not_opened">Could not open the file.</string>
+    <string name="not_a_smart_launcher_backup">This is not a Smart Launcher backup.</string>
+    <!-- %1$s: what could not be read, as the database says it (in English). -->
+    <string name="smart_launcher_backup_unreadable">This Smart Launcher backup is from a version Drawer cannot read (%1$s).</string>
+
+    <!-- Capturing the wallpaper: one frame of the screen with nothing but the wallpaper on it. -->
+    <string name="capture_unsupported">This phone cannot capture its screen.</string>
+    <!-- The name of the notification channel, in Android's settings for the app. -->
+    <string name="capture_channel">Wallpaper capture</string>
+    <!-- The notification shown for the moment the capture takes. -->
+    <string name="capture_notification">Capturing the wallpaper</string>
+    <string name="capture_failed">Couldn’t capture the wallpaper. Try again.</string>
+    <!-- %1$s: capture_failed. %2$s and %3$s: what went wrong, as Android says it (in English). -->
+    <string name="capture_failed_because">%1$s (%2$s: %3$s)</string>
+</resources>

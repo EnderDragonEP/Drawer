@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../l10n/labels.dart';
 import '../appearance.dart';
 import '../categories.dart';
 import '../native.dart';
@@ -88,7 +89,7 @@ class SettingsScaffold extends StatelessWidget {
                 child: Row(
                   children: [
                     PageButton(
-                      semanticLabel: 'Back',
+                      semanticLabel: tr.back,
                       icon: CupertinoIcons.chevron_back,
                       onPressed: () => Navigator.maybePop(context),
                     ),
@@ -220,12 +221,12 @@ class SettingsPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => SettingsScaffold(
-        title: 'Settings',
+        title: tr.settings,
         children: [
           section([
             _link(
               settingIcon(CupertinoIcons.circle_lefthalf_fill, CupertinoColors.systemBlue),
-              'Appearance',
+              tr.appearance,
               store.appearance.mode.label,
               () =>
                   Navigator.of(context)
@@ -233,17 +234,17 @@ class SettingsPage extends StatelessWidget {
             ),
             _link(
               settingIcon(CupertinoIcons.square_grid_2x2_fill, CupertinoColors.systemPurple),
-              'Icon pack',
-              store.iconPack == null ? 'System icons' : store.iconPackLabel ?? store.iconPack!,
+              tr.iconPack,
+              store.iconPack == null ? tr.systemIcons : store.iconPackLabel ?? store.iconPack!,
               () =>
                   Navigator.of(context)
                       .push(MaterialPageRoute<void>(builder: (_) => IconPackPage(store: store))),
             ),
           ]),
-          section(header: 'Layout', [
+          section(header: tr.layout, [
             GlassListTile(
               leading: settingIcon(CupertinoIcons.square_grid_3x2_fill, CupertinoColors.systemIndigo),
-              title: const Text('Columns'),
+              title: Text(tr.columns),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -259,7 +260,7 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             _choice(
-              'Category bar position',
+              tr.categoryBarPosition,
               BarPosition.values,
               (p) => p.label,
               store.barPosition,
@@ -267,85 +268,79 @@ class SettingsPage extends StatelessWidget {
               icon: settingIcon(CupertinoIcons.sidebar_left, CupertinoColors.systemTeal),
             ),
             toggle(
-              'Stack apps from bottom',
+              tr.stackFromBottom,
               store.stackFromBottom,
               store.setStackFromBottom,
-              description: 'The first apps are in the bottom row, and the rows fill upwards',
+              description: tr.stackFromBottomDescription,
               icon: settingIcon(CupertinoIcons.arrow_down_to_line, CupertinoColors.systemGreen),
             ),
             toggle(
-              'Move icons down',
+              tr.moveIconsDown,
               store.moveIconsDown,
               store.setMoveIconsDown,
-              description: 'Brings the icons closer to your thumb to reach them more easily',
+              description: tr.moveIconsDownDescription,
               icon: settingIcon(CupertinoIcons.arrow_down_circle_fill, CupertinoColors.systemOrange),
             ),
             toggle(
-              'Icon labels',
+              tr.iconLabels,
               store.showLabels,
               store.setShowLabels,
-              description: "Show each app's name under its icon",
+              description: tr.iconLabelsDescription,
               icon: settingIcon(CupertinoIcons.tag_fill, CupertinoColors.systemRed),
             ),
             toggle(
-              'Categories label',
+              tr.categoriesLabel,
               store.categoryLabels,
               store.setCategoryLabels,
-              description: "Show the category's name under its icon",
+              description: tr.categoriesLabelDescription,
               icon: settingIcon(CupertinoIcons.text_badge_checkmark, CupertinoColors.systemYellow),
             ),
           ]),
-          section(header: 'Gestures', [
+          section(header: tr.gestures, [
             toggle(
-              'Search apps by index',
+              tr.searchByIndex,
               store.searchByIndex,
               store.setSearchByIndex,
-              description:
-                  'Find apps by their first letter on the A to Z strip. With the category bar at a '
-                  'side, pull the strip out of the bar',
+              description: tr.searchByIndexDescription,
               icon: settingIcon(CupertinoIcons.textformat_abc, CupertinoColors.systemGrey),
             ),
             toggle(
-              'Gesture support',
+              tr.gestureSupport,
               store.gestures,
               store.setGestures,
-              description: 'Pull the drawer down to close it',
+              description: tr.gestureSupportDescription,
               icon: settingIcon(CupertinoIcons.hand_draw_fill, CupertinoColors.systemGreen),
             ),
           ]),
-          section(header: 'System', [
+          section(header: tr.system, [
             toggle(
-              'Hide from Recents',
+              tr.hideFromRecents,
               store.hideFromRecents,
               store.setHideFromRecents,
-              description: "Drawer is not on Android's Recents screen once you leave it",
+              description: tr.hideFromRecentsDescription,
               icon: settingIcon(CupertinoIcons.rectangle_stack_fill, CupertinoColors.systemIndigo),
             ),
           ]),
-          section(
-            header: 'Backup',
-            footer: 'A backup holds your categories, folders, hidden apps and settings.',
-            [
-              _link(
-                settingIcon(CupertinoIcons.arrow_up_doc_fill, CupertinoColors.systemBlue),
-                'Export backup',
-                null,
-                () => exportBackup(Navigator.of(context).context, store),
-              ),
-              _link(
-                settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemBlue),
-                'Import backup',
-                null,
-                () => importBackup(Navigator.of(context).context, store),
-              ),
-              _link(
-                settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemOrange),
-                'Import from Smart Launcher',
-                null,
-                () => importFromSmartLauncher(Navigator.of(context).context, store),
-              ),
-            ],
-          ),
+          section(header: tr.backup, footer: tr.backupFooter, [
+            _link(
+              settingIcon(CupertinoIcons.arrow_up_doc_fill, CupertinoColors.systemBlue),
+              tr.exportBackup,
+              null,
+              () => exportBackup(Navigator.of(context).context, store),
+            ),
+            _link(
+              settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemBlue),
+              tr.importBackup,
+              null,
+              () => importBackup(Navigator.of(context).context, store),
+            ),
+            _link(
+              settingIcon(CupertinoIcons.arrow_down_doc_fill, CupertinoColors.systemOrange),
+              tr.importFromSmartLauncher,
+              null,
+              () => importFromSmartLauncher(Navigator.of(context).context, store),
+            ),
+          ]),
           const _About(),
         ],
       ),
@@ -371,7 +366,7 @@ class _AboutState extends State<_About> {
     final root = Navigator.of(context).context;
     final opened = await Native.openUrl(url).catchError((Object _) => false);
     if (!opened && root.mounted) {
-      toast(root, 'No app on this phone opens the link.', type: GlassToastType.error);
+      toast(root, tr.noAppOpensLink, type: GlassToastType.error);
     }
   }
 
@@ -379,17 +374,17 @@ class _AboutState extends State<_About> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _version,
     builder: (context, version) =>
-        section(header: 'About', footer: version.data == null ? null : 'Drawer ${version.data}', [
+        section(header: tr.about, footer: version.data == null ? null : tr.aboutVersion(version.data!), [
           _link(
             settingIcon(CupertinoIcons.chevron_left_slash_chevron_right, CupertinoColors.systemGrey),
-            'GitHub repository',
+            tr.githubRepository,
             null,
             () => _open(repositoryUrl),
             external: true,
           ),
           _link(
             settingIcon(CupertinoIcons.doc_text_fill, CupertinoColors.systemGrey),
-            'Third-party notices',
+            tr.thirdPartyNotices,
             null,
             () => _open(noticesUrl),
             external: true,
@@ -420,23 +415,23 @@ class AppearancePage extends StatelessWidget {
           AppearanceMode.automatic => system,
         };
         return SettingsScaffold(
-          title: 'Appearance',
+          title: tr.appearance,
           children: [
-            section(header: 'Appearance', [
+            section(header: tr.appearance, [
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     _Preview(
-                      label: 'Light',
+                      label: tr.light,
                       brightness: Brightness.light,
                       appearance: a,
                       selected: shown == Brightness.light,
                       onTap: () => set(a.copyWith(mode: AppearanceMode.light)),
                     ),
                     _Preview(
-                      label: 'Dark',
+                      label: tr.dark,
                       brightness: Brightness.dark,
                       appearance: a,
                       selected: shown == Brightness.dark,
@@ -446,7 +441,7 @@ class AppearancePage extends StatelessWidget {
                 ),
               ),
               toggle(
-                'Automatic',
+                tr.automatic,
                 a.mode == AppearanceMode.automatic,
                 (on) => set(
                   a.copyWith(
@@ -457,78 +452,54 @@ class AppearancePage extends StatelessWidget {
                         : AppearanceMode.light,
                   ),
                 ),
-                description: 'Light or dark as the rest of your phone',
+                description: tr.automaticDescription,
               ),
               toggle(
-                'Material You',
+                tr.materialYou,
                 a.materialYou,
                 (on) => set(a.copyWith(materialYou: on)),
-                description: "Your phone's colours, from its wallpaper, instead of blue",
+                description: tr.materialYouDescription,
               ),
             ]),
-            section(
-              header: 'Liquid Glass',
-              footer:
-                  'Clear is more transparent and tinted increases opacity, adding contrast to '
-                  'content and controls.',
-              [
-                _GlassSample(appearance: a, brightness: shown),
-                _GlassTint(
-                  tint: a.tint,
-                  onChanged: (v) => set(a.copyWith(tint: v)),
+            section(header: tr.liquidGlass, footer: tr.liquidGlassFooter, [
+              _GlassSample(appearance: a, brightness: shown),
+              _GlassTint(
+                tint: a.tint,
+                onChanged: (v) => set(a.copyWith(tint: v)),
+              ),
+            ]),
+            section(header: tr.wallpaper, footer: tr.wallpaperFooter, [
+              _WallpaperRow(store: store),
+              GlassListTile(
+                title: Text(tr.chooseAPictureInstead, style: TextStyle(color: Palette.of(context).accent)),
+                subtitle: Text(tr.chooseAPictureDescription),
+                onTap: () => _choosePicture(context, store),
+              ),
+              toggle(
+                tr.blur,
+                a.blur && a.blurredWallpaper != null,
+                a.wallpaper == null ? null : (v) => set(a.copyWith(blur: v)),
+                description: tr.blurDescription,
+              ),
+              if (a.wallpaper != null && a.blur) _BlurStrength(store: store),
+              toggle(tr.darkDimsWallpaper, a.dimInDark, (v) => set(a.copyWith(dimInDark: v))),
+              toggle(
+                tr.askWhenWallpaperChanges,
+                a.askOnWallpaperChange,
+                (v) => set(a.copyWith(askOnWallpaperChange: v)),
+                description: tr.askWhenWallpaperChangesDescription,
+              ),
+            ]),
+            section(header: tr.glassQuality, footer: tr.glassQualityFooter, [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: _Segments(
+                  labels: [for (final l in GlassLevel.values) l.label],
+                  selected: a.level.index,
+                  onSelected: (i) => set(a.copyWith(level: GlassLevel.values[i])),
                 ),
-              ],
-            ),
-            section(
-              header: 'Wallpaper',
-              footer:
-                  'The glass bends and blurs a picture of your wallpaper: Android does not let '
-                  'apps see the wallpaper itself. To capture it, as Smart Launcher does, Drawer '
-                  'hides everything, Android asks to capture the screen, and one picture of the '
-                  'bare wallpaper is kept.',
-              [
-                _WallpaperRow(store: store),
-                GlassListTile(
-                  title: Text(
-                    'Choose a picture instead',
-                    style: TextStyle(color: Palette.of(context).accent),
-                  ),
-                  subtitle: const Text('A screenshot of your home screen, or your wallpaper image'),
-                  onTap: () => _choosePicture(context, store),
-                ),
-                toggle(
-                  'Blur',
-                  a.blur && a.blurredWallpaper != null,
-                  a.wallpaper == null ? null : (v) => set(a.copyWith(blur: v)),
-                  description: 'A blurred picture of your wallpaper behind the drawer',
-                ),
-                if (a.wallpaper != null && a.blur) _BlurStrength(store: store),
-                toggle('Dark Appearance Dims Wallpaper', a.dimInDark, (v) => set(a.copyWith(dimInDark: v))),
-                toggle(
-                  'Ask when the wallpaper changes',
-                  a.askOnWallpaperChange,
-                  (v) => set(a.copyWith(askOnWallpaperChange: v)),
-                  description: 'Offer to capture the new wallpaper whenever a change is detected',
-                ),
-              ],
-            ),
-            section(
-              header: 'Glass quality',
-              footer:
-                  'Best bends the wallpaper at the edges of the glass, as a lens. Balanced does '
-                  'not. Fast also leaves what is behind menus and sheets unblurred, for slower '
-                  'phones.',
-              [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: _Segments(
-                    labels: [for (final l in GlassLevel.values) l.label],
-                    selected: a.level.index,
-                    onSelected: (i) => set(a.copyWith(level: GlassLevel.values[i])),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ]),
           ],
         );
       },
@@ -683,18 +654,14 @@ class _WallpaperRow extends StatelessWidget {
             ? Icon(CupertinoIcons.photo, size: 18, color: palette.dim)
             : Image.file(File(path), fit: BoxFit.cover, cacheWidth: 90),
       ),
-      title: const Text('Wallpaper picture'),
-      subtitle: Text(
-        path == null
-            ? 'Capture your wallpaper, so the glass can show it'
-            : 'Capture it again when you change your wallpaper',
-      ),
+      title: Text(tr.wallpaperPicture),
+      subtitle: Text(path == null ? tr.wallpaperPictureNone : tr.wallpaperPictureAgain),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (path != null)
             IconButton(
-              tooltip: 'Remove picture',
+              tooltip: tr.removePicture,
               color: CupertinoColors.systemRed,
               icon: const Icon(CupertinoIcons.trash, size: 20),
               onPressed: () => store.setAppearance(store.appearance.withoutWallpaper()),
@@ -704,7 +671,7 @@ class _WallpaperRow extends StatelessWidget {
             minimumSize: const Size(44, 32),
             onPressed: () => captureWallpaper(context, store),
             child: Text(
-              'Capture',
+              tr.capture,
               style: TextStyle(color: palette.accent, fontWeight: FontWeight.w600),
             ),
           ),
@@ -728,10 +695,10 @@ Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
     if (picture == null) return; // the user said no
     final id = picture.id ?? await Native.wallpaperId().catchError((Object _) => null);
     store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
-    if (root.mounted) toast(root, 'Wallpaper captured', type: GlassToastType.success);
+    if (root.mounted) toast(root, tr.wallpaperCaptured, type: GlassToastType.success);
   } on PlatformException catch (e) {
     if (root.mounted) {
-      toast(root, e.message ?? 'Couldn’t capture the wallpaper. Try again.', type: GlassToastType.error);
+      toast(root, e.message ?? tr.wallpaperCaptureFailed, type: GlassToastType.error);
     }
   } finally {
     capturingWallpaper = false;
@@ -744,16 +711,12 @@ Future<void> offerWallpaperSetup(BuildContext context, DrawerStore store) async 
   final root = Navigator.of(context).context;
   final answer = await showGlassDialog<String>(
     root,
-    title: 'Set up your wallpaper',
-    message:
-        'The glass bends and blurs a picture of your wallpaper, as Android does not let apps see '
-        'the wallpaper itself. To capture it, Drawer hides everything, Android asks to capture '
-        'the screen, and one picture of the bare wallpaper is kept. You can also do this later, '
-        'in Settings › Appearance.',
+    title: tr.setUpWallpaperTitle,
+    message: tr.setUpWallpaperBody,
     actions: [
-      GlassDialogAction(label: 'Not now', onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(label: 'Choose a picture', onPressed: () => Navigator.pop(root, 'choose')),
-      GlassDialogAction(label: 'Capture', isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
+      GlassDialogAction(label: tr.notNow, onPressed: () => Navigator.pop(root)),
+      GlassDialogAction(label: tr.chooseAPicture, onPressed: () => Navigator.pop(root, 'choose')),
+      GlassDialogAction(label: tr.capture, isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
     ],
   );
   if (!root.mounted) return;
@@ -765,17 +728,17 @@ Future<void> offerWallpaperSetup(BuildContext context, DrawerStore store) async 
 }
 
 /// Asks whether to capture the wallpaper again: it changed since
-/// its picture was taken. "Don't ask again" turns off Ask when the wallpaper changes.
+/// its picture was taken. tr.dontAskAgain turns off Ask when the wallpaper changes.
 Future<void> offerWallpaperCapture(BuildContext context, DrawerStore store) async {
   final root = Navigator.of(context).context;
   final answer = await showGlassDialog<String>(
     root,
-    title: 'Your wallpaper changed',
-    message: 'Capture the new one, so the glass shows it?',
+    title: tr.wallpaperChangedTitle,
+    message: tr.wallpaperChangedBody,
     actions: [
-      GlassDialogAction(label: "Don't ask again", onPressed: () => Navigator.pop(root, 'never')),
-      GlassDialogAction(label: 'Not now', onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(label: 'Capture', isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
+      GlassDialogAction(label: tr.dontAskAgain, onPressed: () => Navigator.pop(root, 'never')),
+      GlassDialogAction(label: tr.notNow, onPressed: () => Navigator.pop(root)),
+      GlassDialogAction(label: tr.capture, isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
     ],
   );
   if (answer == 'never') {
@@ -795,7 +758,7 @@ Future<void> _choosePicture(BuildContext context, DrawerStore store) async {
     final id = await Native.wallpaperId().catchError((Object _) => null);
     store.setAppearance(store.appearance.withWallpaper(picture.wallpaper, picture.blurred, id));
   } on PlatformException catch (e) {
-    if (root.mounted) toast(root, e.message ?? 'Could not use that picture.', type: GlassToastType.error);
+    if (root.mounted) toast(root, e.message ?? tr.pictureFailed, type: GlassToastType.error);
   }
 }
 
@@ -873,7 +836,7 @@ class _GlassSample extends StatelessWidget {
                                         children: [
                                           Icon(CupertinoIcons.search, size: 20, color: ink.text),
                                           const SizedBox(width: 8),
-                                          Text('Search', style: TextStyle(fontSize: 17, color: ink.dim)),
+                                          Text(tr.search, style: TextStyle(fontSize: 17, color: ink.dim)),
                                         ],
                                       );
                                     },
@@ -916,7 +879,7 @@ class _GlassTint extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Semantics(
-                label: 'Glass opacity, from clear to tinted',
+                label: tr.glassOpacity,
                 child: GlassSlider(
                   key: const ValueKey('glass tint'),
                   value: tint,
@@ -1014,16 +977,13 @@ class _IconPackPageState extends State<IconPackPage> {
             onTap: () => store.setIconPack(package, label: label),
           );
           return SettingsScaffold(
-            title: 'Icon pack',
+            title: tr.iconPack,
             children: [
               section(
-                footer: snap.connectionState == ConnectionState.done && packs.isEmpty
-                    ? 'No icon packs are installed. Icon packs from the Play Store work here.'
-                    : null,
+                footer: snap.connectionState == ConnectionState.done && packs.isEmpty ? tr.noIconPacks : null,
                 [
-                  option(null, 'System icons', null),
-                  for (final p in packs)
-                    option(p.package, p.label, p.generator ? 'Styles each icon (Icon Pack Studio)' : null),
+                  option(null, tr.systemIcons, null),
+                  for (final p in packs) option(p.package, p.label, p.generator ? tr.iconPackStyles : null),
                 ],
               ),
               if (snap.connectionState != ConnectionState.done) const CupertinoActivityIndicator(),
@@ -1048,9 +1008,9 @@ class EditCategoriesPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => SettingsScaffold(
-        title: 'Edit categories',
+        title: tr.editCategories,
         action: PageButton(
-          semanticLabel: 'Add category',
+          semanticLabel: tr.addCategory,
           icon: CupertinoIcons.plus,
           onPressed: () => addCategory(context, store),
         ),
@@ -1068,8 +1028,8 @@ class EditCategoriesPage extends StatelessWidget {
                 return GlassListTile(
                   key: ValueKey(c.id),
                   leading: Icon(categoryIcon(c.icon)),
-                  title: Text(c.label),
-                  subtitle: Text('${store.countIn(c.id)} items'),
+                  title: Text(c.name),
+                  subtitle: Text(tr.itemCount(store.countIn(c.id))),
                   isEditing: true,
                   canReorder: true,
                   reorderIndex: i,

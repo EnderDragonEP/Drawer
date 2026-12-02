@@ -21,14 +21,14 @@ object SmartLauncherBackup {
         val dir = File(context.cacheDir, "slbk").apply { deleteRecursively(); mkdirs() }
         val db = File(dir, "launcher.db")
         try {
-            val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open the file.")
+            val input = context.contentResolver.openInputStream(uri) ?: throw IOException(context.getString(R.string.backup_not_opened))
             ZipInputStream(input).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     if (entry.name == DATABASE) db.outputStream().use { zip.copyTo(it) }
                 }
             }
-            if (!db.exists()) throw IOException("This is not a Smart Launcher backup.")
+            if (!db.exists()) throw IOException(context.getString(R.string.not_a_smart_launcher_backup))
             // The database is in WAL mode: open the copy read-write so SQLite can add its side files.
             val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS
             SQLiteDatabase.openDatabase(db.path, null, flags).use { sql ->
@@ -44,7 +44,7 @@ object SmartLauncherBackup {
                 )
             }
         } catch (e: SQLiteException) {
-            throw IOException("This Smart Launcher backup is from a version Drawer cannot read (${e.message}).")
+            throw IOException(context.getString(R.string.smart_launcher_backup_unreadable, e.message ?: ""))
         } finally {
             dir.deleteRecursively()
         }

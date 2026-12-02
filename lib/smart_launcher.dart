@@ -1,4 +1,5 @@
 import 'categories.dart';
+import 'l10n/l10n.dart';
 import 'store.dart';
 
 /// What an import took over, and what it had to leave out.
@@ -50,7 +51,7 @@ SmartLauncherImport importSmartLauncher(DrawerStore store, Map<Object?, Object?>
     );
   }
   if (categories.isEmpty) {
-    throw const FormatException('The backup has no App page categories.');
+    throw FormatException(tr.slNoCategories);
   }
   final ids = {for (final c in categories) c.id};
   String categoryOf(Map<Object?, Object?> row) {
