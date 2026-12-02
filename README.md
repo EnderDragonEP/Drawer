@@ -19,18 +19,20 @@ Kotlin files, and the one package is pure Dart and shaders.
   near your thumb. **Stack apps from bottom** (off by default) mirrors the grid: the first row
   is at the bottom and the rows fill upward.
 - **Category bar:** a glass bar of category icons along the bottom (or the left or right
-  side, in ⋯ › Settings › Category bar position). The categories share its length evenly,
-  however many there are, so it never scrolls: with many, their icons get smaller. The open
-  one sits on a pill. Opening another lifts the pill off the bar as a lens of glass, carries it
-  there on a spring (stretched as it sets off, squashed as it brakes) and sets it down; drag
-  along the bar to carry it yourself, with a tick at each category, and let go to open the
-  one under it.
+  side, in ⋯ › Settings › Category bar position). The categories share its length, however
+  many there are, so it never scrolls: their slots get narrower and their icons smaller. The
+  open one sits on a pill. Opening another lifts the pill off the bar as a lens of glass,
+  which bends what is under it, and carries it there; drag along the bar to carry it
+  yourself, and let go to open the one under it.
   **Categories label** puts each name under its icon, cut short when it is long, smaller as
-  the bar fills up, and left out when there is no room for it; the bar stays the same size.
+  the bar fills up, and left out when there is no room for it.
   Tap a category to open it, long press it to rename it, change its icon or remove it.
   **⋯ › Add category** adds one. Swipe sideways on the grid to move to the next or previous
-  category: the pill slides along under your finger, flat, and each icon takes the accent
-  colour as the pill comes under it.
+  category: the pill goes over to it once the swipe is past half way.
+  At a side, a bar of more than six categories is another one: icons alone, their names
+  beside them while it is pressed, a lens that is nearly square and bends nothing, and the
+  whole bar drawn smaller once it would not fit (see
+  [Which widget draws what](#which-widget-draws-what)).
 - The drawer is drawn over your wallpaper and opens on the last category you used.
 - **Gesture support** (on by default): pull the drawer down to close it. Pull down at the top
   of a category, or on anything that doesn't scroll (the top bar, empty space, the category
@@ -255,14 +257,26 @@ The glass and the controls are liquid_glass_widgets' (`GlassStyle.ios27`, its de
 | Switches, sliders, segmented controls, the Columns stepper | `GlassSwitch`, `GlassSlider`, `GlassSegmentedControl`, `GlassStepper` |
 | Edit categories | `GlassReorderableList` |
 | Glass coming in and going out (popups, folders, toasts) | `GlassMaterializeTransition` |
-| Category bar, its pill, the index strip, the popup and folder panels | `GlassContainer` (as `Glass`, in `lib/ui/glass.dart`) |
+| Category bar | Along the bottom: `GlassTabBar.bottom`. At a side, up to six categories: `GlassSegmentedControl`, upright, over a strip of glass. At a side, more than six: `GlassTabBar.bottom` in a `GlassVerticalBar`, which makes it the package's vertical tab bar |
+| The index strip, the popup and folder panels | `GlassContainer` (as `Glass`, in `lib/ui/glass.dart`) |
 
-Three things keep a layout of their own on that glass, as the package's widget for each does
-not do what they do:
+Where the package's widget does not do all that the app does, the app adds to it, or keeps a
+layout of its own on the package's glass:
 
-- **The category bar** is not a `GlassTabBar`: it can stand at a side, takes dropped icons
-  and a long press on each category, shrinks its slots to fit any number of them, and its
-  pill follows a swipe between pages.
+- **The category bar** knows taps and drags along it. Dropping an icon on a category and
+  long pressing one are the app's: a slot over each category (`_CategorySlot`) that takes
+  those two and lets every other touch through to the bar. Names are drawn by the app in
+  each tab (`_TabFace`), as the bar's own label is not cut short: a long name makes its whole
+  tab smaller than the others. The bar places its pill itself, from the open category, so
+  the pill cannot follow a swipe between pages under the finger.
+- **At a side** the tab bar cannot simply be turned: the package's glass does not turn with
+  it, and comes out bent out of shape. Its segmented control can stand upright, with the
+  same pill and lens, so the side bar is that, over a strip of glass (`Glass`) as its
+  track, which the control itself draws flat. It takes six segments at most. Past that the
+  side bar is the tab bar as the vertical bar the package draws in iPhone Duo's strip, which
+  it only does by itself on iOS (`GlassVerticalBar` around the tab bar asks for it here).
+  That one looks and works differently: no names, a nearly square lens that bends nothing,
+  and slots of one size (50), so the app scales the bar down when they do not fit.
 - **The long press popup and the quick menu** are not a `GlassMenu`, which grows out of a
   glass button: the popup opens while the finger is still down and gives way to a drag, and
   the quick menu opens from the title, which is text on the wallpaper.
@@ -282,10 +296,9 @@ each read ends the render pass and copies the screen, so what matters is how man
   window again on every frame.
 - **The App page's glass reads what is behind it together** (`GlassBackdropGroup` in
   `lib/ui/drawer_page.dart`): the title bar buttons, index strip, category bar and search
-  field share one read, rather than each making its own. The group is inside the fade that
-  follows a pull down, since glass under a fade stays out of a group around both. The bar's
-  pill lies over the bar's glass, so while it is lifted it reads on its own, after the bar is
-  drawn.
+  field share one read, rather than each making its own (the tab bar joins a group it is in).
+  The group is inside the fade that follows a pull down, since glass under a fade stays out
+  of a group around both.
 - **Without a picture of the wallpaper, glass over it is its tint and rim alone, and reads
   nothing back** (`OverWallpaper`, `GlassLook.settings`): the real wallpaper is drawn by
   Android behind Flutter's surface, where nothing in Flutter can blur or bend it. Its blur is
@@ -299,10 +312,10 @@ each read ends the render pass and copies the screen, so what matters is how man
   and so does everything on a Settings page (`SolidPage`).
 - **Never fade glass with a layer** (`Opacity`, `FadeTransition`, `AnimatedOpacity`): in a
   fading layer it sees only what is in the layer, so it goes flat and pops back when the fade
-  ends. Fade it with `growGlass` (the package's `GlassMaterializeTransition`), or with
-  `Glass.visibility`, which fade the glass itself.
+  ends. Fade it with `growGlass` (the package's `GlassMaterializeTransition`), which fades
+  the glass itself.
 - **Glass keeps what is on it to its bounds**: what must show past a glass surface (the index
-  strip's letter bubble, the bar's lifted pill) is drawn beside the glass, not on it.
+  strip's letter bubble) is drawn beside the glass, not on it.
 
 ## Measuring performance (on a computer, with a phone or emulator over adb)
 

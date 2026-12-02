@@ -7,7 +7,7 @@ import '../appearance.dart';
 // meet the package: the Liquid Glass slider and the appearance become its glass settings
 // ([GlassLook.settings]), the glass quality its quality tier ([GlassLook.quality]), and
 // [Glass] is its GlassContainer set up that way, for the surfaces the package has no widget
-// of its own for (the category bar, the index strip, the popup and folder panels).
+// of its own for (the index strip, the popup and folder panels).
 //
 // The package's glass reads the screen back to blur and bend what is behind it. On Impeller
 // each read ends the GPU's render pass and copies the screen, so the App page puts its glass
@@ -72,6 +72,11 @@ class GlassLook {
     // Nothing to blur: no blur, so nothing is read back either.
     return bare ? settings.copyWith(blur: 0, frost: 0) : settings;
   }
+
+  /// For the package's own bars (its tab bar): null leaves the bar the glass the package
+  /// tuned for it, which it is while the slider is in the middle and there is something
+  /// behind the bar to blur.
+  LiquidGlassSettings? get barSettings => tint == tintRegular && !bare ? null : settings();
 
   /// For the package's own panels (its dialogs, sheets, menus and toasts): null while the
   /// slider is in the middle, which leaves them the settings the package tuned for each.
@@ -138,7 +143,6 @@ class Glass extends StatelessWidget {
     super.key,
     required this.radius,
     this.thick = false,
-    this.visibility = 1,
     this.padding,
     this.width,
     this.height,
@@ -151,9 +155,6 @@ class Glass extends StatelessWidget {
   /// [GlassLook.settings].
   final bool thick;
 
-  /// How much of the glass is there, 0 to 1: the glass fades itself, which a fading layer
-  /// around it (Opacity) cannot do for it.
-  final double visibility;
   final EdgeInsetsGeometry? padding;
   final double? width;
   final double? height;
@@ -162,12 +163,11 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = GlassLook.of(context);
-    final settings = look.settings(thick: thick);
     return GlassContainer(
       // Its own glass, with these settings, wherever it is.
       useOwnLayer: true,
       shape: LiquidRoundedSuperellipse(borderRadius: radius),
-      settings: visibility < 1 ? settings.copyWith(visibility: visibility.clamp(0.0, 1.0)) : settings,
+      settings: look.settings(thick: thick),
       quality: look.quality,
       // What is on it keeps to its shape.
       clipBehavior: Clip.antiAlias,
