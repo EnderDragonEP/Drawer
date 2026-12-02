@@ -80,7 +80,7 @@ class Accent {
 class Appearance {
   const Appearance({
     this.mode = AppearanceMode.automatic,
-    this.materialYou = false,
+    this.materialYou = true,
     this.tint = tintRegular,
     this.level = GlassLevel.best,
     this.wallpaper,
@@ -96,7 +96,7 @@ class Appearance {
 
   /// Tints the app with the phone's colours instead of iOS's blue: Android 12's palette,
   /// which it makes of the wallpaper, and before Android 12 one made of the wallpaper's main
-  /// colour here (see `DrawerStore.accent`).
+  /// colour here (see `DrawerStore.accent`). On unless turned off.
   final bool materialYou;
 
   /// How opaque the glass is, as iOS 27's Liquid Glass slider: from 0, clear (more

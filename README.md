@@ -180,8 +180,8 @@ is liquid_glass_widgets' (see [Which widget draws what](#which-widget-draws-what
 **⋯ › Settings › Appearance** is laid out like iOS's Display & Brightness:
 - **Appearance:** Light or Dark (with a small picture of each), or **Automatic**, which
   follows the phone. Text, icons, glass and Settings follow it.
-- **Material You:** tints the app (the open category, buttons, switches, checkmarks) with
-  your phone's colours instead of iOS's blue. On Android 12 and later that is the palette
+- **Material You** (on by default): tints the app (the open category, buttons, switches,
+  checkmarks) with your phone's colours instead of iOS's blue. On Android 12 and later that is the palette
   Android makes of your wallpaper, or the one picked in its Wallpaper & style settings
   (`system_accent1`, tone 600 in light appearance and 200 in dark). On Android 8.1 to 11
   Android only tells the wallpaper's main colour, and on Android 8.0 nothing, where Drawer

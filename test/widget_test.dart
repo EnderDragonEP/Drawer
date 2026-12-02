@@ -991,11 +991,14 @@ void main() {
     systemColors = {'light': light.toARGB32().toSigned(32), 'dark': dark.toARGB32().toSigned(32)};
     final store = DrawerStore()
       ..pictureAccent = (_) async => const Accent(Color(0xFF112233), Color(0xFF445566));
+    // It is on unless turned off: the colours are looked up as the app starts (startUp).
+    expect(store.appearance.materialYou, isTrue);
+    await store.refreshAccent();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     GlassTabBar bar() => tester.widget<GlassTabBar>(find.byType(GlassTabBar));
-    expect(store.accent, Accent.blue);
-    expect(bar().selectedIconColor, Accent.blue.light);
+    expect(store.accent, const Accent(light, dark));
+    expect(bar().selectedIconColor, light);
 
     await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
@@ -1003,10 +1006,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Material You'));
-    await tester.pumpAndSettle();
-    expect(store.appearance.materialYou, isTrue);
-    expect(store.accent, const Accent(light, dark));
     // It reaches the app's own colours, and the theme that the package's controls (and
     // Cupertino's) take their tint from.
     final row = tester.element(find.text('Material You'));
@@ -1019,21 +1018,26 @@ void main() {
         matching: find.byType(GlassSwitch),
       ),
     );
+    expect(toggle().value, isTrue);
     expect(toggle().activeColor, light);
     // And sliders, which are blue otherwise.
     final slider = find.byKey(const ValueKey('glass tint'));
     await reveal(tester, slider);
     expect(tester.widget<GlassSlider>(slider).activeColor, light);
-    // Back up to the switch.
+    // Back up to the switch. Turned off, the app is blue, and on again, in the phone's
+    // colours.
     final page = find.descendant(of: find.byType(SettingsScaffold), matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.text('Material You'), -200, scrollable: page);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Material You'));
     await tester.pumpAndSettle();
+    expect(store.appearance.materialYou, isFalse);
+    expect(store.accent, Accent.blue);
     expect(toggle().activeColor, isNull);
     expect(tester.widget<GlassSlider>(slider).activeColor, Accent.blue.light);
     await tester.tap(find.text('Material You'));
     await tester.pumpAndSettle();
+    expect(store.accent, const Accent(light, dark));
     await back(tester);
     await back(tester);
     expect(bar().selectedIconColor, light);
