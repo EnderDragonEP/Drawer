@@ -731,18 +731,6 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         child: _pullToClose(
           Column(
             children: [
-              // Category pages and index results have their title bar just above their icons:
-              // this one is the search field's.
-              if (_searching)
-                WallpaperRegion(
-                  store: store,
-                  // Shows the open category's name. The search field comes down into place.
-                  child: _arriving(
-                    _swap,
-                    from: Offset(0, _searching ? -16 : 0),
-                    ValueListenableBuilder(valueListenable: _open, builder: (_, _, _) => _titleBar()),
-                  ),
-                ),
               Expanded(
                 child: !store.loaded || _pages == null
                     ? const Center(child: CupertinoActivityIndicator(radius: 14))
@@ -757,6 +745,13 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                       )
                     : LayoutBuilder(builder: atSide),
               ),
+              // The search field is at the bottom, within reach of the thumb: right above the
+              // keyboard, with what it finds right above it. It comes up into place.
+              if (_searching)
+                WallpaperRegion(
+                  store: store,
+                  child: _arriving(_swap, from: const Offset(0, 16), _searchBar()),
+                ),
             ],
           ),
         ),
@@ -801,31 +796,32 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   Palette get _onWallpaper =>
       Palette.onWallpaper(context, tone: store.darkWallpaper(Theme.of(context).brightness));
 
-  /// A category page's title bar ([categoryId]), or, while searching, the bar above the
-  /// results. As on iOS: a large title (tap it for the quick menu, a glass pull-down; long
-  /// press it for the category's own menu) and round glass buttons for search and the ⋮ menu.
+  /// The search field, with its button to leave the search. The keyboard's search key opens
+  /// the first app found.
+  Widget _searchBar() => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+    child: SearchField(
+      controller: _query,
+      autofocus: true,
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (q) {
+        final hits = store.search(q);
+        if (hits.isNotEmpty) {
+          store.launch(hits.first);
+          _closeSearch();
+        }
+      },
+      onCancel: _closeSearch,
+    ),
+  );
+
+  /// A category page's title bar ([categoryId]), or that of the apps under an index letter.
+  /// As on iOS: a large title (tap it for the quick menu, a glass pull-down; long press it
+  /// for the category's own menu) and round glass buttons for search and the ⋮ menu.
   Widget _titleBar([String? categoryId]) {
     final letter = store.searchByIndex ? _letter : null;
     final page = categoryId ?? _current;
     final title = letter ?? store.category(page ?? '')?.label ?? '';
-    if (_searching) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-        child: SearchField(
-          controller: _query,
-          autofocus: true,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (q) {
-            final hits = store.search(q);
-            if (hits.isNotEmpty) {
-              store.launch(hits.first);
-              _closeSearch();
-            }
-          },
-          onCancel: _closeSearch,
-        ),
-      );
-    }
     // The title is straight on the wallpaper: coloured for the wallpaper behind it.
     final heading = Builder(
       builder: (context) => Text(
@@ -950,18 +946,28 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     );
   }
 
+  /// What the search finds, right above the search field: at the bottom of the room there
+  /// is, near the thumb, as the field is. The best match is first; with Stack apps from
+  /// bottom that is in the bottom row, as in a category.
   Widget _searchResults() {
     final palette = _onWallpaper;
     final hits = store.search(_query.text);
     if (_query.text.trim().isEmpty) return const SizedBox.expand();
     if (hits.isEmpty) {
-      return Center(
-        child: Text('No apps found', style: TextStyle(color: palette.dim)),
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('No apps found', style: TextStyle(color: palette.dim)),
+        ),
       );
     }
     return ItemGrid(
       columns: store.columns + 1,
       count: hits.length,
+      moveDown: true,
+      stackFromBottom: store.stackFromBottom,
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
       tileBuilder: (context, i, width) => ItemTile(
         store: store,
         item: AppItem(hits[i]),

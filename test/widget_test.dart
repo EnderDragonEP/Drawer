@@ -203,13 +203,38 @@ void main() {
     // The bar follows the pages: its pill goes to the category swiped to.
     expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex, 2);
 
-    // Search.
+    // Search: the field is at the bottom of the screen, within reach, and what it finds is
+    // right above it.
     await tester.tap(find.byIcon(CupertinoIcons.search));
     await tester.pumpAndSettle();
+    final screen = tester.getSize(find.byType(Scaffold).first);
+    final field = find.byType(SearchField);
+    expect(tester.getRect(field).bottom, greaterThan(screen.height - 20));
+    expect(find.byType(GlassTabBar), findsNothing);
     await tester.enterText(find.byType(EditableText), 'chr');
     await tester.pumpAndSettle();
     expect(find.text('Chrome'), findsOneWidget);
     expect(find.text('Termux'), findsNothing);
+    double gap() => tester.getRect(field).top - tester.getRect(find.text('Chrome')).bottom;
+    expect(gap(), inInclusiveRange(0, 40));
+    // The keyboard pushes both up: the field stays right above it.
+    tester.view.viewInsets = FakeViewPadding(bottom: 300 * tester.view.devicePixelRatio);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, inInclusiveRange(screen.height - 320, screen.height - 300));
+    expect(gap(), inInclusiveRange(0, 40));
+    // Nothing found says so, above the field too.
+    await tester.enterText(find.byType(EditableText), 'zzz');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('No apps found')).bottom, lessThan(tester.getRect(field).top));
+    expect(tester.getRect(find.text('No apps found')).bottom, greaterThan(tester.getRect(field).top - 60));
+    // Cancel leaves the search: the category is back.
+    tester.view.resetViewInsets();
+    await tester.tap(find.bySemanticsLabel('Cancel'));
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(find.text('Utilities'), findsOneWidget);
+    expect(find.byType(GlassTabBar), findsOneWidget);
   });
 
   testWidgets('search by index shows the apps under a letter, from every category', (tester) async {

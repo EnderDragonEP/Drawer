@@ -13,6 +13,11 @@ Kotlin files, and the one package is pure Dart and shaders.
   when it's long. Tap the name for the quick menu, a text popup as in Smart Launcher (a glass
   menu with iOS submenus here): Add (folder, category), Sorting, Category bar, Hidden apps and
   Settings. Long press the name to edit the category.
+- **Search:** the 🔍 button in the title bar. The search field is at the bottom of the screen,
+  right above the keyboard, and what it finds is right above the field, so both are within
+  reach of your thumb. The best match comes first (in the bottom row with Stack apps from
+  bottom, as in a category), and the keyboard's search key opens it. ✕ beside the field, or
+  Back, leaves the search.
 - **Grid:** the category's apps and folders. Two settings work as in Smart Launcher. **Move
   icons down** (on by default) puts a category that doesn't fill the screen at the bottom,
   near your thumb. **Stack apps from bottom** (off by default) mirrors the grid: the first row
