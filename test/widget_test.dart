@@ -346,9 +346,11 @@ void main() {
     final open = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
     final screen = tester.getSize(find.byType(Scaffold).first);
 
-    // With the bar along the bottom: at the right of the icons, in the middle of their height.
-    expect(tester.getRect(strip).left, greaterThanOrEqualTo(tester.getRect(page).right));
+    // With the bar along the bottom: at the right of the icons, in the middle of their height,
+    // over their pages.
+    expect(tester.getRect(strip).left, greaterThanOrEqualTo(tester.getRect(open).right));
     expect(tester.getRect(strip).center.dy, closeTo(tester.getRect(page).center.dy, 1));
+    expect(tester.getRect(page).right, screen.width);
 
     for (final position in [BarPosition.right, BarPosition.left]) {
       store.setBarPosition(position);
@@ -409,7 +411,9 @@ void main() {
     expect(tester.getRect(open).right, screen.width);
   });
 
-  testWidgets('a bar at a side floats over the pages: swiped, their icons pass under it', (tester) async {
+  testWidgets('the index strip, and a bar at a side, float over the pages: swiped, their icons pass under', (
+    tester,
+  ) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
@@ -417,6 +421,44 @@ void main() {
     final pages = find.byType(PageView);
     final shown = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
     final screen = tester.getSize(find.byType(Scaffold).first);
+
+    // With the bar along the bottom it is the index strip, at the right, that floats over
+    // the pages. At rest the open page keeps the strip's width free.
+    final strip = find.descendant(
+      of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip'),
+      matching: find.byType(Glass),
+    );
+    final glass = tester.getRect(strip);
+    expect(glass.right, screen.width);
+    expect(tester.getRect(pages).left, 0);
+    expect(tester.getRect(pages).right, screen.width);
+    expect(tester.getRect(shown).right, glass.left);
+    // Swiped to the next page, that one comes in from the edge of the screen, under the
+    // strip, which is still the strip's to touch.
+    final swipe = await tester.startGesture(tester.getCenter(shown));
+    for (var i = 0; i < 10; i++) {
+      await swipe.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(shown, findsNWidgets(2));
+    final under = [for (final e in shown.evaluate()) tester.getRect(find.byWidget(e.widget))]
+        .where((r) => r.overlaps(glass));
+    expect(under, hasLength(1));
+    expect(under.single.left, lessThan(glass.left));
+    expect(under.single.right, greaterThan(glass.right));
+    await swipe.up();
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.text('C')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget); // the apps under C
+    // They keep the strip's width free too.
+    expect(tester.getRect(find.text('Chrome')).right, lessThan(glass.left));
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.pumpAndSettle();
+    store.setSearchByIndex(false);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(shown).right, screen.width);
+    store.setSearchByIndex(true);
 
     for (final position in [BarPosition.right, BarPosition.left]) {
       store.setBarPosition(position);

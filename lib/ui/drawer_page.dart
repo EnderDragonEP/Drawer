@@ -732,29 +732,42 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     }
 
     /// The icons: they come up into place, growing a little; the apps under a letter, and
-    /// the categories after them, come up too. With the bar along the bottom the index strip
-    /// is at their right. [lane] is the room they keep for a bar that lies over their page
-    /// (at a side): each page keeps it, inside itself, so a page swiped away or in goes all
-    /// the way to that edge of the screen, under the bar.
-    Widget grid([EdgeInsets lane = EdgeInsets.zero]) => _arriving(
-      _enter,
-      from: const Offset(0, 36),
-      scale: 0.95,
-      Row(
-        children: [
-          Expanded(
-            child: _arriving(
-              _swap,
-              from: const Offset(0, 20),
-              letter != null
-                  ? _swipeBack(Padding(padding: lane, child: _letterResults(letter)))
-                  : _pager(lane),
-            ),
-          ),
-          if (store.searchByIndex && besideGrid) strip(atLeft: false),
-        ],
-      ),
-    );
+    /// the categories after them, come up too. [lane] is the room they keep for a bar that
+    /// lies over their page (at a side): each page keeps it, inside itself, so a page swiped
+    /// away or in goes all the way to that edge of the screen, under the bar.
+    ///
+    /// With the bar along the bottom the index strip is at their right, and floats over
+    /// their pages in the same way: the pages keep the strip's width free at the right, and
+    /// pass under the strip when swiped.
+    Widget grid([EdgeInsets lane = EdgeInsets.zero]) {
+      final floating = store.searchByIndex && besideGrid;
+      final room = floating ? lane + const EdgeInsets.only(right: _IndexStrip.width) : lane;
+      final pages = _arriving(
+        _swap,
+        from: const Offset(0, 20),
+        letter != null ? _swipeBack(Padding(padding: room, child: _letterResults(letter))) : _pager(room),
+      );
+      return _arriving(
+        _enter,
+        from: const Offset(0, 36),
+        scale: 0.95,
+        !floating
+            ? pages
+            : Stack(
+                children: [
+                  Positioned.fill(child: pages),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    // Its glass reads for itself, once the pages are painted, as a bar at a
+                    // side does (see [atSide]): it lies over their icons.
+                    child: GlassBackdropGroup(child: strip(atLeft: false)),
+                  ),
+                ],
+              ),
+      );
+    }
 
     /// The bar at a side: it floats over the icons' pages, in a lane at that edge. The pages
     /// are as wide as the screen and keep the lane free while they are at rest; swiped, they
@@ -1105,6 +1118,9 @@ class _IndexStrip extends StatefulWidget {
   /// The room the strip keeps above its first letter and below its last.
   static const _ends = 8.0;
 
+  /// How wide the strip is.
+  static const width = 26.0;
+
   /// The least height a strip of [count] letters is still read at: a letter then has 12.
   static double leastExtent(int count) => 12.0 * count + 2 * _ends;
 
@@ -1132,9 +1148,9 @@ class _IndexStripState extends State<_IndexStrip> {
   Widget build(BuildContext context) {
     final palette = Palette.onGlass(context);
     final letters = widget.letters;
-    if (letters.isEmpty) return const SizedBox(width: 24);
+    if (letters.isEmpty) return const SizedBox(width: _IndexStrip.width);
     return SizedBox(
-      width: 26,
+      width: _IndexStrip.width,
       child: LayoutBuilder(
         builder: (context, box) {
           final cell = min(20.0, (box.maxHeight - 2 * _IndexStrip._ends) / letters.length);
