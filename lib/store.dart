@@ -246,17 +246,34 @@ class DrawerStore extends ChangeNotifier {
   String? iconPack;
   String? iconPackLabel;
 
+  /// Whether to ask for a picture of the wallpaper as the drawer opens: at the first start,
+  /// and until it has been asked once (see [wallpaperAsked]). Found when the saved state is
+  /// loaded, so never in a store that was not loaded.
+  bool askForWallpaper = false;
+
+  /// The picture of the wallpaper has been asked for: it is not asked for again.
+  void wallpaperAsked() {
+    if (!askForWallpaper) return;
+    askForWallpaper = false;
+    _save();
+  }
+
   // ---- Loading and saving ----
 
   Future<void> load() async {
     final f = file;
+    var asked = false;
     if (f != null && f.existsSync()) {
       try {
-        _fromJson(jsonDecode(await f.readAsString()) as Map<String, Object?>);
+        final saved = jsonDecode(await f.readAsString()) as Map<String, Object?>;
+        _fromJson(saved);
+        asked = saved['askedForWallpaper'] == true;
       } catch (e) {
         debugPrint('Could not read ${f.path}: $e');
       }
     }
+    // Not with a picture already there (from before this was asked).
+    askForWallpaper = !asked && appearance.wallpaper == null;
     _measureWallpaper();
   }
 
@@ -325,6 +342,7 @@ class DrawerStore extends ChangeNotifier {
     'searchByIndex': searchByIndex,
     'gestures': gestures,
     'hideFromRecents': hideFromRecents,
+    'askedForWallpaper': !askForWallpaper,
     'appearance': appearance.toJson(),
     'wallpaperLight': _wallpaperLight,
     'wallpaperLightOf': _wallpaperLightOf,

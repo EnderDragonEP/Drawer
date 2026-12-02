@@ -212,6 +212,8 @@ is liquid_glass_widgets' (see [Which widget draws what](#which-widget-draws-what
   a screen with nothing on it but the wallpaper (not even the status and navigation bars),
   Android asks to let Drawer capture the screen, and one frame of the bare wallpaper is kept.
   **Choose a picture instead** takes a screenshot of your home screen or your wallpaper image.
+  At its first start Drawer asks for the picture, once: Capture, Choose a picture, or Not now
+  (`DrawerStore.askForWallpaper`).
   The drawer draws the picture behind the glass. **Blur** shows a blurred copy instead
   (Android blurs a small copy once; the slider blurs it again), and **Dark Appearance Dims
   Wallpaper** darkens it in dark mode. Without a picture the real wallpaper shows, toned down

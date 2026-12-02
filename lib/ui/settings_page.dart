@@ -668,6 +668,32 @@ Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
   }
 }
 
+/// Asks for a picture of the wallpaper, at the first start: to capture it, to choose a
+/// picture of it, or neither for now (both are in Settings › Appearance afterwards).
+Future<void> offerWallpaperSetup(BuildContext context, DrawerStore store) async {
+  final root = Navigator.of(context).context;
+  final answer = await showGlassDialog<String>(
+    root,
+    title: 'Set up your wallpaper',
+    message:
+        'The glass bends and blurs a picture of your wallpaper, as Android does not let apps see '
+        'the wallpaper itself. To capture it, Drawer hides everything, Android asks to capture '
+        'the screen, and one picture of the bare wallpaper is kept. You can also do this later, '
+        'in Settings › Appearance.',
+    actions: [
+      GlassDialogAction(label: 'Not now', onPressed: () => Navigator.pop(root)),
+      GlassDialogAction(label: 'Choose a picture', onPressed: () => Navigator.pop(root, 'choose')),
+      GlassDialogAction(label: 'Capture', isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
+    ],
+  );
+  if (!root.mounted) return;
+  if (answer == 'capture') {
+    await captureWallpaper(root, store);
+  } else if (answer == 'choose') {
+    await _choosePicture(root, store);
+  }
+}
+
 /// Asks whether to capture the wallpaper again: it changed since
 /// its picture was taken. "Don't ask again" turns off Ask when the wallpaper changes.
 Future<void> offerWallpaperCapture(BuildContext context, DrawerStore store) async {

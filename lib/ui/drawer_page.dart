@@ -307,6 +307,15 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     }
   }
 
+  /// At the first start: asks for a picture of the wallpaper, for the glass to bend and
+  /// blur. Once: it is there in Settings › Appearance afterwards.
+  Future<void> _offerWallpaper() async {
+    if (!store.askForWallpaper || capturingWallpaper) return;
+    store.wallpaperAsked();
+    if (store.appearance.wallpaper != null) return;
+    await offerWallpaperSetup(context, store);
+  }
+
   /// The wallpaper already asked about, so each change is asked about once.
   int? _askedWallpaper;
   bool _checkingWallpaper = false;
@@ -345,6 +354,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       // A crash since last time: show what happened, to copy and send on.
       final crash = await Native.lastCrash().catchError((Object _) => null);
       if (crash != null && mounted) await showLastCrash(context, crash);
+      if (mounted) await _offerWallpaper();
       _checkWallpaper();
     });
     _changes = Native.packageChanges.listen((package) {

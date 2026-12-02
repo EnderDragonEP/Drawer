@@ -338,6 +338,23 @@ void main() {
     expect(again.sort, SortMode.custom);
     expect(labels(again, 'internet'), labels(s, 'internet'));
     expect(again.justSorted, isFalse);
+    // With a picture of the wallpaper there, it is not asked for.
+    expect(again.askForWallpaper, isFalse);
+
+    // The first start, with nothing saved: the picture is asked for, until it has been once.
+    final fresh = File('${dir.path}/new.json');
+    final first = DrawerStore(file: fresh);
+    await first.load();
+    expect(first.askForWallpaper, isTrue);
+    await fresh.writeAsString(jsonEncode(first.toJson()));
+    final second = DrawerStore(file: fresh);
+    await second.load();
+    expect(second.askForWallpaper, isTrue); // left before it was asked
+    second.wallpaperAsked();
+    await fresh.writeAsString(jsonEncode(second.toJson()));
+    final third = DrawerStore(file: fresh);
+    await third.load();
+    expect(third.askForWallpaper, isFalse);
     await dir.delete(recursive: true);
   });
 }

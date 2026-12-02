@@ -1830,6 +1830,51 @@ void main() {
       expect(find.text('Your wallpaper changed'), findsNothing);
     });
 
+    testWidgets('the first start asks for a picture of the wallpaper, once', (tester) async {
+      capture = {'wallpaper': '/data/drawer/wallpaper_2.jpg', 'blurred': '/data/drawer/blur_3.png', 'id': 12};
+      // A store that was loaded with nothing saved, as at the first start.
+      final store = DrawerStore()..askForWallpaper = true;
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      expect(find.text('Set up your wallpaper'), findsOneWidget);
+      expect(store.askForWallpaper, isFalse); // asked: not again
+      await tester.tap(find.text('Capture'));
+      await tester.pumpAndSettle();
+      expect(captures, 1);
+      expect(store.appearance.wallpaper, '/data/drawer/wallpaper_2.jpg');
+      expect(store.appearance.wallpaperId, 12);
+      expect(find.text('Set up your wallpaper'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('at the first start a picture can be chosen instead, or neither', (tester) async {
+      var store = DrawerStore()..askForWallpaper = true;
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose a picture'));
+      await tester.pumpAndSettle();
+      expect(captures, 0);
+      expect(store.appearance.wallpaper, '/data/drawer/wallpaper_1.jpg');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      store = DrawerStore()..askForWallpaper = true;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(captures, 0);
+      expect(store.appearance.wallpaper, isNull);
+      expect(store.askForWallpaper, isFalse);
+      // Not asked when it comes back, either.
+      await resume(tester);
+      expect(find.text('Set up your wallpaper'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('never asked without a picture of the wallpaper', (tester) async {
       wallpaperNow = 13;
       await tester.pumpWidget(drawer(DrawerStore()));
