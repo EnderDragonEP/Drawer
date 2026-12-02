@@ -1910,6 +1910,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.lastCategory, 'utility');
 
+    // While a finger is on the bar, another category is opened by a swipe between pages
+    // (with another finger): the lens goes there from under the finger, as the bottom
+    // bar's does, and stays there when the finger lets go, which opens nothing.
+    expect(store.lastCategory, 'utility');
+    final held = await tester.startGesture(tester.getCenter(slots.at(0)));
+    await tester.pump(const Duration(milliseconds: 50));
+    // Soon enough: a finger held still for half a second opens the category's menu.
+    await tester.fling(find.byType(PageView), const Offset(-500, 0), 4000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(store.lastCategory, store.categories[3].id);
+    expect(lens().position, closeTo(3, 0.1));
+    expect(lens().lift, 1); // still held
+    await held.moveBy(const Offset(0, 4)); // a finger is never quite still
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(lens().position, closeTo(3, 0.05));
+    await held.up();
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, store.categories[3].id);
+    expect(lens().position, closeTo(3, 0.01));
+    expect(lens().lift, 0);
+    expect(find.text('Remove "Communication" category'), findsNothing); // no menu either
+    // A finger that moves on along the bar after that takes the lens back, and opens what
+    // it comes over.
+    final again = await tester.startGesture(tester.getCenter(slots.at(0)));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.fling(find.byType(PageView), const Offset(500, 0), 4000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(store.lastCategory, 'utility');
+    expect(lens().position, closeTo(2, 0.1));
+    await again.moveBy(Offset(0, tester.getCenter(slots.at(1)).dy - tester.getCenter(slots.at(0)).dy));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(store.lastCategory, 'internet');
+    expect(lens().position, closeTo(1, 0.1));
+    await again.up();
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, 'internet');
+    expect(lens().position, closeTo(1, 0.01));
+    await tester.tap(slots.at(2));
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, 'utility');
+
     // A finger held still on a category opens its menu, and opens no category.
     await tester.longPress(slots.at(0));
     await tester.pumpAndSettle();
