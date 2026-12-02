@@ -61,6 +61,9 @@ Kotlin files, and the one package is pure Dart and shaders.
     quarter.
   - With Best, the lens pulls what is around it into its rim, in the colours of a prism (the
     package's `IndicatorLensOptics`). Pulled out as the index strip it loses the colours.
+  - The pill lifts off as the lens whenever it has somewhere to go along the bar, with or
+    without a finger on it: let go of over another category, after a swipe between pages,
+    or when a category is opened from a menu. It comes down as the pill once it is there.
   What the side bar does not do: the bottom bar draws the open category's icon over its
   lens, folded back at the rim, with a widget the package keeps to itself; at a side the
   icon is under the lens. Nor the faint light the bottom bar has under a finger.

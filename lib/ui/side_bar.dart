@@ -183,6 +183,11 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     _out.step(seconds);
     _press.step(seconds);
     _lean.step(seconds);
+    // The lens that was up for its way along the bar is there.
+    if (_onItsWay && _pointer == null && !_far) {
+      _onItsWay = false;
+      _lift.reverse();
+    }
     _frame.value++;
     if (_pos.resting && _out.resting && _press.resting && _lean.resting) _clock.stop();
   }
@@ -344,6 +349,21 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
   void _rest(int index) {
     _resting = index;
     _spring(_pos, index.toDouble(), spring: _travel);
+    _liftForTheWay();
+  }
+
+  /// Whether the lens is up because it has somewhere to go along the bar, with no finger
+  /// on it, and whether it is still far from there (by the package's measure for its bar).
+  bool _onItsWay = false;
+  bool get _far => (_pos.value - _pos.target).abs() * 2 / max(1, _categories.length - 1) > 0.05;
+
+  /// The lens is up for as long as it has somewhere to go along the bar, as the package's
+  /// is: however another category was opened (let go over it, a swipe between pages, the
+  /// menu), the pill lifts off as the lens, goes there, and comes down as the pill again.
+  void _liftForTheWay() {
+    if (_pointer != null || _homeAfter) return;
+    _onItsWay = _far;
+    _onItsWay ? _lift.forward() : _lift.reverse();
   }
 
   void _onDown(PointerDownEvent event) {
@@ -355,6 +375,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     _moved = _menuShown = _parted = _picking = _sliding = false;
     _downOn = _over(_finger.dy);
     _shown = widget.letter == null ? widget.current : null;
+    _onItsWay = false;
     _lift.forward();
     _swellUp(true);
     _spring(_pos, _posAt(_finger.dy), spring: _travel);
@@ -504,7 +525,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
         _rest(i);
         _show(i);
       }
-      _lift.reverse();
+      // The lens comes down once it is where it rests ([_rest]).
     }
     setState(() => _touch = null);
   }

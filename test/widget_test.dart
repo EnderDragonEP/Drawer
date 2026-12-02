@@ -1841,11 +1841,21 @@ void main() {
     expect(lens().position, closeTo(2, 0.01));
     expect(lens().lift, 0);
 
-    // A swipe between pages takes the pill to the category swiped to.
+    // A swipe between pages takes the pill to the category swiped to. It goes there as the
+    // lens, lifted off the bar with no finger on it, as the package's bar has it, and is
+    // the pill again once there.
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    var up = 0.0;
+    for (var i = 0; i < 12 && lens().position < 2.9; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (lens().lift > up) up = lens().lift;
+    }
+    expect(up, greaterThan(0.5));
+    expect(find.byWidgetPredicate((w) => w is AnimatedGlassIndicator && w.paintGlass), findsOneWidget);
     await tester.pumpAndSettle();
     expect(store.lastCategory, store.categories[3].id);
     expect(lens().position, closeTo(3, 0.01));
+    expect(lens().lift, 0);
 
     // On a short screen they share the height there is.
     tester.view.physicalSize = const Size(800, 300);
