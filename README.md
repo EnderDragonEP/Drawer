@@ -10,10 +10,9 @@ Kotlin files, and the one package is pure Dart and shaders.
 - **Title bar:** each category's name, search, and the ⋯ menu. As in Smart Launcher, it sits
   right above the category's icons and moves with them: at the bottom when the category is
   short (with Move icons down on), and pinned to the top, with the icons scrolling under it,
-  when it's long. Turn off **Title bar above the app list** in Settings to keep one bar at the
-  top of the screen instead. Tap the name for the
-  quick menu, a text popup as in Smart Launcher (a glass menu with iOS submenus here): Add (folder, category), Sorting, Category bar,
-  Hidden apps and Settings. Long press the name to edit the category.
+  when it's long. Tap the name for the quick menu, a text popup as in Smart Launcher (a glass
+  menu with iOS submenus here): Add (folder, category), Sorting, Category bar, Hidden apps and
+  Settings. Long press the name to edit the category.
 - **Grid:** the category's apps and folders. Two settings work as in Smart Launcher. **Move
   icons down** (on by default) puts a category that doesn't fill the screen at the bottom,
   near your thumb. **Stack apps from bottom** (off by default) mirrors the grid: the first row
@@ -267,7 +266,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
   folder** and **Add category** at the top, sorting capsules, then Edit categories, Reorder,
   Hidden apps and **Settings**. Settings is a set of pages as in iOS's Settings app: Appearance,
   Icon pack, the layout options (columns, category bar position, Stack apps from bottom, Move
-  icons down, Title bar above the app list, Icon labels, Categories label),
+  icons down, Icon labels, Categories label),
   Search apps by index, Gesture support, and Import from Smart Launcher.
 
 ## Code

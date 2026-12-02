@@ -934,18 +934,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(20));
 
-    // Title bar above the app list off: the title stays at the top, the list still at the bottom.
+    // A short list again: the title is back down with it.
     store.setApps([AppInfo(component: 'com.whatsapp/.Main', package: 'com.whatsapp', label: 'WhatsApp')]);
-    store.setTitleAboveList(false);
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(20));
-    expect(tester.getTopLeft(find.text('WhatsApp')).dy, greaterThan(300));
-    store.setTitleAboveList(true);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('Communication')).dy, greaterThan(300));
 
     // Move icons down off: at the top either way.
-    store.setApps([AppInfo(component: 'com.whatsapp/.Main', package: 'com.whatsapp', label: 'WhatsApp')]);
     store.setMoveIconsDown(false);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('Communication')).dy, lessThan(20));

@@ -273,13 +273,6 @@ class SettingsPage extends StatelessWidget {
               icon: settingIcon(CupertinoIcons.arrow_down_circle_fill, CupertinoColors.systemOrange),
             ),
             toggle(
-              'Title bar above the app list',
-              store.titleAboveList,
-              store.setTitleAboveList,
-              description: 'The title moves with the list; off, it stays at the top of the screen',
-              icon: settingIcon(CupertinoIcons.textformat, CupertinoColors.systemPink),
-            ),
-            toggle(
               'Icon labels',
               store.showLabels,
               store.setShowLabels,

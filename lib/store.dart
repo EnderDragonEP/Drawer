@@ -152,9 +152,6 @@ class DrawerStore extends ChangeNotifier {
   /// Pulling the drawer down closes it.
   bool gestures = true;
 
-  /// The title bar sits right above the app list and moves with it (else at the top).
-  bool titleAboveList = true;
-
   /// Light or dark, the Liquid Glass look, and the picture of the wallpaper behind it.
   Appearance appearance = const Appearance();
 
@@ -289,7 +286,6 @@ class DrawerStore extends ChangeNotifier {
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
     gestures = (j['gestures'] as bool?) ?? true;
-    titleAboveList = (j['titleAboveList'] as bool?) ?? true;
     // The old theme ("look") is not carried over: Liquid Glass replaced it.
     appearance = j['appearance'] is Map
         ? Appearance.fromJson((j['appearance']! as Map).cast())
@@ -323,7 +319,6 @@ class DrawerStore extends ChangeNotifier {
     'categoryLabels': categoryLabels,
     'searchByIndex': searchByIndex,
     'gestures': gestures,
-    'titleAboveList': titleAboveList,
     'appearance': appearance.toJson(),
     'wallpaperLight': _wallpaperLight,
     'wallpaperLightOf': _wallpaperLightOf,
@@ -1028,11 +1023,6 @@ class DrawerStore extends ChangeNotifier {
 
   void setGestures(bool v) {
     gestures = v;
-    _changed();
-  }
-
-  void setTitleAboveList(bool v) {
-    titleAboveList = v;
     _changed();
   }
 

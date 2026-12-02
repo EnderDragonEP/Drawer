@@ -54,9 +54,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   PageController? _pages;
 
-  /// The open category. Changing it rebuilds only what shows it (the category bar, a title
-  /// bar at the top), not the pages: a swipe changes it half way, and rebuilding both pages'
-  /// grids then made the swipe stutter.
+  /// The open category. Changing it rebuilds only what shows it (the category bar), not the
+  /// pages: a swipe changes it half way, and rebuilding both pages' grids then made the swipe
+  /// stutter.
   final _open = ValueNotifier<String?>(null);
   String? get _current => _open.value;
   set _current(String? id) => _open.value = id;
@@ -731,10 +731,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         child: _pullToClose(
           Column(
             children: [
-              // Category pages have their own title bar, just above their icons.
-              // Category pages and index results have their title bar just above their icons,
-              // unless it is set to stay at the top.
-              if (_searching || !store.titleAboveList)
+              // Category pages and index results have their title bar just above their icons:
+              // this one is the search field's.
+              if (_searching)
                 WallpaperRegion(
                   store: store,
                   // Shows the open category's name. The search field comes down into place.
@@ -921,7 +920,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     final apps = store.appsUnder(letter);
     return _Block(
       store: store,
-      title: store.titleAboveList ? _titleBar() : null,
+      title: _titleBar(),
       empty: (context) => Padding(
         padding: const EdgeInsets.all(32),
         child: Text('No apps', style: TextStyle(color: Palette.onWallpaper(context).dim)),
@@ -945,11 +944,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         if (!_nearing) _setCurrent(cats[i].id);
       },
       childrenDelegate: SliverChildBuilderDelegate(
-        (context, i) => _CategoryGrid(
-          store: store,
-          categoryId: cats[i].id,
-          title: store.titleAboveList ? _titleBar(cats[i].id) : null,
-        ),
+        (context, i) => _CategoryGrid(store: store, categoryId: cats[i].id, title: _titleBar(cats[i].id)),
         childCount: cats.length,
       ),
     );
@@ -1125,9 +1120,7 @@ class _CategoryGrid extends StatelessWidget {
   const _CategoryGrid({required this.store, required this.categoryId, required this.title});
   final DrawerStore store;
   final String categoryId;
-
-  /// Null when the title bar is at the top of the screen instead.
-  final Widget? title;
+  final Widget title;
 
   @override
   Widget build(BuildContext context) {
@@ -1173,7 +1166,7 @@ class _Block extends StatelessWidget {
     required this.tileBuilder,
   });
   final DrawerStore store;
-  final Widget? title;
+  final Widget title;
   final WidgetBuilder empty;
   final int count;
   final Widget Function(BuildContext, int index, double width) tileBuilder;
@@ -1189,7 +1182,7 @@ class _Block extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ?title,
+                title,
                 if (count == 0)
                   Builder(builder: empty)
                 else
