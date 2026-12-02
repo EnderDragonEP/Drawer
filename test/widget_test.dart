@@ -237,6 +237,17 @@ void main() {
     expect(find.text('Communication'), findsOneWidget);
     expect(find.text('WhatsApp'), findsOneWidget);
 
+    // A swipe sideways over a letter's apps leaves them too, either way.
+    for (final way in [const Offset(-200, 0), const Offset(200, 0)]) {
+      await tester.tap(find.text('C'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chrome'), findsOneWidget);
+      await tester.fling(find.text('Chrome'), way, 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('WhatsApp'), findsOneWidget);
+      expect(find.text('Chrome'), findsNothing);
+    }
+
     store.setSearchByIndex(false);
     await tester.pumpAndSettle();
     expect(find.text('C'), findsNothing);
@@ -364,6 +375,11 @@ void main() {
     expect(out(), inExclusiveRange(0.3, 0.6));
     expect(find.text('C'), findsNothing);
     expect(find.text('WhatsApp'), findsOneWidget);
+    // The lens has left the bar: no category is marked as the open one in it.
+    GlassSegmentedControl segments() =>
+        tester.widget<GlassSegmentedControl>(find.byType(GlassSegmentedControl));
+    expect(segments().selectedIconColor, segments().unselectedIconColor);
+    expect(segments().indicatorColor, const Color(0x00000000));
     // Further, it parts from the bar and is the strip of letters; the letter under the finger
     // shows its apps at once.
     await finger.moveBy(const Offset(-30, 0));
@@ -385,6 +401,18 @@ void main() {
     expect(find.text('Termux'), findsOneWidget);
     expect(find.text('C'), findsNothing);
     expect(find.text('T'), findsOneWidget); // the title
+    // While a letter's apps show, the bar still marks no category, and a swipe in from the
+    // screen's edge is Android's again: Back leaves them.
+    expect(segments().indicatorColor, const Color(0x00000000));
+    expect(excluded.last, isEmpty);
+    // A swipe sideways over the apps leaves them too, either way.
+    await tester.fling(find.text('Termux'), const Offset(200, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('Communication'), findsOneWidget);
+    expect(segments().selectedIconColor, Accent.blue.light);
+    expect(segments().indicatorColor, isNot(const Color(0x00000000)));
+    expect(excluded.last, isNotEmpty);
 
     // Brought back over the bar before letting go: no letter after all.
     finger = await tester.startGesture(from);

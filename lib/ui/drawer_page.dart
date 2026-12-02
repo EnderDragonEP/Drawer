@@ -586,10 +586,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       BarPosition.right => const Offset(80, 0),
       BarPosition.bottom => const Offset(0, 80),
     };
-    Widget barOf({int pulls = 0}) => ValueListenableBuilder(
+    Widget barOf({int pulls = 0, bool quiet = false}) => ValueListenableBuilder(
       valueListenable: _open,
       builder: (context, current, _) =>
-          _CategoryBar(store: store, current: current, onOpen: _openCategory, pulls: pulls),
+          _CategoryBar(store: store, current: current, onOpen: _openCategory, pulls: pulls, quiet: quiet),
     );
     final bar = WallpaperRegion(
       store: store,
@@ -630,7 +630,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
             child: _arriving(
               _swap,
               from: const Offset(0, 20),
-              letter != null ? _letterResults(letter) : _pager(),
+              letter != null ? _swipeBack(_letterResults(letter)) : _pager(),
             ),
           ),
           if (store.searchByIndex && besideGrid) strip(atLeft: false),
@@ -681,7 +681,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                     store.categories.indexWhere((c) => c.id == _current),
                     Size(width, box.maxHeight),
                   ),
-                  bar: (pulls) => barOf(pulls: pulls),
+                  // With the lens out of the bar, and while it is a letter's apps that show,
+                  // no category is the open one.
+                  bar: (pulls, {required pulling}) => barOf(pulls: pulls, quiet: pulling || letter != null),
                 ),
               ),
             ),
@@ -903,6 +905,19 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   /// The apps under an index letter, from every category.
   /// As a category page: the letter's title bar right above its apps, as one block.
+  /// The apps under a letter ([child]), which a swipe sideways leaves, either way, as
+  /// Android's Back gesture does from either edge: far enough, or fast enough.
+  Widget _swipeBack(Widget child) => GestureDetector(
+    behavior: HitTestBehavior.translucent,
+    onHorizontalDragStart: (_) => _swiped = 0,
+    onHorizontalDragUpdate: (d) => _swiped += d.primaryDelta ?? 0,
+    onHorizontalDragEnd: (d) {
+      if (_swiped.abs() > 64 || (d.primaryVelocity ?? 0).abs() > 400) _closeLetter();
+    },
+    child: child,
+  );
+  double _swiped = 0;
+
   Widget _letterResults(String letter) {
     final apps = store.appsUnder(letter);
     return _Block(
@@ -1212,7 +1227,13 @@ class _Block extends StatelessWidget {
 /// The bar knows taps and drags only, so the last two are the app's, on a slot laid over each
 /// category ([_CategorySlot]) that lets every other touch through to the bar.
 class _CategoryBar extends StatelessWidget {
-  const _CategoryBar({required this.store, required this.current, required this.onOpen, this.pulls = 0});
+  const _CategoryBar({
+    required this.store,
+    required this.current,
+    required this.onOpen,
+    this.pulls = 0,
+    this.quiet = false,
+  });
   final DrawerStore store;
   final String? current;
   final void Function(String id) onOpen;
@@ -1221,6 +1242,10 @@ class _CategoryBar extends StatelessWidget {
   /// built anew for each: its lens, lifted while a finger is down on it, is then down, as the
   /// pull takes the lens out of the bar (see [IndexPull]).
   final int pulls;
+
+  /// Whether no category is marked as the open one: no pill, and its icon as the others'.
+  /// While the lens is out of the bar as the index strip, and while a letter's apps show.
+  final bool quiet;
 
   /// The margins the bottom bar keeps around itself. They are given to the bar, not put
   /// around it, as its lens is drawn in them when it lifts off the bar.
@@ -1298,8 +1323,9 @@ class _CategoryBar extends StatelessWidget {
       verticalPadding: _aboveAndBelow,
       barHeight: _height,
       iconSize: iconSize,
-      selectedIconColor: palette.accent,
+      selectedIconColor: quiet ? palette.text : palette.accent,
       unselectedIconColor: palette.text,
+      indicatorColor: quiet ? const Color(0x00000000) : null,
       settings: look.barSettings,
       quality: look.quality,
     );
@@ -1454,11 +1480,11 @@ class _CategoryBar extends StatelessWidget {
                     selectedIndex: open,
                     onSegmentSelected: (i) => onOpen(categories[i].id),
                     iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
-                    selectedIconColor: palette.accent,
+                    selectedIconColor: quiet ? palette.text : palette.accent,
                     unselectedIconColor: palette.text,
                     // The strip of glass behind it is the track; the pill as the tab bar's.
                     backgroundColor: const Color(0x00000000),
-                    indicatorColor: palette.text.withValues(alpha: 0.1),
+                    indicatorColor: quiet ? const Color(0x00000000) : palette.text.withValues(alpha: 0.1),
                     useOwnLayer: true,
                     quality: look.quality,
                   ),

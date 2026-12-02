@@ -65,8 +65,9 @@ class IndexPull extends StatefulWidget {
   final Rect? Function() lens;
 
   /// The bar, for the count of pulls so far: a bar with a new count is one built anew, which
-  /// has no lens up, though the finger that lifted it is still down.
-  final Widget Function(int pulls) bar;
+  /// has no lens up, though the finger that lifted it is still down. And whether a pull is on
+  /// ([pulling]): the lens has then left the bar, which marks no category as the open one.
+  final Widget Function(int pulls, {required bool pulling}) bar;
 
   @override
   State<IndexPull> createState() => IndexPullState();
@@ -215,15 +216,25 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
     if (cancelled) widget.onCancel();
   }
 
-  /// The part of the lane told to Android as the app's own, in the screen's pixels.
+  /// The part of the lane told to Android as the app's own, in the screen's pixels; null
+  /// when none is.
   Rect? _excluded;
 
   /// Tells Android that a swipe in from the screen's edge over the bar is the app's: with
   /// gesture navigation it is Back otherwise, and the pull would never begin. Android takes
   /// 200 dp of an edge at most, and the bar is at the lane's bottom, so that is its bottom
   /// 200 dp.
+  ///
+  /// Not while a letter's apps are shown: a swipe in from the edge is then Back, which leaves
+  /// them (a pull for another letter begins further in, on the bar's icons).
   void _exclude(Duration _) {
     if (!mounted) return;
+    if (widget.current != null && _from == null) {
+      if (_excluded == null) return;
+      _excluded = null;
+      Native.excludeBackGesture(const []).catchError((Object e) => debugPrint('$e'));
+      return;
+    }
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
     final ratio = MediaQuery.devicePixelRatioOf(context);
@@ -271,7 +282,7 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
             onHorizontalDragCancel: _end,
             child: AnimatedBuilder(
               animation: _out,
-              child: widget.bar(_pulls),
+              child: widget.bar(_pulls, pulling: _from != null),
               builder: (context, bar) {
                 final out = _out.value;
                 final strip = _strip;

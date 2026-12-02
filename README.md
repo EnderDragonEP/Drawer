@@ -93,8 +93,8 @@ the other side of the icons instead, and the bar has the whole height (`atSide` 
 under that letter, from all categories, with a bubble beside the strip, over the icons, showing
 the letter under your finger.
 As on a category page, the letter's title bar sits right above its apps. The apps stay on
-screen after you lift your finger. Back, ✕, a category or launching an app
-returns to the grid. Accented letters are filed under their plain letter (É under E). Anything
+screen after you lift your finger. Back, ✕, a swipe sideways over the apps (either way), a
+category or launching an app returns to the grid. Accented letters are filed under their plain letter (É under E). Anything
 else, such as digits or Chinese names, goes under #.
 
 **Pull the index out of the bar** (⋯ › Settings, off by default) hides the strip while the
@@ -124,10 +124,14 @@ to pull the strip out of sideways, and it stays where it is.
 - The first letter's apps open a moment (160 ms) after the strip parts from the bar, or at
   once if you let go sooner: building their page would take the frames the strip draws out
   in.
+- While the lens is out of the bar, and while a letter's apps show, the bar marks no category
+  as the open one: no pill, and its icon as the others' (`quiet` in `_CategoryBar`).
 - With gesture navigation, Android takes a swipe in from the screen's edge as Back. Drawer
   asks for the bar's edge to be left to it (`excludeBackGesture` in `MainActivity.kt`,
   Android 10 and later), which Android grants for 200 dp of an edge, counted from the bottom,
-  where the bar is.
+  where the bar is. While a letter's apps show, the edge is Android's again, so that the
+  Back swipe leaves them; a pull for another letter then begins further in, on the bar's
+  icons.
 - The strip cannot be reached with a screen reader this way: leave the setting off to keep
   the strip on screen.
 
