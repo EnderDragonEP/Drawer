@@ -162,7 +162,10 @@ Widget toggle(String title, bool value, ValueChanged<bool>? onChanged, {String? 
       leading: icon,
       title: Text(title),
       subtitle: description == null ? null : Text(description),
-      trailing: GlassSwitch(value: value, onChanged: onChanged),
+      trailing: Builder(
+        builder: (context) =>
+            GlassSwitch(value: value, onChanged: onChanged, activeColor: Palette.of(context).switchOn),
+      ),
       onTap: onChanged == null ? null : () => onChanged(!value),
     );
 
@@ -388,6 +391,12 @@ class AppearancePage extends StatelessWidget {
                   ),
                 ),
                 description: 'Light or dark as the rest of your phone',
+              ),
+              toggle(
+                'Material You',
+                a.materialYou,
+                (on) => set(a.copyWith(materialYou: on)),
+                description: "Your phone's colours, from its wallpaper, instead of blue",
               ),
             ]),
             section(

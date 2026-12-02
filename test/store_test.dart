@@ -236,6 +236,12 @@ void main() {
     expect(Appearance.fromJson({'glass': 'clear'}).tint, tintRegular);
     expect(Appearance.fromJson({'glass': 'tinted'}).tint, tintTinted);
     expect(Appearance.fromJson(const Appearance(tint: 0.3).toJson()).tint, 0.3);
+    // Material You is off unless asked for, and kept.
+    expect(Appearance.fromJson({}).materialYou, isFalse);
+    expect(Appearance.fromJson(const Appearance(materialYou: true).toJson()).materialYou, isTrue);
+    expect(Accent.fromJson(Accent.blue.toJson()), Accent.blue);
+    expect(Accent.fromJson(null), isNull);
+    expect(themeFor(Brightness.dark, Accent.blue).cupertinoOverrideTheme!.primaryColor, Accent.blue.dark);
   });
 
   testWidgets('behind glass, a dim that deepens toward the clear end, as Apple advises', (tester) async {

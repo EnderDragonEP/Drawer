@@ -87,6 +87,7 @@ class MainActivity : FlutterActivity() {
                 "pickWallpaperPicture" -> pickPicture(result, call.argument<Int>("amount") ?: 50)
                 "captureWallpaper" -> captureWallpaper(result, call.argument<Int>("amount") ?: 50)
                 "wallpaperId" -> result.success(wallpaperId(this))
+                "systemColors" -> background(result) { systemColors(this) }
                 "lastCrash" -> background(result) { takeLastCrash(this) }
                 "blurPicture" -> {
                     val amount = call.argument<Int>("amount") ?: 50

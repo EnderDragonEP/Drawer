@@ -31,6 +31,7 @@ Future<DrawerStore> startUp() async {
 
   final store = DrawerStore(file: File('${await Native.dataDir()}/drawer.json'));
   await store.load();
+  store.refreshAccent();
   await store.loadCachedApps();
   // The glass's shaders, before the first frame. The package's own watch on frame times
   // reports a slow stretch as an error, which would fail the performance test
@@ -61,11 +62,12 @@ class DrawerApp extends StatelessWidget {
           title: 'Drawer',
           debugShowCheckedModeBanner: false,
           themeMode: a.mode.themeMode,
-          theme: lightTheme,
-          darkTheme: darkTheme,
+          theme: themeFor(Brightness.light, store.accent),
+          darkTheme: themeFor(Brightness.dark, store.accent),
           color: Colors.transparent,
           builder: (context, child) => GlassLookScope(
             tint: a.tint,
+            accent: store.accent,
             level: a.level,
             picture: a.background != null,
             // How dark the wallpaper is, for glass anywhere in the app (popups, sheets) to be

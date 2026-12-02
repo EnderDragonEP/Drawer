@@ -120,6 +120,15 @@ is liquid_glass_widgets' (see [Which widget draws what](#which-widget-draws-what
 **⋯ › Settings › Appearance** is laid out like iOS's Display & Brightness:
 - **Appearance:** Light or Dark (with a small picture of each), or **Automatic**, which
   follows the phone. Text, icons, glass and Settings follow it.
+- **Material You:** tints the app (the open category, buttons, switches, checkmarks) with
+  your phone's colours instead of iOS's blue. On Android 12 and later that is the palette
+  Android makes of your wallpaper, or the one picked in its Wallpaper & style settings
+  (`system_accent1`, tone 600 in light appearance and 200 in dark). On Android 8.1 to 11
+  Android only tells the wallpaper's main colour, and on Android 8.0 nothing, where Drawer
+  takes the main colour of the picture of the wallpaper behind the App page, if there is
+  one: a palette is made of that colour as Material does (`Accent.fromSeed`). Blue when
+  there is nothing to go by. The colours are looked up again each time Drawer comes to the
+  front (`DrawerStore.refreshAccent`), and kept for the next start.
 - **Liquid Glass:** a slider, as in iOS 27, from clear (more transparent) at the left to
   tinted (more opaque, adding contrast to content and controls) at the right, under a sample
   of real glass over your wallpaper. The middle, where the thumb settles, is the glass as it
@@ -215,12 +224,12 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/ui/drawer_page.dart` | The App page: top bar, category pager, category bar, search |
 | `lib/ui/tiles.dart` | Icons, folder icons, draggable tiles, the grid |
 | `lib/ui/folder_view.dart` | An open folder |
-| `lib/appearance.dart` | The appearance settings, the app's themes, and the colours of text and of what is on glass |
+| `lib/appearance.dart` | The appearance settings, the app's tint (`Accent`) and themes, and the colours of text and of what is on glass |
 | `lib/ui/glass.dart` | Where the app's settings meet liquid_glass_widgets: its glass settings from the Liquid Glass slider, its quality tier from the glass quality, and `Glass`, its container set up that way |
 | `lib/ui/popup.dart` | The long press popup next to an icon, and the glass of menus and folders |
 | `lib/ui/sheets.dart` | Menus, sheets, dialogs, toasts, pickers and the quick menu, on the package's sheet, dialog, toast, list and field widgets |
 | `lib/ui/settings_page.dart` | Settings, Appearance, Icon pack and Edit categories pages, on the package's grouped sections and controls |
-| `android/.../WallpaperCapture.kt` | Captures the wallpaper: a bare screen, then one frame of it |
+| `android/.../WallpaperCapture.kt` | Captures the wallpaper: a bare screen, then one frame of it. Also Android's colours for Material You |
 | `android/.../WallpaperPicture.kt` | Keeps the picture of the wallpaper and blurs a copy |
 
 ## Icon

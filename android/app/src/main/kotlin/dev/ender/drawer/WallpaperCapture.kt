@@ -391,3 +391,27 @@ fun wallpaperId(context: Context): Int? = try {
 } catch (e: Exception) {
     null
 }
+
+/**
+ * The colours Android has for Material You, as ARGB. Android 12 and later makes a palette of
+ * the wallpaper (or of a colour picked in Wallpaper & style): its tint for the light
+ * appearance ("light") and for the dark one ("dark"), the tones Material takes as primary.
+ * Before that, Android 8.1 and later tells the wallpaper's main colour ("seed"), which needs
+ * no permission; Dart makes the palette of it. Empty on Android 8.0, or when the wallpaper
+ * has no colours to tell.
+ */
+fun systemColors(context: Context): Map<String, Int> {
+    val colors = mutableMapOf<String, Int>()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        colors["light"] = context.getColor(android.R.color.system_accent1_600)
+        colors["dark"] = context.getColor(android.R.color.system_accent1_200)
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        try {
+            WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                ?.primaryColor?.toArgb()?.let { colors["seed"] = it }
+        } catch (e: Exception) {
+            // No colours: Dart falls back on the picture of the wallpaper, or on blue.
+        }
+    }
+    return colors
+}

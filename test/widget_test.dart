@@ -54,8 +54,11 @@ void main() {
   Object? capture;
   var captures = 0;
   String? crash;
+  // The colours Android has for Material You (see Native.systemColors).
+  var systemColors = <String, int>{};
 
   setUp(() {
+    systemColors = {};
     launched.clear();
     iconsAsked.clear();
     windowLooks.clear();
@@ -89,6 +92,8 @@ void main() {
           return report;
         case 'wallpaperId':
           return wallpaperNow;
+        case 'systemColors':
+          return systemColors;
         case 'captureWallpaper':
           captures++;
           final answer = capture;
@@ -616,6 +621,89 @@ void main() {
     store.setAppearance(store.appearance.copyWith(mode: AppearanceMode.automatic));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.text('WhatsApp')).style!.color, const Color(0xFF000000));
+  });
+
+  testWidgets("Material You tints the app with the phone's colours instead of blue", (tester) async {
+    // Android 12's own palette, as Kotlin sends it: ARGB in a signed 32 bit int.
+    const light = Color(0xFF6750A4), dark = Color(0xFFD0BCFF);
+    systemColors = {'light': light.toARGB32().toSigned(32), 'dark': dark.toARGB32().toSigned(32)};
+    final store = DrawerStore()
+      ..pictureAccent = (_) async => const Accent(Color(0xFF112233), Color(0xFF445566));
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    GlassTabBar bar() => tester.widget<GlassTabBar>(find.byType(GlassTabBar));
+    expect(store.accent, Accent.blue);
+    expect(bar().selectedIconColor, Accent.blue.light);
+
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Material You'));
+    await tester.pumpAndSettle();
+    expect(store.appearance.materialYou, isTrue);
+    expect(store.accent, const Accent(light, dark));
+    // It reaches the app's own colours, and the theme that the package's controls (and
+    // Cupertino's) take their tint from.
+    final row = tester.element(find.text('Material You'));
+    expect(Palette.of(row).accent, light);
+    expect(CupertinoTheme.of(row).primaryColor, light);
+    // Switches take it too: they are iOS's green otherwise.
+    GlassSwitch toggle() => tester.widget<GlassSwitch>(
+      find.descendant(
+        of: find.ancestor(of: find.text('Material You'), matching: find.byType(GlassListTile)),
+        matching: find.byType(GlassSwitch),
+      ),
+    );
+    expect(toggle().activeColor, light);
+    await tester.tap(find.text('Material You'));
+    await tester.pumpAndSettle();
+    expect(toggle().activeColor, isNull);
+    await tester.tap(find.text('Material You'));
+    await tester.pumpAndSettle();
+    await back(tester);
+    await back(tester);
+    expect(bar().selectedIconColor, light);
+    store.setAppearance(store.appearance.copyWith(mode: AppearanceMode.dark));
+    await tester.pumpAndSettle();
+    expect(bar().selectedIconColor, dark);
+    expect(CupertinoTheme.of(tester.element(find.byType(GlassTabBar))).primaryColor, dark);
+    store.setAppearance(store.appearance.copyWith(mode: AppearanceMode.light));
+
+    // The palette changes with the wallpaper: looked up again when the app comes back.
+    systemColors = {'light': 0xFF006E1C, 'dark': 0xFF78DC77};
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(bar().selectedIconColor, const Color(0xFF006E1C));
+
+    // Before Android 12 there is only the wallpaper's main colour: a palette is made of it.
+    systemColors = {'seed': const Color(0xFFB3261E).toARGB32().toSigned(32)};
+    await store.refreshAccent();
+    await tester.pumpAndSettle();
+    final made = Accent.fromSeed(const Color(0xFFB3261E));
+    expect(store.accent, made);
+    expect(made.light, isNot(made.dark));
+    expect(bar().selectedIconColor, made.light);
+
+    // On Android 8.0 not even that: the colour of the picture of the wallpaper, if there is
+    // one, and else blue.
+    systemColors = {};
+    await store.refreshAccent();
+    await tester.pumpAndSettle();
+    expect(store.accent, Accent.blue);
+    store.setAppearance(store.appearance.withWallpaper('/data/drawer/wallpaper_1.jpg', null, 1));
+    await tester.pumpAndSettle();
+    expect(store.accent, const Accent(Color(0xFF112233), Color(0xFF445566)));
+    expect(bar().selectedIconColor, const Color(0xFF112233));
+
+    // Off: blue again.
+    store.setAppearance(store.appearance.copyWith(materialYou: false));
+    await tester.pumpAndSettle();
+    expect(store.accent, Accent.blue);
+    expect(bar().selectedIconColor, Accent.blue.light);
   });
 
   testWidgets('choosing an icon pack loads the icons again from it', (tester) async {

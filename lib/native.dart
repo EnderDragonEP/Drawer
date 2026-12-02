@@ -116,6 +116,11 @@ class Native {
   /// Android's id of the wallpaper: it changes whenever the wallpaper does.
   static Future<int?> wallpaperId() => _apps.invokeMethod<int>('wallpaperId');
 
+  /// The colours Android has for Material You, as ARGB: its own palette's tint for the light
+  /// and for the dark appearance ('light' and 'dark', Android 12 and later), or else the
+  /// wallpaper's main colour ('seed', Android 8.1 to 11). Empty when it has neither.
+  static Future<Map<String, int>?> systemColors() => _apps.invokeMapMethod<String, int>('systemColors');
+
   /// Blurs the picked picture again, by [amount] (0 to 100); returns the new copy's path.
   static Future<String?> blurPicture(int amount) =>
       _apps.invokeMethod<String>('blurPicture', {'amount': amount});

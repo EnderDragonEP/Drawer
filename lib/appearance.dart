@@ -41,12 +41,45 @@ enum GlassLevel {
   final GlassQuality quality;
 }
 
+/// The app's tint (selection, prominent buttons, switches), in the light appearance and in
+/// the dark one.
+@immutable
+class Accent {
+  const Accent(this.light, this.dark);
+  final Color light, dark;
+
+  /// iOS's blue (systemBlue): the app's own.
+  static const blue = Accent(Color(0xFF007AFF), Color(0xFF0A84FF));
+
+  /// Material You's for a colour ([seed], a wallpaper's main colour, say): the primary colour
+  /// of the palette Material makes of it, as Android 12 does for its own.
+  factory Accent.fromSeed(Color seed) => Accent(
+    ColorScheme.fromSeed(seedColor: seed).primary,
+    ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark).primary,
+  );
+
+  Color of(Brightness brightness) => brightness == Brightness.dark ? dark : light;
+
+  List<int> toJson() => [light.toARGB32(), dark.toARGB32()];
+
+  static Accent? fromJson(Object? j) => j is List && j.length == 2 && j.every((v) => v is int)
+      ? Accent(Color(j[0] as int), Color(j[1] as int))
+      : null;
+
+  @override
+  bool operator ==(Object other) => other is Accent && other.light == light && other.dark == dark;
+
+  @override
+  int get hashCode => Object.hash(light, dark);
+}
+
 /// How the App page looks: Liquid Glass over a picture of the wallpaper, set up like iOS's
 /// Display & Brightness and Wallpaper settings.
 @immutable
 class Appearance {
   const Appearance({
     this.mode = AppearanceMode.automatic,
+    this.materialYou = false,
     this.tint = tintRegular,
     this.level = GlassLevel.best,
     this.wallpaper,
@@ -59,6 +92,11 @@ class Appearance {
   });
 
   final AppearanceMode mode;
+
+  /// Tints the app with the phone's colours instead of iOS's blue: Android 12's palette,
+  /// which it makes of the wallpaper, and before Android 12 one made of the wallpaper's main
+  /// colour here (see `DrawerStore.accent`).
+  final bool materialYou;
 
   /// How opaque the glass is, as iOS 27's Liquid Glass slider: from 0, clear (more
   /// transparent), to 1, tinted (more opaque, adding contrast to content and controls).
@@ -98,6 +136,7 @@ class Appearance {
 
   Appearance copyWith({
     AppearanceMode? mode,
+    bool? materialYou,
     double? tint,
     GlassLevel? level,
     String? wallpaper,
@@ -109,6 +148,7 @@ class Appearance {
     bool? askOnWallpaperChange,
   }) => Appearance(
     mode: mode ?? this.mode,
+    materialYou: materialYou ?? this.materialYou,
     tint: tint ?? this.tint,
     level: level ?? this.level,
     wallpaper: wallpaper ?? this.wallpaper,
@@ -124,6 +164,7 @@ class Appearance {
   /// [id].
   Appearance withWallpaper(String wallpaper, String? blurred, int? id) => Appearance(
     mode: mode,
+    materialYou: materialYou,
     tint: tint,
     level: level,
     wallpaper: wallpaper,
@@ -138,6 +179,7 @@ class Appearance {
   /// This appearance without a picture of the wallpaper: the real one shows instead.
   Appearance withoutWallpaper() => Appearance(
     mode: mode,
+    materialYou: materialYou,
     tint: tint,
     level: level,
     dimInDark: dimInDark,
@@ -147,6 +189,7 @@ class Appearance {
 
   Map<String, Object?> toJson() => {
     'mode': mode.name,
+    'materialYou': materialYou,
     'tint': tint,
     'level': level.name,
     'wallpaper': wallpaper,
@@ -162,6 +205,7 @@ class Appearance {
     const d = Appearance();
     return Appearance(
       mode: AppearanceMode.values.asNameMap()[j['mode']] ?? d.mode,
+      materialYou: (j['materialYou'] as bool?) ?? d.materialYou,
       // Before the slider there were two choices: Clear, the glass as it comes, and Tinted.
       tint: ((j['tint'] as num?)?.toDouble() ?? (j['glass'] == 'tinted' ? tintTinted : d.tint)).clamp(
         0.0,
@@ -182,6 +226,7 @@ class Appearance {
   bool operator ==(Object other) =>
       other is Appearance &&
       other.mode == mode &&
+      other.materialYou == materialYou &&
       other.tint == tint &&
       other.level == level &&
       other.wallpaper == wallpaper &&
@@ -195,6 +240,7 @@ class Appearance {
   @override
   int get hashCode => Object.hash(
     mode,
+    materialYou,
     tint,
     level,
     wallpaper,
@@ -207,34 +253,43 @@ class Appearance {
   );
 }
 
-/// Light and dark, tinted with iOS's blue; screens slide in as on iOS.
-final lightTheme = _theme(Brightness.light, const Color(0xFF007AFF));
-final darkTheme = _theme(Brightness.dark, const Color(0xFF0A84FF));
+/// The light or the dark theme, tinted with [accent]; screens slide in as on iOS. Kept once
+/// made: a theme is asked for at every build of what is on glass ([OnGlass]).
+ThemeData themeFor(Brightness brightness, [Accent accent = Accent.blue]) {
+  final tint = accent.of(brightness);
+  if (_themes.length > 8) _themes.clear();
+  return _themes[(brightness, tint)] ??= _theme(brightness, tint);
+}
+
+final _themes = <(Brightness, Color), ThemeData>{};
 
 ThemeData _theme(Brightness brightness, Color tint) => ThemeData(
   brightness: brightness,
   colorSchemeSeed: tint,
-  // Cupertino's controls (switches, sliders) take their tint from here: iOS's blue.
+  // Cupertino's controls and the package's (switches, sliders, prominent buttons) take their
+  // tint from here.
   cupertinoOverrideTheme: CupertinoThemeData(brightness: brightness, primaryColor: tint),
   pageTransitionsTheme: const PageTransitionsTheme(
     builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()},
   ),
 );
 
-/// Gives the widgets below how opaque the glass is ([Appearance.tint]), how much work it
-/// does ([Appearance.level]), whether there is a picture of the wallpaper behind the App page
+/// Gives the widgets below the app's tint ([accent]), how opaque the glass is
+/// ([Appearance.tint]), how much work it does ([Appearance.level]), whether there is a picture of the wallpaper behind the App page
 /// ([picture]; without one Android draws the real wallpaper there, outside Flutter), and
 /// whether the wallpaper as a whole is dark ([wallpaperDark]; null when that is not known).
 class GlassLookScope extends InheritedWidget {
   const GlassLookScope({
     super.key,
     required this.tint,
+    this.accent = Accent.blue,
     this.level = GlassLevel.best,
     this.picture = false,
     this.wallpaperDark,
     required super.child,
   });
   final double tint;
+  final Accent accent;
   final GlassLevel level;
   final bool picture;
   final bool? wallpaperDark;
@@ -242,6 +297,7 @@ class GlassLookScope extends InheritedWidget {
   @override
   bool updateShouldNotify(GlassLookScope oldWidget) =>
       tint != oldWidget.tint ||
+      accent != oldWidget.accent ||
       level != oldWidget.level ||
       picture != oldWidget.picture ||
       wallpaperDark != oldWidget.wallpaperDark;
@@ -283,8 +339,9 @@ class WallpaperTone extends InheritedWidget {
 /// The colours text and icons take, from the light or dark appearance (iOS's label colours).
 @immutable
 class Palette {
-  const Palette._(this.dark, this.tint);
+  const Palette._(this.dark, this.tint, this._accent);
   final bool dark;
+  final Accent _accent;
 
   /// How opaque the glass is ([Appearance.tint]).
   final double tint;
@@ -299,7 +356,7 @@ class Palette {
         tone ??
         context.dependOnInheritedWidgetOfExactType<WallpaperTone>()?.dark ??
         context.dependOnInheritedWidgetOfExactType<GlassLookScope>()?.wallpaperDark;
-    return dark == null || dark == palette.dark ? palette : Palette._(dark, palette.tint);
+    return dark == null || dark == palette.dark ? palette : Palette._(dark, palette.tint, palette._accent);
   }
 
   /// For glass and what is on it: while the glass is see-through it is in effect the
@@ -311,9 +368,20 @@ class Palette {
     return palette.tint < 0.7 ? onWallpaper(context) : palette;
   }
 
-  static Palette of(BuildContext context) => Palette._(
-    Theme.of(context).brightness == Brightness.dark,
-    context.dependOnInheritedWidgetOfExactType<GlassLookScope>()?.tint ?? tintRegular,
+  static Palette of(BuildContext context) {
+    final look = context.dependOnInheritedWidgetOfExactType<GlassLookScope>();
+    return Palette._(
+      Theme.of(context).brightness == Brightness.dark,
+      look?.tint ?? tintRegular,
+      look?.accent ?? Accent.blue,
+    );
+  }
+
+  /// The theme for what is on a light or dark surface here, whatever the appearance: with
+  /// the app's tint.
+  static ThemeData themeOf(BuildContext context, {required bool dark}) => themeFor(
+    dark ? Brightness.dark : Brightness.light,
+    context.dependOnInheritedWidgetOfExactType<GlassLookScope>()?.accent ?? Accent.blue,
   );
 
   /// Text and icons (iOS label).
@@ -322,8 +390,18 @@ class Palette {
   /// Less important text (iOS secondaryLabel).
   Color get dim => dark ? const Color(0x99EBEBF5) : const Color(0x993C3C43);
 
-  /// The tint: selection, prominent buttons, switches (iOS systemBlue).
-  Color get accent => dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF);
+  /// The tint: selection, prominent buttons, switches. iOS's blue, or the phone's colour
+  /// with Material You ([Appearance.materialYou]).
+  Color get accent => dark ? _accent.dark : _accent.light;
+
+  /// Text on [accent]: white, or black on a light one (Material You's, in dark appearance).
+  Color get onAccent => accent.computeLuminance() > 0.45 ? const Color(0xFF000000) : CupertinoColors.white;
+
+  /// What a switch that is on is filled with: the tint with Material You, and else null, for
+  /// iOS's green, which its switches keep whatever an app's tint. The tint of the light
+  /// appearance in the dark one too: the thumb is white, and is lost on the dark one's, which
+  /// is pale.
+  Color? get switchOn => _accent == Accent.blue ? null : _accent.light;
 
   /// Behind a glass sheet, popup or folder, over the page: a dim, as iOS's, which grows as the
   /// glass gets clear. Apple's advice for clear glass, which lets the page through so much

@@ -132,7 +132,10 @@ class OnGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Palette.onGlass(context).dark;
     if (dark == (Theme.of(context).brightness == Brightness.dark)) return child;
-    return Theme(data: dark ? darkTheme : lightTheme, child: child);
+    return Theme(
+      data: Palette.themeOf(context, dark: dark),
+      child: child,
+    );
   }
 }
 

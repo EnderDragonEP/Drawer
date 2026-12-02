@@ -110,6 +110,7 @@ class _DrawerPageState extends State<DrawerPage> with SingleTickerProviderStateM
       _settle.stop();
       _pull.value = 0;
     } else if (state == AppLifecycleState.resumed) {
+      store.refreshAccent();
       _checkWallpaper();
     }
   }
@@ -698,7 +699,7 @@ class _IndexStripState extends State<_IndexStrip> {
                                       style: TextStyle(
                                         fontSize: 28,
                                         fontWeight: FontWeight.bold,
-                                        color: CupertinoColors.white,
+                                        color: palette.onAccent,
                                       ),
                                     ),
                                   ),
