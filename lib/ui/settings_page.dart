@@ -306,17 +306,10 @@ class SettingsPage extends StatelessWidget {
               'Search apps by index',
               store.searchByIndex,
               store.setSearchByIndex,
-              description: 'Slide along the A to Z strip to find apps by their first letter',
-              icon: settingIcon(CupertinoIcons.textformat_abc, CupertinoColors.systemGrey),
-            ),
-            toggle(
-              'Pull the index out of the bar',
-              store.pullIndex && store.searchByIndex,
-              store.searchByIndex ? store.setPullIndex : null,
               description:
-                  'With the category bar at a side, the strip stays hidden: pull the bar toward '
-                  'the icons, slide to a letter and let go',
-              icon: settingIcon(CupertinoIcons.arrow_left_right, CupertinoColors.systemGrey),
+                  'Find apps by their first letter on the A to Z strip. With the category bar at a '
+                  'side, pull the strip out of the bar',
+              icon: settingIcon(CupertinoIcons.textformat_abc, CupertinoColors.systemGrey),
             ),
             toggle(
               'Gesture support',

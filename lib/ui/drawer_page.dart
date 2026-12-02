@@ -662,8 +662,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       ),
     );
 
-    /// The bar at a side, with the index strip in it, to pull out ([SideBar]). The bar's lane
-    /// is over the icons' page, not beside it, as the strip comes out over their edge.
+    /// The bar at a side, with the index strip in it, to pull out ([SideBar]): how the index
+    /// is at a side. The bar's lane is over the icons' page, not beside it, as the strip comes
+    /// out over their edge.
     Widget pulledOut(BoxConstraints box) {
       const width = SideBar.laneWidth;
       return Stack(
@@ -689,14 +690,15 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       );
     }
 
-    /// The bar at a side, with the index strip. They share one lane at that edge of the
-    /// screen: the bar at the bottom, as long as its categories need, and the strip right
-    /// above it, in the room the bar leaves, so the icons get all the width beside one lane,
-    /// and both are where the thumb is. With so many categories that the letters would get
-    /// too small to read above the bar, the strip goes to the other side of the icons, and
-    /// the bar has the whole height.
+    /// The bar at a side. The index strip is pulled out of it ([pulledOut]), but with a
+    /// screen reader, which cannot hold a pull and slide along it: the strip is then on
+    /// screen, to be touched. The two share one lane at that edge of the screen: the bar at
+    /// the bottom, as long as its categories need, and the strip right above it, in the room
+    /// the bar leaves, so the icons get all the width beside one lane. With so many
+    /// categories that the letters would get too small to read above the bar, the strip goes
+    /// to the other side of the icons, and the bar has the whole height.
     Widget atSide(BuildContext context, BoxConstraints box) {
-      if (store.searchByIndex && store.pullIndex) return pulledOut(box);
+      if (store.searchByIndex && !MediaQuery.accessibleNavigationOf(context)) return pulledOut(box);
       final barExtent = SideBar.extent(store.categories.length);
       final stacked =
           store.searchByIndex && box.maxHeight - barExtent >= _IndexStrip.leastExtent(letters.length) + 8;

@@ -82,30 +82,26 @@ New apps are sorted as they are installed. A category you removed is not brought
 
 ## Search by index
 
-A strip of letters runs along the grid's edge (⋯ › Settings › Search apps by index, on by default). It
-shows only the letters that have apps. With the category bar along the bottom it is at the
-right of the icons. With the bar at a side, the two share one lane at that edge of the screen:
-the bar at the bottom, the strip right above it, in the room the bar leaves, so the icons keep
-all the width beside one lane and both are near the thumb. When there are so many categories
-that the letters would get too small above the bar (less than 12 dp each), the strip goes to
-the other side of the icons instead, and the bar has the whole height (`atSide` in
-`lib/ui/drawer_page.dart`). Touch it or slide along it, and Drawer shows every app
-under that letter, from all categories, with a bubble beside the strip, over the icons, showing
-the letter under your finger.
+A strip of letters finds apps by their first letter (⋯ › Settings › Search apps by index, on
+by default). It shows only the letters that have apps. With the category bar along the bottom
+it runs along the right of the icons; with the bar at a side it is pulled out of the bar (see
+below). Touch it or slide along it, and Drawer shows every app under that letter, from all
+categories, with a bubble beside the strip, over the icons, showing the letter under your
+finger.
 As on a category page, the letter's title bar sits right above its apps. The apps stay on
 screen after you lift your finger. Back, ✕, a swipe sideways over the apps (either way), a
 category or launching an app returns to the grid. Accented letters are filed under their plain letter (É under E). Anything
 else, such as digits or Chinese names, goes under #.
 
-**Pull the index out of the bar** (⋯ › Settings, off by default) hides the strip while the
-category bar is at a side, and gives the icons its width. To use the index, put a finger on
+**With the category bar at a side, the strip is in the bar**, and the icons have all the
+width beside it. To use the index, put a finger on
 the bar, anywhere along it, and pull toward the icons: the lens under the finger comes out of
 the bar, parts from it, and draws out into the strip of letters, around where the finger is.
 Without lifting, slide along it to a letter, whose apps show at once, and let go: the apps
 stay, and the strip goes back into the bar. Pull back to the bar instead, still holding, and
 the strip is the lens again, on the bar under your finger, and the letter's apps are left;
 let go there, and the category under the lens opens. With the bar along the bottom there is
-nothing to pull the strip out of sideways, and it stays where it is.
+nothing to pull the strip out of sideways, so it stays on screen.
 
 - What comes out is the bar's lens itself, all the way to the strip: one piece of the
   package's glass for every pill it lifts, clear, bending what is under it and blurring
@@ -132,8 +128,12 @@ nothing to pull the strip out of sideways, and it stays where it is.
   where the bar is. While a letter's apps show, the edge is Android's again, so that the
   Back swipe leaves them; a pull for another letter then begins further in, on the bar's
   icons.
-- The strip cannot be reached with a screen reader this way: leave the setting off to keep
-  the strip on screen.
+- A screen reader cannot hold a pull and slide along it. While one is on (TalkBack, say),
+  the strip is on screen at a side too, to be touched (`atSide` in
+  `lib/ui/drawer_page.dart`): the bar and the strip share one lane at that edge, the bar at
+  the bottom, the strip right above it, in the room the bar leaves. When there are so many
+  categories that the letters would get too small above the bar (less than 12 dp each), the
+  strip goes to the other side of the icons instead, and the bar has the whole height.
 
 ## Sorting within a category (⋯ › Sorting)
 
@@ -180,8 +180,8 @@ is liquid_glass_widgets' (see [Which widget draws what](#which-widget-draws-what
 **⋯ › Settings › Appearance** is laid out like iOS's Display & Brightness:
 - **Appearance:** Light or Dark (with a small picture of each), or **Automatic**, which
   follows the phone. Text, icons, glass and Settings follow it.
-- **Material You:** tints the app (the open category, buttons, switches, checkmarks) with
-  your phone's colours instead of iOS's blue. On Android 12 and later that is the palette
+- **Material You** (on by default): tints the app (the open category, buttons, switches,
+  checkmarks) with your phone's colours instead of iOS's blue. On Android 12 and later that is the palette
   Android makes of your wallpaper, or the one picked in its Wallpaper & style settings
   (`system_accent1`, tone 600 in light appearance and 200 in dark). On Android 8.1 to 11
   Android only tells the wallpaper's main colour, and on Android 8.0 nothing, where Drawer
@@ -268,8 +268,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
   Hidden apps and **Settings**. Settings is a set of pages as in iOS's Settings app: Appearance,
   Icon pack, the layout options (columns, category bar position, Stack apps from bottom, Move
   icons down, Title bar above the app list, Icon labels, Categories label, Center folders),
-  Search apps by index, Pull the index out of the bar, Gesture support, and Import from Smart
-  Launcher.
+  Search apps by index, Gesture support, and Import from Smart Launcher.
 
 ## Code
 

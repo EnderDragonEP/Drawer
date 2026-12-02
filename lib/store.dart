@@ -145,11 +145,9 @@ class DrawerStore extends ChangeNotifier {
   /// Category names under their icons in the category bar.
   bool categoryLabels = false;
 
-  /// The A to Z strip beside the grid that finds apps by their first letter.
+  /// The A to Z strip that finds apps by their first letter: beside the grid with the
+  /// category bar along the bottom, and pulled out of the bar with it at a side.
   bool searchByIndex = true;
-
-  /// With the category bar at a side, the strip is hidden, and pulled out of the bar.
-  bool pullIndex = false;
 
   /// Pulling the drawer down closes it.
   bool gestures = true;
@@ -293,7 +291,6 @@ class DrawerStore extends ChangeNotifier {
     showLabels = (j['showLabels'] as bool?) ?? true;
     categoryLabels = (j['categoryLabels'] as bool?) ?? false;
     searchByIndex = (j['searchByIndex'] as bool?) ?? true;
-    pullIndex = (j['pullIndex'] as bool?) ?? false;
     gestures = (j['gestures'] as bool?) ?? true;
     centerFolders = (j['centerFolders'] as bool?) ?? false;
     titleAboveList = (j['titleAboveList'] as bool?) ?? true;
@@ -329,7 +326,6 @@ class DrawerStore extends ChangeNotifier {
     'showLabels': showLabels,
     'categoryLabels': categoryLabels,
     'searchByIndex': searchByIndex,
-    'pullIndex': pullIndex,
     'gestures': gestures,
     'centerFolders': centerFolders,
     'titleAboveList': titleAboveList,
@@ -1032,11 +1028,6 @@ class DrawerStore extends ChangeNotifier {
 
   void setSearchByIndex(bool v) {
     searchByIndex = v;
-    _changed();
-  }
-
-  void setPullIndex(bool v) {
-    pullIndex = v;
     _changed();
   }
 

@@ -239,9 +239,10 @@ void main() {
     // Android tones the real wallpaper down behind the App page; not under a picture of it.
     expect(const Appearance().windowColor(Brightness.dark), 0x80000000);
     expect(const Appearance().withWallpaper('/x/w.jpg', null, null).windowColor(Brightness.dark), 0);
-    // Material You is off unless asked for, and kept.
-    expect(Appearance.fromJson({}).materialYou, isFalse);
-    expect(Appearance.fromJson(const Appearance(materialYou: true).toJson()).materialYou, isTrue);
+    // Material You is on unless turned off, which is kept.
+    expect(const Appearance().materialYou, isTrue);
+    expect(Appearance.fromJson({}).materialYou, isTrue);
+    expect(Appearance.fromJson(const Appearance(materialYou: false).toJson()).materialYou, isFalse);
     expect(Accent.fromJson(Accent.blue.toJson()), Accent.blue);
     expect(Accent.fromJson(null), isNull);
     expect(themeFor(Brightness.dark, Accent.blue).cupertinoOverrideTheme!.primaryColor, Accent.blue.dark);

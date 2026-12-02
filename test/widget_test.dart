@@ -270,9 +270,15 @@ void main() {
     expect(find.text('C'), findsNothing);
   });
 
-  testWidgets('at a side, the index strip is in the lane of the category bar, right above it', (
+  testWidgets("with a screen reader, the index strip stays on screen at a side: in the bar's lane", (
     tester,
   ) async {
+    // A pull that is held and slid along cannot be done with a screen reader, so the strip is
+    // not pulled out of the bar then: it is there to be touched.
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      accessibleNavigation: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
@@ -361,8 +367,6 @@ void main() {
     SideBarState lens() => tester.state<SideBarState>(side);
 
     // Along the bottom there is nothing to pull it out of: the strip is there as ever.
-    store.setPullIndex(true);
-    await tester.pumpAndSettle();
     expect(strip, findsOneWidget);
     expect(side, findsNothing);
     expect(excluded, isEmpty);
@@ -496,9 +500,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.lastCategory, 'internet');
 
-    // Turned off, the strip is in the lane again, the lens stays on the bar, and the edge is
-    // Android's.
-    store.setPullIndex(false);
+    // Without the index there is nothing to pull out: the lens stays on the bar, and the edge
+    // is Android's.
+    store.setSearchByIndex(false);
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(excluded.last, isEmpty);
+    finger = await tester.startGesture(tester.getCenter(slots.at(2)));
+    await finger.moveBy(const Offset(40, 0));
+    await finger.moveBy(const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(lens().out, 0);
+    expect(find.text('C'), findsNothing);
+    await finger.up();
+    await tester.pumpAndSettle();
+
+    // With a screen reader the strip is on screen, in the lane, and the lens stays on the bar
+    // as well.
+    store.setSearchByIndex(true);
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(excluded.last, isNotEmpty);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      accessibleNavigation: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpAndSettle();
     expect(strip, findsOneWidget);
     expect(excluded.last, isEmpty);
@@ -991,11 +1017,14 @@ void main() {
     systemColors = {'light': light.toARGB32().toSigned(32), 'dark': dark.toARGB32().toSigned(32)};
     final store = DrawerStore()
       ..pictureAccent = (_) async => const Accent(Color(0xFF112233), Color(0xFF445566));
+    // It is on unless turned off: the colours are looked up as the app starts (startUp).
+    expect(store.appearance.materialYou, isTrue);
+    await store.refreshAccent();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     GlassTabBar bar() => tester.widget<GlassTabBar>(find.byType(GlassTabBar));
-    expect(store.accent, Accent.blue);
-    expect(bar().selectedIconColor, Accent.blue.light);
+    expect(store.accent, const Accent(light, dark));
+    expect(bar().selectedIconColor, light);
 
     await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
@@ -1003,10 +1032,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Material You'));
-    await tester.pumpAndSettle();
-    expect(store.appearance.materialYou, isTrue);
-    expect(store.accent, const Accent(light, dark));
     // It reaches the app's own colours, and the theme that the package's controls (and
     // Cupertino's) take their tint from.
     final row = tester.element(find.text('Material You'));
@@ -1019,21 +1044,26 @@ void main() {
         matching: find.byType(GlassSwitch),
       ),
     );
+    expect(toggle().value, isTrue);
     expect(toggle().activeColor, light);
     // And sliders, which are blue otherwise.
     final slider = find.byKey(const ValueKey('glass tint'));
     await reveal(tester, slider);
     expect(tester.widget<GlassSlider>(slider).activeColor, light);
-    // Back up to the switch.
+    // Back up to the switch. Turned off, the app is blue, and on again, in the phone's
+    // colours.
     final page = find.descendant(of: find.byType(SettingsScaffold), matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.text('Material You'), -200, scrollable: page);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Material You'));
     await tester.pumpAndSettle();
+    expect(store.appearance.materialYou, isFalse);
+    expect(store.accent, Accent.blue);
     expect(toggle().activeColor, isNull);
     expect(tester.widget<GlassSlider>(slider).activeColor, Accent.blue.light);
     await tester.tap(find.text('Material You'));
     await tester.pumpAndSettle();
+    expect(store.accent, const Accent(light, dark));
     await back(tester);
     await back(tester);
     expect(bar().selectedIconColor, light);
