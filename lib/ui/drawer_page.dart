@@ -463,10 +463,6 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     } catch (e) {
       debugPrint('Could not list apps: $e');
     }
-    if (store.justSorted && mounted) {
-      store.justSorted = false;
-      toast(context, 'Done! Your apps are now sorted into categories.');
-    }
   }
 
   int _indexOf(String? id) {

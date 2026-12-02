@@ -194,12 +194,10 @@ void main() {
     // Icons are asked for in dp; Android picks the pixels (Flutter reads 1.0 at start).
     expect(iconSizes, {52.0});
 
-    // First category, with the first-run message.
+    // First category. Sorting the apps into categories at the first start says nothing.
     expect(find.text('Communication'), findsOneWidget);
     expect(find.text('WhatsApp'), findsOneWidget);
-    expect(find.text('Done! Your apps are now sorted into categories.'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5)); // let the message go
-    await tester.pumpAndSettle();
+    expect(find.byType(GlassToast), findsNothing);
 
     // Category bar: the package's tab bar.
     expect(find.byType(GlassTabBar), findsOneWidget);
@@ -258,8 +256,6 @@ void main() {
   testWidgets('search by index shows the apps under a letter, from every category', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
 
     // On Communication; Chrome is in Internet.
@@ -324,8 +320,6 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
     // The strip's capsule of glass (the strip as it is seen), the bar with the room it keeps
     // around itself, and the icons' page.
@@ -400,8 +394,6 @@ void main() {
   testWidgets('the lens of a side bar is pulled out as the index strip, and back', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
     final strip = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip');
     final side = find.byType(SideBar);
@@ -632,8 +624,6 @@ void main() {
       final store = DrawerStore();
       await tester.pumpWidget(drawer(store));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 5)); // let the first-run message go
-      await tester.pumpAndSettle();
       return store;
     }
 
@@ -756,8 +746,6 @@ void main() {
   testWidgets('the long press menu opens while the finger is down; dragging closes it', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
     const hold = Duration(milliseconds: 600); // longer than a long press
 
@@ -970,8 +958,6 @@ void main() {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store, pictures: true));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
-    await tester.pumpAndSettle();
     bool picture() => tester
         .widget<SnapshotWidget>(
           find.descendant(of: find.byType(DrawerPage), matching: find.byType(SnapshotWidget)).first,
@@ -1062,8 +1048,6 @@ void main() {
   testWidgets('a folder opens next to its icon', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
     store.createFolder('phone', name: 'Chats', apps: ['com.whatsapp/.Main']);
     await tester.pumpAndSettle();
@@ -1505,8 +1489,6 @@ void main() {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
-    await tester.pumpAndSettle();
     store.setCategoryLabels(true);
     await tester.pumpAndSettle();
     final bar = find.byType(GlassTabBar); // along the bottom
@@ -1680,8 +1662,6 @@ void main() {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
-    await tester.pumpAndSettle();
     int open() => tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex;
     expect(open(), 0);
 
@@ -1751,8 +1731,6 @@ void main() {
   testWidgets('hiding an app from its popup, then bringing it back from Hidden apps', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
 
     await tester.longPress(find.text('WhatsApp'));
@@ -1850,8 +1828,6 @@ void main() {
     Future<DrawerStore> appearancePage(WidgetTester tester) async {
       final store = DrawerStore();
       await tester.pumpWidget(drawer(store));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 5)); // let the first-run message go
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
       await tester.pumpAndSettle();

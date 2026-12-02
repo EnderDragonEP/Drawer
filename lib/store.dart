@@ -110,9 +110,6 @@ class DrawerStore extends ChangeNotifier {
   Map<String, AppInfo> apps = {};
   bool loaded = false;
 
-  /// True once, right after the first automatic sorting; the UI shows a message.
-  bool justSorted = false;
-
   // ---- Saved state ----
   List<Category> categories = [];
 
@@ -445,7 +442,6 @@ class DrawerStore extends ChangeNotifier {
   void setApps(List<AppInfo> list) {
     apps = {for (final a in list) a.component: a};
     final inFolders = {for (final f in folders.values) ...f.apps};
-    final firstRun = categories.isEmpty;
     final ids = {for (final c in categories) c.id};
 
     // Where an app auto sorting puts in [category] goes: there if it is in the bar, else to
@@ -477,7 +473,6 @@ class DrawerStore extends ChangeNotifier {
       if (ids.contains(e.value) || !apps.containsKey(e.key)) continue;
       assigned[e.key] = place(e.value);
     }
-    if (firstRun && categories.isNotEmpty) justSorted = true;
     loaded = true;
     _changed();
   }
@@ -972,7 +967,7 @@ class DrawerStore extends ChangeNotifier {
     _changed();
   }
 
-  /// "Reorder apps in categories": sorts every app outside a folder again.
+  /// "Reorder apps": sorts every app outside a folder again.
   void autoSortAgain() {
     final inFolders = {for (final f in folders.values) ...f.apps};
     assigned.removeWhere((c, _) => !inFolders.contains(c));

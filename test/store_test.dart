@@ -32,7 +32,6 @@ void main() {
   test('first run sorts apps into categories, in the built-in order', () {
     expect([for (final c in s.categories) c.id], ['phone', 'internet', 'utility']);
     expect(labels(s, 'internet'), ['Brave', 'Chrome', 'Firefox']);
-    expect(s.justSorted, isTrue);
   });
 
   test('auto sorting makes only broad categories; narrow ones go to theirs', () {
@@ -337,7 +336,6 @@ void main() {
     expect(again.appearance.background, '/x/blur_1.png');
     expect(again.sort, SortMode.custom);
     expect(labels(again, 'internet'), labels(s, 'internet'));
-    expect(again.justSorted, isFalse);
     // With a picture of the wallpaper there, it is not asked for.
     expect(again.askForWallpaper, isFalse);
 
