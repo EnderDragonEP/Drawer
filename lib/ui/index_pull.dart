@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
@@ -11,11 +12,18 @@ import '../native.dart';
 import 'glass.dart';
 
 /// The index strip as something pulled out of the category bar, which is at a side of the
-/// screen ([child], filling this lane at that edge). Nothing of the strip shows until the bar
-/// is pulled toward the icons: it then swells out of the bar where the finger is, parts from
-/// it as a drop from a drop, and grows into the strip of letters. Without lifting, the finger
-/// slides along it to a letter, whose apps show at once; letting go keeps them, and the strip
-/// goes back into the bar. Letting go back over the bar is no letter after all.
+/// screen ([bar], filling this lane at that edge). Nothing of the strip shows until the bar
+/// is pulled toward the icons: the lens that the bar lifts under a finger then comes out of
+/// the bar, parts from it as a drop from a drop, and draws out into the strip of letters.
+/// Without lifting, the finger slides along it to a letter, whose apps show at once; letting
+/// go keeps them, and the strip goes back into the bar. Letting go back over the bar is no
+/// letter after all.
+///
+/// The lens is the package's, in its segmented control, which cannot let it leave the bar.
+/// So it is handed over: once the touch is a pull, the bar is built anew, without the lens
+/// (see [bar]), and a piece of glass of this widget's is put where the lens was ([lens]),
+/// which is what comes out. A bar that cannot say where its lens is (the package's tab bar,
+/// for more than six categories) keeps it, and a drop swells out where the finger is.
 ///
 /// The two are one piece of glass while they touch: the package blends the shapes in one
 /// layer (its full glass only; with the lighter ones the strip slides out as a shape of its
@@ -31,7 +39,8 @@ class IndexPull extends StatefulWidget {
     required this.onTouch,
     required this.onPull,
     required this.track,
-    required this.child,
+    required this.lens,
+    required this.bar,
   });
 
   /// Whether the bar is at the left of the screen: the strip then comes out to its right.
@@ -51,7 +60,14 @@ class IndexPull extends StatefulWidget {
   /// Where the bar's strip of glass is in the lane, to draw it here; null when the bar draws
   /// its own glass, which the strip then cannot be one with.
   final Rect? track;
-  final Widget child;
+
+  /// Where the bar's lifted lens is in the lane right now: over the category that is open.
+  /// Null from a bar whose lens cannot be taken over.
+  final Rect? Function() lens;
+
+  /// The bar, for the count of pulls so far: a bar with a new count is one built anew, which
+  /// has no lens up, though the finger that lifted it is still down.
+  final Widget Function(int pulls) bar;
 
   @override
   State<IndexPull> createState() => IndexPullState();
@@ -84,6 +100,11 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
   /// Where the finger last came down in the lane.
   Offset? _down;
 
+  /// How many pulls there have been (see [IndexPull.bar]), and where the bar's lens was when
+  /// the last began, if the bar could say.
+  int _pulls = 0;
+  Rect? _lens;
+
   /// The lane's size, and the strip's place in it for the pull that is on, or was last.
   Size _lane = Size.zero;
   _Strip get _strip => _Strip(
@@ -92,6 +113,9 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
     atLeft: widget.atLeft,
     track: widget.track,
     from: _lastFrom,
+    // Lifted as the lens while the finger holds it; let go of, it goes back in as the pill
+    // the lens rests as, inside the bar.
+    lens: _from != null ? _lens : _lens?.deflate(8),
   );
 
   /// Whether the strip has parted from the bar: the finger then picks letters.
@@ -121,9 +145,13 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
     // From where the finger came down, not from where the pull was known for one, which is
     // some way into it.
     final from = _down ?? details.localPosition;
+    // Where the lens is now: the page may put another category back at onPull.
+    final lens = widget.lens();
     setState(() {
       _from = from;
       _lastFrom = from.dy;
+      _lens = lens;
+      _pulls++;
       _parted = false;
       _back = false;
       _touch = null;
@@ -137,7 +165,6 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
   void _move(Offset at) {
     final from = _from;
     if (from == null) return;
-    final strip = _strip;
     final pulled = (at.dx - from.dx) * (widget.atLeft ? 1 : -1);
     if (!_parted) {
       if (pulled < _reach) {
@@ -147,12 +174,34 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
       _parted = true;
       HapticFeedback.mediumImpact();
       _spring(1, velocity: 7);
+      // The first letter's apps a moment later: building their page takes the frames the
+      // strip needs to draw out in.
+      _picking = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+      _pick?.cancel();
+      if (!_picking) {
+        _pick = Timer(const Duration(milliseconds: 160), () {
+          if (!mounted || !_parted) return;
+          setState(() => _picking = true);
+          _pickLetter();
+        });
+      }
     }
     _back = pulled < _reach * 0.3;
     setState(() => _touch = at.dy);
-    if (_back) return;
+    if (_picking) _pickLetter();
+  }
+
+  /// Whether the letter under the finger opens its apps yet, and the wait for that.
+  bool _picking = false;
+  Timer? _pick;
+
+  /// Opens the apps of the letter under the finger, unless the finger is back over the bar.
+  void _pickLetter() {
+    final at = _touch;
+    if (at == null || _back) return;
+    final strip = _strip;
     final letters = widget.letters;
-    final i = ((at.dy - strip.lettersTop) / strip.cell).floor().clamp(0, letters.length - 1);
+    final i = ((at - strip.lettersTop) / strip.cell).floor().clamp(0, letters.length - 1);
     if (letters[i] != widget.current) {
       HapticFeedback.selectionClick();
       widget.onLetter(letters[i]);
@@ -162,8 +211,12 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
   void _end() {
     if (_from == null) return;
     final cancelled = _parted && _back;
+    // Let go of before the first letter opened: it opens now.
+    _pick?.cancel();
+    if (_parted && !_picking) _pickLetter();
     _from = null;
     _parted = false;
+    _picking = false;
     setState(() => _touch = null);
     _spring(0);
     if (cancelled) widget.onCancel();
@@ -197,6 +250,7 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
   @override
   void dispose() {
     if (_excluded != null) Native.excludeBackGesture(const []).catchError((Object e) => debugPrint('$e'));
+    _pick?.cancel();
     _out.dispose();
     super.dispose();
   }
@@ -224,7 +278,7 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
             onHorizontalDragCancel: _end,
             child: AnimatedBuilder(
               animation: _out,
-              child: widget.child,
+              child: widget.bar(_pulls),
               builder: (context, bar) {
                 final out = _out.value;
                 final strip = _strip;
@@ -256,11 +310,13 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
                                     shape: LiquidRoundedSuperellipse(borderRadius: track.width / 2),
                                   ),
                                 ),
-                              if (out > 0.02)
+                              // In the lens's place from the moment the pull begins.
+                              if (out > 0.02 || (_from != null && _lens != null))
                                 Positioned.fromRect(
                                   rect: at.shift(shift),
                                   child: GlassContainer(
-                                    shape: LiquidRoundedSuperellipse(borderRadius: at.width / 2),
+                                    // With round ends, as a drop: a superellipse's are squarer.
+                                    shape: LiquidRoundedRectangle(borderRadius: at.shortestSide / 2),
                                   ),
                                 ),
                             ],
@@ -307,7 +363,7 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
                         ),
                       ),
                     // The letter under the finger, beside the strip, over the icons.
-                    if (touch != null && !_back && widget.current != null)
+                    if (touch != null && !_back && _picking && widget.current != null)
                       Positioned(
                         left: widget.atLeft ? whole.right + 6 : null,
                         right: widget.atLeft ? null : lane.width - whole.left + 6,
@@ -351,11 +407,16 @@ class _Strip {
     required this.atLeft,
     required this.track,
     required this.from,
+    required this.lens,
   });
   final Size lane;
   final int count;
   final bool atLeft;
   final Rect? track;
+
+  /// What comes out of the bar, as it is in it: the bar's lens. Null for a drop that swells
+  /// out where the pull began.
+  final Rect? lens;
 
   /// Where along the lane the pull began.
   final double from;
@@ -371,10 +432,28 @@ class _Strip {
   double get lettersTop => _restY - height / 2 + IndexPullState._ends;
 
   /// The strip, [out] of its way out of the bar (0 in it, 1 beside it; a spring may take it
-  /// a little past either). It leaves the bar's middle line where the finger is, small, and
-  /// grows to its whole height as it goes.
+  /// a little past either). It leaves the bar as the lens, where the lens is, or as a small
+  /// drop on the bar's middle line where the finger is; parted from the bar, it draws out to
+  /// its whole height.
   Rect at(double out) {
     final track = this.track;
+    final lens = this.lens;
+    if (lens != null) {
+      const held = IndexPullState._held;
+      final grown = Curves.easeOutCubic.transform(((out - held) / (1 - held)).clamp(0.0, 1.0));
+      final away =
+          ((track?.width ?? lens.width) / 2 + IndexPullState._gap + IndexPullState._width / 2) *
+          (atLeft ? 1 : -1);
+      // Coming out, the lens draws in to a drop: smaller, and rounder.
+      final drawn = (out / held).clamp(0.0, 1.0);
+      final width = lens.width + (IndexPullState._drop + 8 - lens.width) * drawn;
+      final height = lens.height + (IndexPullState._drop + 16 - lens.height) * drawn;
+      return Rect.fromCenter(
+        center: Offset(lens.center.dx + away * out, lens.center.dy + (_restY - lens.center.dy) * grown),
+        width: width + (IndexPullState._width - width) * grown,
+        height: height + (this.height - height) * grown,
+      );
+    }
     final home = track?.center.dx ?? lane.width / 2;
     final halfBar = (track?.width ?? 50) / 2;
     final away = (halfBar + IndexPullState._gap + IndexPullState._width / 2) * (atLeft ? 1 : -1);

@@ -422,6 +422,65 @@ void main() {
     expect(store.lastCategory, 'phone');
     expect(find.text('WhatsApp'), findsOneWidget);
 
+    // A bar of six categories or fewer is the segmented control, which lifts a lens over the
+    // open category while a finger is down on it. A pull takes that lens out of the bar: the
+    // control is built anew, with no lens, and glass of the app's is put where the lens was.
+    expect(store.categories.length, lessThanOrEqualTo(6));
+    final control = find.byType(GlassSegmentedControl);
+    final glass = find.descendant(of: pull, matching: find.byType(GlassContainer));
+    expect(glass, findsOneWidget); // the bar's strip of glass
+    final lifted = tester.state(control);
+    final five = tester.getRect(pull);
+    // The finger is on the last category; the first is open, and has the lens.
+    finger = await tester.startGesture(Offset(five.center.dx, tester.getCenter(slots.last).dy));
+    await finger.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    expect(tester.state(control), isNot(same(lifted)));
+    expect(glass, findsNWidgets(2));
+    final lens = tester.getRect(glass.last);
+    expect(lens.center.dy, closeTo(tester.getCenter(slots.first).dy, 0.01));
+    expect(lens.center.dx, lessThan(tester.getCenter(slots.first).dx)); // on its way out
+    expect(lens.height, greaterThan(tester.getSize(slots.first).height * 0.8));
+    // Out, it is the strip, around where the finger is.
+    await finger.moveBy(const Offset(-40, 0));
+    await tester.pumpAndSettle();
+    final out5 = tester.getRect(glass.last);
+    expect(out5.width, closeTo(26, 0.01));
+    expect(out5.right, lessThan(tester.getRect(glass.first).left));
+    expect(find.text('C'), findsWidgets);
+    await finger.moveBy(const Offset(50, 0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(glass, findsOneWidget);
+    expect(store.lastCategory, 'phone');
+
+    // A bar of more than six is the package's tab bar, with glass and a lens of its own: a
+    // drop comes out of it where the finger is, and the bar is left as it is.
+    for (var i = 0; i < 4; i++) {
+      store.addCategory(label: 'Extra $i');
+    }
+    await tester.pumpAndSettle();
+    expect(control, findsNothing);
+    expect(glass, findsNothing);
+    final many = tester.getRect(pull);
+    final bar = tester.state(find.byType(GlassTabBar));
+    finger = await tester.startGesture(Offset(many.center.dx, many.bottom - 150));
+    await finger.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    expect(tester.state(find.byType(GlassTabBar)), same(bar));
+    expect(tester.getRect(glass).center.dy, closeTo(many.bottom - 150, 0.01));
+    await finger.moveBy(const Offset(-30, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('C'), findsWidgets);
+    await finger.moveBy(const Offset(50, 0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(glass, findsNothing);
+    for (final c in store.categories.where((c) => c.label.startsWith('Extra')).toList()) {
+      store.removeCategory(c.id);
+    }
+    await tester.pumpAndSettle();
+
     // With the bar at the left, the strip comes out to its right.
     store.setBarPosition(BarPosition.left);
     await tester.pumpAndSettle();

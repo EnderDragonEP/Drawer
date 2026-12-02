@@ -99,8 +99,8 @@ else, such as digits or Chinese names, goes under #.
 
 **Pull the index out of the bar** (⋯ › Settings, off by default) hides the strip while the
 category bar is at a side, and gives the icons its width. To use the index, pull the bar
-toward the icons: a drop of glass swells out of the bar under your finger, parts from it, and
-draws out into the strip of letters. Without lifting, slide along it to a letter, whose apps
+toward the icons: the lens that the bar lifts over the open category comes out of the bar,
+parts from it, and draws out into the strip of letters. Without lifting, slide along it to a letter, whose apps
 show at once, and let go: the apps stay, and the strip goes back into the bar. Let go back
 over the bar instead, and no letter is opened. With the bar along the bottom there is nothing
 to pull the strip out of sideways, and it stays where it is.
@@ -111,8 +111,19 @@ to pull the strip out of sideways, and it stays where it is.
   package's full glass: with Balanced or Fast glass quality, or without a picture of the
   wallpaper, the strip slides out as a shape of its own. So it does beside a bar of more than
   six categories, whose glass is the package's own and cannot be put in that layer.
+- The lens is the package's, inside its segmented control, and cannot leave the bar. It is
+  handed over: once the touch is a pull, the control is built anew, which leaves it with no
+  lens up (`pulls`, the control's key, in `_CategoryBar`), and glass of the app's is put
+  where the lens was (`_CategoryBar.sideLens`), in the same frame. That glass is what comes
+  out. It is plain glass: the package's lens also magnifies the icon under it, which shows
+  for a moment as the one becomes the other. A bar of more than six categories is the
+  package's tab bar, which keeps its lens; a drop swells out of it where the finger is.
 - A finger that rests on the bar opens the category under it, before a pull can be told from
-  a tap: once it is a pull, the category that was open is put back.
+  a tap: once it is a pull, the category that was open is put back (the lens leaves from
+  where it was by then).
+- The first letter's apps open a moment (160 ms) after the strip parts from the bar, or at
+  once if you let go sooner: building their page would take the frames the strip draws out
+  in.
 - With gesture navigation, Android takes a swipe in from the screen's edge as Back. Drawer
   asks for the bar's edge to be left to it (`excludeBackGesture` in `MainActivity.kt`,
   Android 10 and later), which Android grants for 200 dp of an edge, counted from the bottom,

@@ -586,10 +586,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       BarPosition.right => const Offset(80, 0),
       BarPosition.bottom => const Offset(0, 80),
     };
-    Widget barOf({bool track = true}) => ValueListenableBuilder(
+    Widget barOf({bool track = true, int pulls = 0}) => ValueListenableBuilder(
       valueListenable: _open,
       builder: (context, current, _) =>
-          _CategoryBar(store: store, current: current, onOpen: _openCategory, track: track),
+          _CategoryBar(store: store, current: current, onOpen: _openCategory, track: track, pulls: pulls),
     );
     final bar = WallpaperRegion(
       store: store,
@@ -676,7 +676,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                     if (was != null && was != _current) _showCategory(was);
                   },
                   track: track,
-                  child: barOf(track: track == null),
+                  lens: () => _CategoryBar.sideLens(
+                    count,
+                    store.categories.indexWhere((c) => c.id == _current),
+                    Size(width, box.maxHeight),
+                  ),
+                  bar: (pulls) => barOf(track: track == null, pulls: pulls),
                 ),
               ),
             ),
@@ -1207,7 +1212,13 @@ class _Block extends StatelessWidget {
 /// The bar knows taps and drags only, so the last two are the app's, on a slot laid over each
 /// category ([_CategorySlot]) that lets every other touch through to the bar.
 class _CategoryBar extends StatelessWidget {
-  const _CategoryBar({required this.store, required this.current, required this.onOpen, this.track = true});
+  const _CategoryBar({
+    required this.store,
+    required this.current,
+    required this.onOpen,
+    this.track = true,
+    this.pulls = 0,
+  });
   final DrawerStore store;
   final String? current;
   final void Function(String id) onOpen;
@@ -1215,6 +1226,11 @@ class _CategoryBar extends StatelessWidget {
   /// Whether a side bar of up to six categories draws the strip of glass it is on. Not when
   /// that is drawn for it, at [sideTrack], as one glass with the index strip ([IndexPull]).
   final bool track;
+
+  /// How many times the index strip has been pulled out of this bar. The segmented control is
+  /// built anew for each: its lens, lifted while a finger is down on it, is then down, as the
+  /// pull takes the lens out of the bar (see [IndexPull]).
+  final int pulls;
 
   /// The margins the bottom bar keeps around itself. They are given to the bar, not put
   /// around it, as its lens is drawn in them when it lifts off the bar.
@@ -1258,6 +1274,21 @@ class _CategoryBar extends StatelessWidget {
     final slot = min(_sideSlot, (lane.height - 2 * _sideEnds - 2 * _sideInset) / count);
     final height = slot * count + 2 * _sideInset;
     return Rect.fromLTWH((lane.width - _sideWidth) / 2, lane.height - _sideEnds - height, _sideWidth, height);
+  }
+
+  /// Where the lifted lens of such a bar is in its [lane], over category [index]: the pill,
+  /// grown as the package grows it while a finger is down. Null as [sideTrack].
+  static Rect? sideLens(int count, int index, Size lane) {
+    final track = sideTrack(count, lane);
+    if (track == null || index < 0) return null;
+    final slot = (track.height - 2 * _sideInset) / count;
+    final pill = Rect.fromLTWH(
+      track.left + _sideInset,
+      track.top + _sideInset + slot * index,
+      track.width - 2 * _sideInset,
+      slot,
+    );
+    return Rect.fromLTRB(pill.left - 6, pill.top - 10, pill.right + 6, pill.bottom + 10);
   }
 
   @override
@@ -1413,6 +1444,7 @@ class _CategoryBar extends StatelessWidget {
                 children: [
                   if (track) const Positioned.fill(child: Glass(radius: _sideWidth / 2)),
                   GlassSegmentedControl(
+                    key: ValueKey(pulls),
                     direction: Axis.vertical,
                     height: _sideWidth,
                     segmentExtent: slot,
