@@ -310,6 +310,15 @@ class SettingsPage extends StatelessWidget {
               icon: settingIcon(CupertinoIcons.textformat_abc, CupertinoColors.systemGrey),
             ),
             toggle(
+              'Pull the index out of the bar',
+              store.pullIndex && store.searchByIndex,
+              store.searchByIndex ? store.setPullIndex : null,
+              description:
+                  'With the category bar at a side, the strip stays hidden: pull the bar toward '
+                  'the icons, slide to a letter and let go',
+              icon: settingIcon(CupertinoIcons.arrow_left_right, CupertinoColors.systemGrey),
+            ),
+            toggle(
               'Gesture support',
               store.gestures,
               store.setGestures,

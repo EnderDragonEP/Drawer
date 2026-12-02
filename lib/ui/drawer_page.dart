@@ -12,6 +12,7 @@ import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
 import 'glass.dart';
+import 'index_pull.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
 import 'tiles.dart';
@@ -465,6 +466,20 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     store.setLastCategory(id);
   }
 
+  /// The category open when a finger came down on the lane of the bar (see [IndexPull]).
+  String? _touched;
+
+  /// Shows a category at once, with no slide.
+  void _showCategory(String id) {
+    final pages = _pages;
+    if (pages != null && pages.hasClients) {
+      _nearing = true;
+      pages.jumpToPage(_indexOf(id));
+      _nearing = false;
+    }
+    _setCurrent(id);
+  }
+
   void _openLetter(String letter) {
     if (_letter == letter) return;
     setState(() => _letter = letter);
@@ -566,22 +581,19 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     final letter = store.searchByIndex ? _letter : null;
     // What is on the bar's and the strip's glass is coloured for the wallpaper behind them.
     // Opening, the bar comes in from the edge it is at, a moment after the icons set off.
+    final barFrom = switch (store.barPosition) {
+      BarPosition.left => const Offset(-80, 0),
+      BarPosition.right => const Offset(80, 0),
+      BarPosition.bottom => const Offset(0, 80),
+    };
+    Widget barOf({bool track = true}) => ValueListenableBuilder(
+      valueListenable: _open,
+      builder: (context, current, _) =>
+          _CategoryBar(store: store, current: current, onOpen: _openCategory, track: track),
+    );
     final bar = WallpaperRegion(
       store: store,
-      child: _arriving(
-        _enter,
-        from: switch (store.barPosition) {
-          BarPosition.left => const Offset(-80, 0),
-          BarPosition.right => const Offset(80, 0),
-          BarPosition.bottom => const Offset(0, 80),
-        },
-        after: 0.12,
-        ValueListenableBuilder(
-          valueListenable: _open,
-          builder: (context, current, _) =>
-              _CategoryBar(store: store, current: current, onOpen: _openCategory),
-        ),
-      ),
+      child: _arriving(_enter, from: barFrom, after: 0.12, barOf()),
     );
     final besideGrid = store.barPosition == BarPosition.bottom;
     final barAtLeft = store.barPosition == BarPosition.left;
@@ -626,6 +638,53 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       ),
     );
 
+    /// The bar at a side, with the index strip in it, to pull out ([IndexPull]). The bar's
+    /// lane is over the icons' page, not beside it, as the strip comes out over their edge.
+    Widget pulledOut(BoxConstraints box) {
+      final count = store.categories.length;
+      final width = _CategoryBar.sideWidth(count);
+      final track = _CategoryBar.sideTrack(count, Size(width, box.maxHeight));
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.only(left: barAtLeft ? width : 0, right: barAtLeft ? 0 : width),
+              child: KeyedSubtree(key: const ValueKey('grid'), child: grid),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            bottom: 0,
+            left: barAtLeft ? 0 : null,
+            right: barAtLeft ? null : 0,
+            width: width,
+            child: WallpaperRegion(
+              store: store,
+              child: _arriving(
+                _enter,
+                from: barFrom,
+                after: 0.12,
+                IndexPull(
+                  atLeft: barAtLeft,
+                  letters: letters,
+                  current: letter,
+                  onLetter: _openLetter,
+                  onCancel: _closeLetter,
+                  onTouch: () => _touched = _current,
+                  onPull: () {
+                    final was = _touched;
+                    if (was != null && was != _current) _showCategory(was);
+                  },
+                  track: track,
+                  child: barOf(track: track == null),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     /// The bar at a side, with the index strip. They share one lane at that edge of the
     /// screen: the bar at the bottom, as long as its categories need, and the strip right
     /// above it, in the room the bar leaves, so the icons get all the width beside one lane,
@@ -633,6 +692,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     /// too small to read above the bar, the strip goes to the other side of the icons, and
     /// the bar has the whole height.
     Widget atSide(BuildContext context, BoxConstraints box) {
+      if (store.searchByIndex && store.pullIndex) return pulledOut(box);
       final barExtent = _CategoryBar.sideExtent(store.categories.length);
       final stacked =
           store.searchByIndex && box.maxHeight - barExtent >= _IndexStrip.leastExtent(letters.length) + 8;
@@ -1147,10 +1207,14 @@ class _Block extends StatelessWidget {
 /// The bar knows taps and drags only, so the last two are the app's, on a slot laid over each
 /// category ([_CategorySlot]) that lets every other touch through to the bar.
 class _CategoryBar extends StatelessWidget {
-  const _CategoryBar({required this.store, required this.current, required this.onOpen});
+  const _CategoryBar({required this.store, required this.current, required this.onOpen, this.track = true});
   final DrawerStore store;
   final String? current;
   final void Function(String id) onOpen;
+
+  /// Whether a side bar of up to six categories draws the strip of glass it is on. Not when
+  /// that is drawn for it, at [sideTrack], as one glass with the index strip ([IndexPull]).
+  final bool track;
 
   /// The margins the bottom bar keeps around itself. They are given to the bar, not put
   /// around it, as its lens is drawn in them when it lifts off the bar.
@@ -1183,6 +1247,18 @@ class _CategoryBar extends StatelessWidget {
   static double sideExtent(int count) =>
       2 * _sideEnds +
       (count > _mostSegments ? 2 * _stripEnd + count * _stripSlot : 2 * _sideInset + count * _sideSlot);
+
+  /// How wide the lane of a side bar of [count] categories is, with the room beside it.
+  static double sideWidth(int count) => count > _mostSegments ? _stripWidth + 28 : _sideWidth + 24;
+
+  /// Where the strip of glass of a side bar of [count] categories is in its [lane]; null for
+  /// a bar that has glass of its own (more categories than the segmented control takes).
+  static Rect? sideTrack(int count, Size lane) {
+    if (count == 0 || count > _mostSegments) return null;
+    final slot = min(_sideSlot, (lane.height - 2 * _sideEnds - 2 * _sideInset) / count);
+    final height = slot * count + 2 * _sideInset;
+    return Rect.fromLTWH((lane.width - _sideWidth) / 2, lane.height - _sideEnds - height, _sideWidth, height);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1335,7 +1411,7 @@ class _CategoryBar extends StatelessWidget {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  const Positioned.fill(child: Glass(radius: _sideWidth / 2)),
+                  if (track) const Positioned.fill(child: Glass(radius: _sideWidth / 2)),
                   GlassSegmentedControl(
                     direction: Axis.vertical,
                     height: _sideWidth,

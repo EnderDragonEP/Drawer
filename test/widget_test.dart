@@ -5,6 +5,7 @@ import 'package:drawer/store.dart';
 import 'package:drawer/ui/drawer_page.dart';
 import 'package:drawer/ui/folder_view.dart';
 import 'package:drawer/ui/glass.dart';
+import 'package:drawer/ui/index_pull.dart';
 import 'package:drawer/ui/popup.dart';
 import 'package:drawer/ui/settings_page.dart';
 import 'package:drawer/ui/sheets.dart';
@@ -91,9 +92,12 @@ void main() {
   String? crash;
   // The colours Android has for Material You (see Native.systemColors).
   var systemColors = <String, int>{};
+  // Where Android was told that swipes in from the screen's edge are the app's (pixels).
+  final excluded = <List<int>>[];
 
   setUp(() {
     systemColors = {};
+    excluded.clear();
     launched.clear();
     iconsAsked.clear();
     windowLooks.clear();
@@ -139,6 +143,9 @@ void main() {
           return '/data/drawer/blur_2.png';
         case 'setWindowLook':
           windowLooks.add(Map<String, Object?>.from(call.arguments as Map));
+          return null;
+        case 'excludeBackGesture':
+          excluded.add(((call.arguments as Map)['rects'] as List).cast<int>());
           return null;
         case 'appVersion':
           return {'name': '2.24.1', 'code': 241};
@@ -311,6 +318,131 @@ void main() {
     await tester.pumpAndSettle();
     expect(strip, findsNothing);
     expect(tester.getRect(page).right, screen.width);
+  });
+
+  testWidgets('the index strip is pulled out of a side bar, and let go of on a letter', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+    final strip = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip');
+    final pull = find.byType(IndexPull);
+    final page = find.byType(PageView);
+    final screen = tester.getSize(find.byType(Scaffold).first);
+
+    // Along the bottom there is nothing to pull it out of: the strip is there as ever.
+    store.setPullIndex(true);
+    await tester.pumpAndSettle();
+    expect(strip, findsOneWidget);
+    expect(pull, findsNothing);
+    expect(excluded, isEmpty);
+
+    // At a side the strip is gone, and the icons have all the width beside the bar's lane.
+    store.setBarPosition(BarPosition.right);
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(find.text('C'), findsNothing);
+    final lane = tester.getRect(pull);
+    expect(lane.right, screen.width);
+    expect(tester.getRect(page), Rect.fromLTRB(0, lane.top, lane.left, lane.bottom));
+    // Android is told that a swipe in from the edge there is the app's, not Back: the lane's
+    // bottom 200.
+    final ratio = tester.view.devicePixelRatio;
+    expect(
+      excluded.last,
+      [lane.left, lane.bottom - 200, lane.right, lane.bottom].map((v) => (v * ratio).round()),
+    );
+    double out() => tester.state<IndexPullState>(pull).out;
+    expect(out(), 0);
+
+    // Pulled toward the icons, the strip swells out of the bar: no letters yet.
+    final from = Offset(lane.center.dx, lane.bottom - 120);
+    var finger = await tester.startGesture(from);
+    await finger.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    expect(out(), inExclusiveRange(0.3, 0.6));
+    expect(find.text('C'), findsNothing);
+    expect(find.text('WhatsApp'), findsOneWidget);
+    // Further, it parts from the bar and is the strip of letters; the letter under the finger
+    // shows its apps at once.
+    await finger.moveBy(const Offset(-30, 0));
+    await tester.pumpAndSettle();
+    expect(out(), closeTo(1, 0.01));
+    expect(find.text('C'), findsWidgets);
+    expect(find.text('WhatsApp'), findsNothing);
+    final letters = tester.getRect(find.text('C').last).center.dx;
+    expect(letters, lessThan(lane.left + 10)); // beside the bar, over the icons' edge
+    // Without lifting, the finger slides along it to another letter.
+    await finger.moveTo(Offset(from.dx - 60, tester.getCenter(find.text('T').last).dy));
+    await tester.pumpAndSettle();
+    expect(find.text('Termux'), findsOneWidget);
+    expect(find.text('Chrome'), findsNothing);
+    // Let go: the apps stay, the strip goes back into the bar.
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(out(), closeTo(0, 0.01));
+    expect(find.text('Termux'), findsOneWidget);
+    expect(find.text('C'), findsNothing);
+    expect(find.text('T'), findsOneWidget); // the title
+
+    // Brought back over the bar before letting go: no letter after all.
+    finger = await tester.startGesture(from);
+    await finger.moveBy(const Offset(-30, 0));
+    await finger.moveBy(const Offset(-30, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('WhatsApp'), findsNothing); // a letter's apps
+    await finger.moveBy(const Offset(50, 0));
+    await tester.pumpAndSettle();
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(out(), closeTo(0, 0.01));
+    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('Communication'), findsOneWidget);
+
+    // A pull that does not get far enough goes back, with nothing opened.
+    finger = await tester.startGesture(from);
+    await finger.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(out(), closeTo(0, 0.01));
+    expect(find.text('WhatsApp'), findsOneWidget);
+
+    // The bar opens the category under a finger that rests on it; a pull from there puts back
+    // the one that was open.
+    finger = await tester.startGesture(tester.getCenter(slots.at(1)));
+    await tester.pump(const Duration(milliseconds: 200));
+    await finger.moveBy(const Offset(-30, 0));
+    await finger.moveBy(const Offset(-30, 0));
+    await tester.pumpAndSettle();
+    await finger.moveBy(const Offset(50, 0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, 'phone');
+    expect(find.text('WhatsApp'), findsOneWidget);
+
+    // With the bar at the left, the strip comes out to its right.
+    store.setBarPosition(BarPosition.left);
+    await tester.pumpAndSettle();
+    final left = tester.getRect(pull);
+    expect(left.left, 0);
+    expect(tester.getRect(page).left, left.right);
+    finger = await tester.startGesture(Offset(left.center.dx, left.bottom - 120));
+    await finger.moveBy(const Offset(30, 0));
+    await finger.moveBy(const Offset(30, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('C').last).center.dx, greaterThan(left.right - 10));
+    await finger.up();
+    await tester.pumpAndSettle();
+
+    // Turned off, or with the index off, the lane is the bar's alone again, and the edge
+    // Android's.
+    store.setPullIndex(false);
+    await tester.pumpAndSettle();
+    expect(pull, findsNothing);
+    expect(strip, findsOneWidget);
+    expect(excluded.last, isEmpty);
   });
 
   testWidgets('Move icons down puts a short category at the bottom', (tester) async {

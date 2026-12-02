@@ -97,6 +97,29 @@ screen after you lift your finger. Back, ✕, a category or launching an app
 returns to the grid. Accented letters are filed under their plain letter (É under E). Anything
 else, such as digits or Chinese names, goes under #.
 
+**Pull the index out of the bar** (⋯ › Settings, off by default) hides the strip while the
+category bar is at a side, and gives the icons its width. To use the index, pull the bar
+toward the icons: a drop of glass swells out of the bar under your finger, parts from it, and
+draws out into the strip of letters. Without lifting, slide along it to a letter, whose apps
+show at once, and let go: the apps stay, and the strip goes back into the bar. Let go back
+over the bar instead, and no letter is opened. With the bar along the bottom there is nothing
+to pull the strip out of sideways, and it stays where it is.
+
+- The bar and the strip are one piece of glass while they touch, as two drops that run
+  together: both shapes are in one of the package's glass layers, which blends what is near
+  (`AdaptiveLiquidGlassLayer` with `blendAmount`, in `lib/ui/index_pull.dart`). That needs the
+  package's full glass: with Balanced or Fast glass quality, or without a picture of the
+  wallpaper, the strip slides out as a shape of its own. So it does beside a bar of more than
+  six categories, whose glass is the package's own and cannot be put in that layer.
+- A finger that rests on the bar opens the category under it, before a pull can be told from
+  a tap: once it is a pull, the category that was open is put back.
+- With gesture navigation, Android takes a swipe in from the screen's edge as Back. Drawer
+  asks for the bar's edge to be left to it (`excludeBackGesture` in `MainActivity.kt`,
+  Android 10 and later), which Android grants for 200 dp of an edge, counted from the bottom,
+  where the bar is.
+- The strip cannot be reached with a screen reader this way: leave the setting off to keep
+  the strip on screen.
+
 ## Sorting within a category (⋯ › Sorting)
 
 By name · By install time (newest first) · By usage (launches from this drawer) · By icon
@@ -230,7 +253,8 @@ A private space (Android 15) is not listed: Android shows it only to the default
   Hidden apps and **Settings**. Settings is a set of pages as in iOS's Settings app: Appearance,
   Icon pack, the layout options (columns, category bar position, Stack apps from bottom, Move
   icons down, Title bar above the app list, Icon labels, Categories label, Center folders),
-  Search apps by index, Gesture support, and Import from Smart Launcher.
+  Search apps by index, Pull the index out of the bar, Gesture support, and Import from Smart
+  Launcher.
 
 ## Code
 
@@ -249,6 +273,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/appearance.dart` | The appearance settings, the app's tint (`Accent`) and themes, and the colours of text and of what is on glass |
 | `lib/ui/glass.dart` | Where the app's settings meet liquid_glass_widgets: its glass settings from the Liquid Glass slider, its quality tier from the glass quality, and `Glass`, its container set up that way |
 | `lib/ui/popup.dart` | The long press popup next to an icon, and the glass of menus and folders |
+| `lib/ui/index_pull.dart` | The index strip pulled out of a side bar: the pull, and the glass the two share |
 | `lib/ui/sheets.dart` | Menus, sheets, dialogs, toasts, pickers and the quick menu, on the package's sheet, dialog, toast, list and field widgets |
 | `lib/ui/settings_page.dart` | Settings, Appearance, Icon pack and Edit categories pages, on the package's grouped sections and controls |
 | `android/.../WallpaperCapture.kt` | Captures the wallpaper: a bare screen, then one frame of it. Also Android's colours for Material You |
