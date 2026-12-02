@@ -270,9 +270,15 @@ void main() {
     expect(find.text('C'), findsNothing);
   });
 
-  testWidgets('at a side, the index strip is in the lane of the category bar, right above it', (
+  testWidgets("with a screen reader, the index strip stays on screen at a side: in the bar's lane", (
     tester,
   ) async {
+    // A pull that is held and slid along cannot be done with a screen reader, so the strip is
+    // not pulled out of the bar then: it is there to be touched.
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      accessibleNavigation: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
@@ -361,8 +367,6 @@ void main() {
     SideBarState lens() => tester.state<SideBarState>(side);
 
     // Along the bottom there is nothing to pull it out of: the strip is there as ever.
-    store.setPullIndex(true);
-    await tester.pumpAndSettle();
     expect(strip, findsOneWidget);
     expect(side, findsNothing);
     expect(excluded, isEmpty);
@@ -496,9 +500,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.lastCategory, 'internet');
 
-    // Turned off, the strip is in the lane again, the lens stays on the bar, and the edge is
-    // Android's.
-    store.setPullIndex(false);
+    // Without the index there is nothing to pull out: the lens stays on the bar, and the edge
+    // is Android's.
+    store.setSearchByIndex(false);
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(excluded.last, isEmpty);
+    finger = await tester.startGesture(tester.getCenter(slots.at(2)));
+    await finger.moveBy(const Offset(40, 0));
+    await finger.moveBy(const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(lens().out, 0);
+    expect(find.text('C'), findsNothing);
+    await finger.up();
+    await tester.pumpAndSettle();
+
+    // With a screen reader the strip is on screen, in the lane, and the lens stays on the bar
+    // as well.
+    store.setSearchByIndex(true);
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(excluded.last, isNotEmpty);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      accessibleNavigation: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpAndSettle();
     expect(strip, findsOneWidget);
     expect(excluded.last, isEmpty);
