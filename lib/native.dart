@@ -105,6 +105,10 @@ class Native {
     ],
   });
 
+  /// Opens a web page in the phone's browser; false if no app there opens it.
+  static Future<bool> openUrl(String url) async =>
+      await _apps.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
+
   /// Whether the drawer is kept off Android's Recents screen once it is left, as a
   /// launcher's app page is: Android then shows it there only while it is the app in front.
   /// It stays running in the background all the same, and opens again at once. Android keeps

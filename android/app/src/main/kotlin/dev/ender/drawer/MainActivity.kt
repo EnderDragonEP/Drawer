@@ -2,6 +2,7 @@ package dev.ender.drawer
 
 import android.app.ActivityManager
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -108,6 +109,19 @@ class MainActivity : FlutterActivity() {
                     window.setBackgroundDrawable(ColorDrawable(background))
                     getSharedPreferences("look", MODE_PRIVATE).edit().putInt("background", background).apply()
                     result.success(null)
+                }
+                "openUrl" -> {
+                    // In the browser, or whichever app opens the link; false with none. In a
+                    // task of that app's own: started plainly from this activity, the page
+                    // could open on top of the drawer, in the drawer's task.
+                    val opened = try {
+                        val view = Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!))
+                        applicationContext.startActivity(view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    } catch (e: Exception) {
+                        false
+                    }
+                    result.success(opened)
                 }
                 "hideFromRecents" -> {
                     val hide = call.argument<Boolean>("hide") ?: true

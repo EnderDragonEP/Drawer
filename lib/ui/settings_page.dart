@@ -129,31 +129,39 @@ Widget settingIcon(IconData icon, Color color) => Container(
   child: Icon(icon, color: CupertinoColors.white, size: 19),
 );
 
-/// A row that opens another page.
-Widget _link(Widget icon, String title, String? value, VoidCallback onTap) => Builder(
-  builder: (context) => GlassListTile(
-    leading: icon,
-    title: Text(title),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (value != null)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 140),
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Palette.of(context).dim, fontSize: 16),
-            ),
-          ),
-        const SizedBox(width: 6),
-        GlassListTile.chevron,
-      ],
-    ),
-    onTap: onTap,
-  ),
-);
+/// Where Drawer's source is, and its third-party notices there.
+const repositoryUrl = 'https://github.com/EnderDragonEP/Drawer';
+const noticesUrl = '$repositoryUrl/blob/main/THIRD_PARTY_NOTICES.md';
+
+/// A row that opens another page, or, with [external], a web page in the browser.
+Widget _link(Widget icon, String title, String? value, VoidCallback onTap, {bool external = false}) =>
+    Builder(
+      builder: (context) => GlassListTile(
+        leading: icon,
+        title: Text(title),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (value != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Palette.of(context).dim, fontSize: 16),
+                ),
+              ),
+            const SizedBox(width: 6),
+            if (external)
+              Icon(CupertinoIcons.arrow_up_right, size: 16, color: Palette.of(context).dim)
+            else
+              GlassListTile.chevron,
+          ],
+        ),
+        onTap: onTap,
+      ),
+    );
 
 /// A setting turned on and off with a switch (the package's GlassSwitch, whose thumb lifts
 /// off as a lens of glass while it is touched); tapping the row flips it too.
@@ -322,10 +330,56 @@ class SettingsPage extends StatelessWidget {
               () => importFromSmartLauncher(Navigator.of(context).context, store),
             ),
           ]),
+          const _About(),
         ],
       ),
     );
   }
+}
+
+/// Settings › About: where the app's source is, the notices of what it is built on, and its
+/// version under them.
+class _About extends StatefulWidget {
+  const _About();
+
+  @override
+  State<_About> createState() => _AboutState();
+}
+
+class _AboutState extends State<_About> {
+  /// Drawer's own version, as Android has it.
+  late final Future<String?> _version = Native.appVersion('dev.ender.drawer/.MainActivity')
+      .catchError((Object _) => null);
+
+  Future<void> _open(String url) async {
+    final root = Navigator.of(context).context;
+    final opened = await Native.openUrl(url).catchError((Object _) => false);
+    if (!opened && root.mounted) {
+      toast(root, 'No app on this phone opens the link.', type: GlassToastType.error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _version,
+    builder: (context, version) =>
+        section(header: 'About', footer: version.data == null ? null : 'Drawer ${version.data}', [
+          _link(
+            settingIcon(CupertinoIcons.chevron_left_slash_chevron_right, CupertinoColors.systemGrey),
+            'GitHub repository',
+            null,
+            () => _open(repositoryUrl),
+            external: true,
+          ),
+          _link(
+            settingIcon(CupertinoIcons.doc_text_fill, CupertinoColors.systemGrey),
+            'Third-party notices',
+            null,
+            () => _open(noticesUrl),
+            external: true,
+          ),
+        ]),
+  );
 }
 
 // ---- Appearance ----------------------------------------------------------------------------

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drawer/appearance.dart';
 import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
@@ -96,11 +98,16 @@ void main() {
   final excluded = <List<int>>[];
   // Whether Android was told to keep the drawer off its Recents screen.
   final hiddenFromRecents = <bool>[];
+  // The web pages opened in the browser, and whether there is one to open them.
+  final opened = <String>[];
+  var browser = true;
 
   setUp(() {
     systemColors = {};
     excluded.clear();
     hiddenFromRecents.clear();
+    opened.clear();
+    browser = true;
     launched.clear();
     iconsAsked.clear();
     windowLooks.clear();
@@ -147,6 +154,9 @@ void main() {
         case 'setWindowLook':
           windowLooks.add(Map<String, Object?>.from(call.arguments as Map));
           return null;
+        case 'openUrl':
+          opened.add((call.arguments as Map)['url'] as String);
+          return browser;
         case 'hideFromRecents':
           hiddenFromRecents.add((call.arguments as Map)['hide'] as bool);
           return null;
@@ -801,6 +811,28 @@ void main() {
     expect(hiddenFromRecents, [true, false]);
     await tester.scrollUntilVisible(find.text('Import from Smart Launcher'), 300, scrollable: page);
     expect(find.text('Import from Smart Launcher'), findsOneWidget);
+    expect(find.text('BACKUP'), findsOneWidget);
+
+    // About, at the end: the repository and the third-party notices open in the browser, and
+    // Drawer's version is under them.
+    await tester.scrollUntilVisible(find.text('Third-party notices'), 300, scrollable: page);
+    await tester.pumpAndSettle();
+    expect(find.text('ABOUT'), findsOneWidget);
+    expect(find.text('Drawer 2.24.1 (241)'), findsOneWidget);
+    await tester.tap(find.text('GitHub repository'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Third-party notices'));
+    await tester.pumpAndSettle();
+    expect(opened, [repositoryUrl, noticesUrl]);
+    expect(noticesUrl, endsWith('/THIRD_PARTY_NOTICES.md'));
+    expect(File('THIRD_PARTY_NOTICES.md').existsSync(), isTrue); // the file the link is to
+    // With no browser, it says so.
+    browser = false;
+    await tester.tap(find.text('GitHub repository'));
+    await tester.pumpAndSettle();
+    expect(find.text('No app on this phone opens the link.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Add folder in the menu opens a new, empty folder', (tester) async {

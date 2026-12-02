@@ -278,7 +278,10 @@ A private space (Android 15) is not listed: Android shows it only to the default
   Hidden apps and **Settings**. Settings is a set of pages as in iOS's Settings app: Appearance,
   Icon pack, the layout options (columns, category bar position, Stack apps from bottom, Move
   icons down, Icon labels, Categories label),
-  Search apps by index, Gesture support, Hide from Recents, and Import from Smart Launcher.
+  Search apps by index, Gesture support, Hide from Recents, Import from Smart Launcher (under
+  Backup), and About: links to this repository and to its
+  [third-party notices](THIRD_PARTY_NOTICES.md), which open in the browser, and Drawer's
+  version.
 
 ## Code
 
