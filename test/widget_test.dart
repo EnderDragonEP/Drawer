@@ -235,6 +235,84 @@ void main() {
     expect(find.text('C'), findsNothing);
   });
 
+  testWidgets('at a side, the index strip is in the lane of the category bar, right above it', (
+    tester,
+  ) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+    // The strip's capsule of glass (the strip as it is seen), the bar with the room it keeps
+    // around itself, and the icons' page.
+    final strip = find.descendant(
+      of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip'),
+      matching: find.byType(Glass),
+    );
+    final bar = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryBar');
+    final page = find.byType(PageView);
+    final screen = tester.getSize(find.byType(Scaffold).first);
+
+    // With the bar along the bottom: at the right of the icons, in the middle of their height.
+    expect(tester.getRect(strip).left, greaterThanOrEqualTo(tester.getRect(page).right));
+    expect(tester.getRect(strip).center.dy, closeTo(tester.getRect(page).center.dy, 1));
+
+    for (final position in [BarPosition.right, BarPosition.left]) {
+      store.setBarPosition(position);
+      await tester.pumpAndSettle();
+      final left = position == BarPosition.left;
+      // One lane at that edge: the bar at the bottom, the strip right above it, in line.
+      expect(tester.getRect(bar).bottom, closeTo(screen.height, 0.01));
+      expect(tester.getRect(strip).bottom, closeTo(tester.getRect(bar).top, 0.01));
+      expect(tester.getRect(strip).center.dx, closeTo(tester.getRect(bar).center.dx, 0.01));
+      // The icons have all the width beside it.
+      final icons = tester.getRect(page);
+      expect(left ? icons.right : icons.left, left ? screen.width : 0);
+      expect(left ? icons.left : icons.right, left ? tester.getRect(bar).right : tester.getRect(bar).left);
+    }
+
+    // A letter still opens its apps, and the bubble with it is beside the strip, over the page.
+    final gesture = await tester.startGesture(tester.getCenter(find.text('C')));
+    await tester.pumpAndSettle();
+    expect(find.text('Chrome'), findsOneWidget);
+    final bubble = tester.getRect(find.text('C').last);
+    expect(bubble.left, greaterThan(tester.getRect(strip).right));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.pumpAndSettle();
+    store.setBarPosition(BarPosition.right);
+    await tester.pumpAndSettle();
+    final held = await tester.startGesture(tester.getCenter(find.text('C')));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('C').last).right, lessThan(tester.getRect(strip).left));
+    await held.up();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.pumpAndSettle();
+
+    // With so many categories that the letters would not fit above the bar: the strip is on
+    // the other side of the icons, in the middle, and the bar has the whole height.
+    for (var i = 0; i < 12; i++) {
+      store.addCategory(label: 'Extra $i');
+    }
+    await tester.pumpAndSettle();
+    expect(tester.getRect(bar).height, closeTo(screen.height, 0.01));
+    expect(tester.getRect(strip).right, lessThanOrEqualTo(tester.getRect(page).left));
+    expect(tester.getRect(page).right, tester.getRect(bar).left);
+    expect(tester.getRect(strip).center.dy, closeTo(screen.height / 2, 1));
+    store.setBarPosition(BarPosition.left);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(strip).left, greaterThanOrEqualTo(tester.getRect(page).right));
+    expect(tester.getRect(page).left, tester.getRect(bar).right);
+
+    // Without the index there is the bar alone.
+    store.setSearchByIndex(false);
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(tester.getRect(page).right, screen.width);
+  });
+
   testWidgets('Move icons down puts a short category at the bottom', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));

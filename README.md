@@ -83,8 +83,15 @@ New apps are sorted as they are installed. A category you removed is not brought
 ## Search by index
 
 A strip of letters runs along the grid's edge (⋯ › Settings › Search apps by index, on by default). It
-shows only the letters that have apps. Touch it or slide along it, and Drawer shows every app
-under that letter, from all categories, with a bubble showing the letter under your finger.
+shows only the letters that have apps. With the category bar along the bottom it is at the
+right of the icons. With the bar at a side, the two share one lane at that edge of the screen:
+the bar at the bottom, the strip right above it, in the room the bar leaves, so the icons keep
+all the width beside one lane and both are near the thumb. When there are so many categories
+that the letters would get too small above the bar (less than 12 dp each), the strip goes to
+the other side of the icons instead, and the bar has the whole height (`atSide` in
+`lib/ui/drawer_page.dart`). Touch it or slide along it, and Drawer shows every app
+under that letter, from all categories, with a bubble beside the strip, over the icons, showing
+the letter under your finger.
 As on a category page, the letter's title bar sits right above its apps. The apps stay on
 screen after you lift your finger. Back, ✕, a category or launching an app
 returns to the grid. Accented letters are filed under their plain letter (É under E). Anything

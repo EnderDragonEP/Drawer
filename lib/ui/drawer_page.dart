@@ -583,8 +583,31 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         ),
       ),
     );
+    final besideGrid = store.barPosition == BarPosition.bottom;
+    final barAtLeft = store.barPosition == BarPosition.left;
+    final letters = store.indexLetters;
+
+    /// The index strip, at the left or the right of the page ([atLeft]). By itself (not in
+    /// the grid's row, which comes in with the icons) it comes in from its edge when the
+    /// drawer opens, as the bar does ([arriving]).
+    Widget strip({required bool atLeft, bool arriving = false, Alignment alignment = Alignment.center}) {
+      final strip = _IndexStrip(
+        letters: letters,
+        current: letter,
+        onLetter: _openLetter,
+        atLeft: atLeft,
+        alignment: alignment,
+      );
+      return WallpaperRegion(
+        key: const ValueKey('index strip'),
+        store: store,
+        child: arriving ? _arriving(_enter, from: Offset(atLeft ? -80 : 80, 0), after: 0.12, strip) : strip,
+      );
+    }
+
     // The icons come up into place, growing a little; the apps under a letter, and the
-    // categories after them, come up too.
+    // categories after them, come up too. With the bar along the bottom the index strip is
+    // at their right.
     final grid = _arriving(
       _enter,
       from: const Offset(0, 36),
@@ -598,14 +621,43 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
               letter != null ? _letterResults(letter) : _pager(),
             ),
           ),
-          if (store.searchByIndex)
-            WallpaperRegion(
-              store: store,
-              child: _IndexStrip(letters: store.indexLetters, current: letter, onLetter: _openLetter),
-            ),
+          if (store.searchByIndex && besideGrid) strip(atLeft: false),
         ],
       ),
     );
+
+    /// The bar at a side, with the index strip. They share one lane at that edge of the
+    /// screen: the bar at the bottom, as long as its categories need, and the strip right
+    /// above it, in the room the bar leaves, so the icons get all the width beside one lane,
+    /// and both are where the thumb is. With so many categories that the letters would get
+    /// too small to read above the bar, the strip goes to the other side of the icons, and
+    /// the bar has the whole height.
+    Widget atSide(BuildContext context, BoxConstraints box) {
+      final barExtent = _CategoryBar.sideExtent(store.categories.length);
+      final stacked =
+          store.searchByIndex && box.maxHeight - barExtent >= _IndexStrip.leastExtent(letters.length) + 8;
+      final children = [
+        if (stacked)
+          Column(
+            key: const ValueKey('lane'),
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: strip(atLeft: barAtLeft, arriving: true, alignment: Alignment.bottomCenter),
+                ),
+              ),
+              SizedBox(height: barExtent, child: bar),
+            ],
+          )
+        else
+          KeyedSubtree(key: const ValueKey('lane'), child: bar),
+        Expanded(key: const ValueKey('grid'), child: grid),
+        if (store.searchByIndex && !stacked) strip(atLeft: !barAtLeft, arriving: true),
+      ];
+      return Row(children: barAtLeft ? children : children.reversed.toList());
+    }
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: true,
@@ -631,26 +683,14 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                     ? const Center(child: CupertinoActivityIndicator(radius: 14))
                     : _searching
                     ? _arriving(_swap, from: const Offset(0, 20), _searchResults())
-                    : switch (store.barPosition) {
-                        BarPosition.left => Row(
-                          children: [
-                            bar,
-                            Expanded(child: grid),
-                          ],
-                        ),
-                        BarPosition.right => Row(
-                          children: [
-                            Expanded(child: grid),
-                            bar,
-                          ],
-                        ),
-                        BarPosition.bottom => Column(
-                          children: [
-                            Expanded(child: grid),
-                            bar,
-                          ],
-                        ),
-                      },
+                    : besideGrid
+                    ? Column(
+                        children: [
+                          Expanded(child: grid),
+                          bar,
+                        ],
+                      )
+                    : LayoutBuilder(builder: atSide),
               ),
             ],
           ),
@@ -862,10 +902,29 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 /// "Search apps by index": the strip of index letters beside the grid. Touching or sliding
 /// along it picks a letter; a bubble shows it under the finger.
 class _IndexStrip extends StatefulWidget {
-  const _IndexStrip({required this.letters, required this.current, required this.onLetter});
+  const _IndexStrip({
+    required this.letters,
+    required this.current,
+    required this.onLetter,
+    this.atLeft = false,
+    this.alignment = Alignment.center,
+  });
   final List<String> letters;
   final String? current;
   final ValueChanged<String> onLetter;
+
+  /// Whether the strip is at the left of the page: the bubble with the letter under the
+  /// finger is then at its right, over the page.
+  final bool atLeft;
+
+  /// Where the strip is in the height it is given, when it needs less.
+  final Alignment alignment;
+
+  /// The room the strip keeps above its first letter and below its last.
+  static const _ends = 8.0;
+
+  /// The least height a strip of [count] letters is still read at: a letter then has 12.
+  static double leastExtent(int count) => 12.0 * count + 2 * _ends;
 
   @override
   State<_IndexStrip> createState() => _IndexStripState();
@@ -896,10 +955,11 @@ class _IndexStripState extends State<_IndexStrip> {
       width: 26,
       child: LayoutBuilder(
         builder: (context, box) {
-          final cell = min(20.0, (box.maxHeight - 16) / letters.length);
+          final cell = min(20.0, (box.maxHeight - 2 * _IndexStrip._ends) / letters.length);
           final height = cell * letters.length;
           final touch = _touch;
-          return Center(
+          return Align(
+            alignment: widget.alignment,
             // On a slim glass capsule: behind the letters, not around them, as the letter's
             // bubble is drawn beside the strip, and glass keeps what is on it to its bounds.
             child: Stack(
@@ -907,7 +967,7 @@ class _IndexStripState extends State<_IndexStrip> {
               children: [
                 const Positioned.fill(child: Glass(radius: 13)),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.symmetric(vertical: _IndexStrip._ends),
                   child: SizedBox(
                     height: height,
                     // Claims vertical drags, so sliding along the strip does not pull the drawer.
@@ -943,7 +1003,8 @@ class _IndexStripState extends State<_IndexStrip> {
                             ),
                             if (touch != null && widget.current != null)
                               Positioned(
-                                right: 32,
+                                left: widget.atLeft ? 32 : null,
+                                right: widget.atLeft ? null : 32,
                                 top: touch - 28,
                                 child: IgnorePointer(
                                   child: Container(
@@ -1114,6 +1175,15 @@ class _CategoryBar extends StatelessWidget {
   static const _stripWidth = GlassVerticalBarMetrics.controlExtent;
   static const _stripEnd = 6.0;
 
+  /// The room a side bar keeps above and below itself.
+  static const _sideEnds = 12.0;
+
+  /// How much height a side bar of [count] categories takes, with the room around it, while
+  /// there is that much: in less, its categories share what there is.
+  static double sideExtent(int count) =>
+      2 * _sideEnds +
+      (count > _mostSegments ? 2 * _stripEnd + count * _stripSlot : 2 * _sideInset + count * _sideSlot);
+
   @override
   Widget build(BuildContext context) {
     final categories = store.categories;
@@ -1192,7 +1262,7 @@ class _CategoryBar extends StatelessWidget {
     // for.
     if (n > _mostSegments) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: _sideEnds),
         child: SizedBox(
           width: _stripWidth,
           child: Align(
@@ -1250,7 +1320,7 @@ class _CategoryBar extends StatelessWidget {
     // not around it, as glass keeps what is on it to its bounds, and the lens stands past
     // them.
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: _sideEnds),
       child: LayoutBuilder(
         builder: (context, box) {
           // Near the thumb, at the bottom, and as long as its categories need; they share
