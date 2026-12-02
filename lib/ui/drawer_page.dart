@@ -7,14 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-import '../categories.dart';
 import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
 import 'glass.dart';
-import 'index_pull.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
+import 'side_bar.dart';
 import 'tiles.dart';
 
 /// The App page: category title, search and menu on top; the current category's icons;
@@ -427,7 +426,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     }
     final pages = _pages;
     if (pages == null) {
-      _pages = PageController(initialPage: _indexOf(_current));
+      _pages = PageController(initialPage: _indexOf(_current), keepPage: false);
     } else if (pages.hasClients) {
       final want = _indexOf(_current);
       if (pages.page?.round() != want) {
@@ -442,9 +441,14 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   bool _nearing = false;
 
   void _openCategory(String id) {
-    _closeLetter();
     final pages = _pages;
-    if (pages == null || !pages.hasClients) return;
+    if (pages == null) return;
+    if (!pages.hasClients) {
+      // The pages are not on screen (a letter's apps are): they come back on this one.
+      _setCurrent(id);
+      _closeLetter();
+      return;
+    }
     final to = _indexOf(id);
     final from = pages.page?.round() ?? to;
     // Its page slides in, from the side it is on. From further away than the next page, the
@@ -466,20 +470,6 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     store.setLastCategory(id);
   }
 
-  /// The category open when a finger came down on the lane of the bar (see [IndexPull]).
-  String? _touched;
-
-  /// Shows a category at once, with no slide.
-  void _showCategory(String id) {
-    final pages = _pages;
-    if (pages != null && pages.hasClients) {
-      _nearing = true;
-      pages.jumpToPage(_indexOf(id));
-      _nearing = false;
-    }
-    _setCurrent(id);
-  }
-
   void _openLetter(String letter) {
     if (_letter == letter) return;
     setState(() => _letter = letter);
@@ -488,8 +478,19 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   void _closeLetter() {
     if (_letter == null) return;
+    _rehome();
     setState(() => _letter = null);
     _play(_swap);
+  }
+
+  /// Before the pages are put back on screen (search, or a letter's apps, were in their
+  /// place): they come back on the open category. Pages put back start where their
+  /// controller was made for, which is the category the drawer started on.
+  void _rehome() {
+    final old = _pages;
+    if (old == null || old.hasClients) return;
+    _pages = PageController(initialPage: _indexOf(_current), keepPage: false);
+    old.dispose();
   }
 
   void _openSearch() {
@@ -499,6 +500,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   void _closeSearch() {
     FocusScope.of(context).unfocus();
+    _rehome();
     setState(() {
       _searching = false;
       _query.clear();
@@ -586,14 +588,36 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       BarPosition.right => const Offset(80, 0),
       BarPosition.bottom => const Offset(0, 80),
     };
-    Widget barOf({int pulls = 0, bool quiet = false}) => ValueListenableBuilder(
+    final atLeft = store.barPosition == BarPosition.left;
+
+    /// The bar at a side ([SideBar]); with [pulled], the index strip is pulled out of it.
+    Widget sideBar({bool pulled = false}) => ValueListenableBuilder(
       valueListenable: _open,
-      builder: (context, current, _) =>
-          _CategoryBar(store: store, current: current, onOpen: _openCategory, pulls: pulls, quiet: quiet),
+      builder: (context, current, _) => SideBar(
+        store: store,
+        current: current,
+        onOpen: _openCategory,
+        atLeft: atLeft,
+        letters: pulled ? store.indexLetters : const [],
+        letter: letter,
+        onLetter: _openLetter,
+        onLeave: _closeLetter,
+      ),
     );
     final bar = WallpaperRegion(
       store: store,
-      child: _arriving(_enter, from: barFrom, after: 0.12, barOf()),
+      child: _arriving(
+        _enter,
+        from: barFrom,
+        after: 0.12,
+        store.barPosition == BarPosition.bottom
+            ? ValueListenableBuilder(
+                valueListenable: _open,
+                builder: (context, current, _) =>
+                    _CategoryBar(store: store, current: current, onOpen: _openCategory),
+              )
+            : sideBar(),
+      ),
     );
     final besideGrid = store.barPosition == BarPosition.bottom;
     final barAtLeft = store.barPosition == BarPosition.left;
@@ -638,12 +662,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       ),
     );
 
-    /// The bar at a side, with the index strip in it, to pull out ([IndexPull]). The bar's
-    /// lane is over the icons' page, not beside it, as the strip comes out over their edge.
+    /// The bar at a side, with the index strip in it, to pull out ([SideBar]). The bar's lane
+    /// is over the icons' page, not beside it, as the strip comes out over their edge.
     Widget pulledOut(BoxConstraints box) {
-      final count = store.categories.length;
-      final width = _CategoryBar.sideWidth(count);
-      final track = _CategoryBar.sideTrack(count, Size(width, box.maxHeight));
+      const width = SideBar.laneWidth;
       return Stack(
         children: [
           Positioned.fill(
@@ -660,32 +682,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
             width: width,
             child: WallpaperRegion(
               store: store,
-              child: _arriving(
-                _enter,
-                from: barFrom,
-                after: 0.12,
-                IndexPull(
-                  atLeft: barAtLeft,
-                  letters: letters,
-                  current: letter,
-                  onLetter: _openLetter,
-                  onCancel: _closeLetter,
-                  onTouch: () => _touched = _current,
-                  onPull: () {
-                    final was = _touched;
-                    if (was != null && was != _current) _showCategory(was);
-                  },
-                  track: track,
-                  lens: () => _CategoryBar.sideLens(
-                    count,
-                    store.categories.indexWhere((c) => c.id == _current),
-                    Size(width, box.maxHeight),
-                  ),
-                  // With the lens out of the bar, and while it is a letter's apps that show,
-                  // no category is the open one.
-                  bar: (pulls, {required pulling}) => barOf(pulls: pulls, quiet: pulling || letter != null),
-                ),
-              ),
+              child: _arriving(_enter, from: barFrom, after: 0.12, sideBar(pulled: true)),
             ),
           ),
         ],
@@ -700,7 +697,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     /// the bar has the whole height.
     Widget atSide(BuildContext context, BoxConstraints box) {
       if (store.searchByIndex && store.pullIndex) return pulledOut(box);
-      final barExtent = _CategoryBar.sideExtent(store.categories.length);
+      final barExtent = SideBar.extent(store.categories.length);
       final stacked =
           store.searchByIndex && box.maxHeight - barExtent >= _IndexStrip.leastExtent(letters.length) + 8;
       final children = [
@@ -714,11 +711,11 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                   child: strip(atLeft: barAtLeft, arriving: true, alignment: Alignment.bottomCenter),
                 ),
               ),
-              SizedBox(height: barExtent, child: bar),
+              SizedBox(width: SideBar.laneWidth, height: barExtent, child: bar),
             ],
           )
         else
-          KeyedSubtree(key: const ValueKey('lane'), child: bar),
+          SizedBox(key: const ValueKey('lane'), width: SideBar.laneWidth, child: bar),
         Expanded(key: const ValueKey('grid'), child: grid),
         if (store.searchByIndex && !stacked) strip(atLeft: !barAtLeft, arriving: true),
       ];
@@ -1214,97 +1211,27 @@ class _Block extends StatelessWidget {
   }
 }
 
-/// The bar of category icons, the package's: along the bottom its tab bar (GlassTabBar); at a
-/// side its segmented control, which can stand upright, over a strip of glass, for up to six
-/// categories (all that control takes), and its vertical tab bar for more. The open category
-/// sits on the bar's pill, which lifts off as a lens of glass when another is opened, and is
-/// carried under the finger by a drag along the bar. Its categories share its length,
-/// however many there are, so it never scrolls: their slots get narrower and what is in them
-/// smaller, and the vertical tab bar, whose slots are of one size, is drawn smaller as a
-/// whole.
+/// The bar of category icons along the bottom, the package's tab bar (GlassTabBar). The open
+/// category sits on the bar's pill, which lifts off as a lens of glass when another is
+/// opened, and is carried under the finger by a drag along the bar. Its categories share its
+/// length, however many there are, so it never scrolls: their slots get narrower and what is
+/// in them smaller. (At a side of the screen the bar is the app's own: [SideBar].)
 ///
 /// Tap a category to open it, long press it to edit it, drop an icon on it to move it there.
 /// The bar knows taps and drags only, so the last two are the app's, on a slot laid over each
-/// category ([_CategorySlot]) that lets every other touch through to the bar.
+/// category ([CategorySlot]) that lets every other touch through to the bar.
 class _CategoryBar extends StatelessWidget {
-  const _CategoryBar({
-    required this.store,
-    required this.current,
-    required this.onOpen,
-    this.pulls = 0,
-    this.quiet = false,
-  });
+  const _CategoryBar({required this.store, required this.current, required this.onOpen});
   final DrawerStore store;
   final String? current;
   final void Function(String id) onOpen;
 
-  /// How many times the index strip has been pulled out of this bar. The segmented control is
-  /// built anew for each: its lens, lifted while a finger is down on it, is then down, as the
-  /// pull takes the lens out of the bar (see [IndexPull]).
-  final int pulls;
-
-  /// Whether no category is marked as the open one: no pill, and its icon as the others'.
-  /// While the lens is out of the bar as the index strip, and while a letter's apps show.
-  final bool quiet;
-
-  /// The margins the bottom bar keeps around itself. They are given to the bar, not put
-  /// around it, as its lens is drawn in them when it lifts off the bar.
+  /// The margins the bar keeps around itself. They are given to the bar, not put around it,
+  /// as its lens is drawn in them when it lifts off the bar.
   static const _beside = 12.0, _aboveAndBelow = 10.0;
 
-  /// How tall the bottom bar is, as the package makes it.
+  /// How tall the bar is, as the package makes it.
   static const _height = 62.0;
-
-  /// A side bar: how wide it is, and how long a category's slot in it is while there is
-  /// room for all of them.
-  static const _sideWidth = 56.0, _sideSlot = 60.0;
-
-  /// The room a side bar keeps between its edge and its pill.
-  static const _sideInset = 4.0;
-
-  /// How many categories the package's segmented control takes.
-  static const _mostSegments = 6;
-
-  /// The vertical tab bar's own measures: each category's extent along it, its width, and
-  /// the room it keeps at each end.
-  static const _stripSlot = GlassVerticalBarMetrics.itemExtent;
-  static const _stripWidth = GlassVerticalBarMetrics.controlExtent;
-  static const _stripEnd = 6.0;
-
-  /// The room a side bar keeps above and below itself.
-  static const _sideEnds = 12.0;
-
-  /// How much height a side bar of [count] categories takes, with the room around it, while
-  /// there is that much: in less, its categories share what there is.
-  static double sideExtent(int count) =>
-      2 * _sideEnds +
-      (count > _mostSegments ? 2 * _stripEnd + count * _stripSlot : 2 * _sideInset + count * _sideSlot);
-
-  /// How wide the lane of a side bar of [count] categories is, with the room beside it.
-  static double sideWidth(int count) => count > _mostSegments ? _stripWidth + 28 : _sideWidth + 24;
-
-  /// Where the strip of glass of a side bar of [count] categories is in its [lane]; null for
-  /// a bar that has glass of its own (more categories than the segmented control takes).
-  static Rect? sideTrack(int count, Size lane) {
-    if (count == 0 || count > _mostSegments) return null;
-    final slot = min(_sideSlot, (lane.height - 2 * _sideEnds - 2 * _sideInset) / count);
-    final height = slot * count + 2 * _sideInset;
-    return Rect.fromLTWH((lane.width - _sideWidth) / 2, lane.height - _sideEnds - height, _sideWidth, height);
-  }
-
-  /// Where the lifted lens of such a bar is in its [lane], over category [index]: the pill,
-  /// grown as the package grows it while a finger is down. Null as [sideTrack].
-  static Rect? sideLens(int count, int index, Size lane) {
-    final track = sideTrack(count, lane);
-    if (track == null || index < 0) return null;
-    final slot = (track.height - 2 * _sideInset) / count;
-    final pill = Rect.fromLTWH(
-      track.left + _sideInset,
-      track.top + _sideInset + slot * index,
-      track.width - 2 * _sideInset,
-      slot,
-    );
-    return Rect.fromLTRB(pill.left - 6, pill.top - 10, pill.right + 6, pill.bottom + 10);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1315,278 +1242,58 @@ class _CategoryBar extends StatelessWidget {
     final palette = Palette.onGlass(context);
     final look = GlassLook.of(context);
 
-    GlassTabBar bar(List<GlassTab> tabs, {double? iconSize}) => GlassTabBar.bottom(
-      tabs: tabs,
-      selectedIndex: open,
-      onTabSelected: (i) => onOpen(categories[i].id),
-      horizontalPadding: _beside,
-      verticalPadding: _aboveAndBelow,
-      barHeight: _height,
-      iconSize: iconSize,
-      selectedIconColor: quiet ? palette.text : palette.accent,
-      unselectedIconColor: palette.text,
-      indicatorColor: quiet ? const Color(0x00000000) : null,
-      settings: look.barSettings,
-      quality: look.quality,
-    );
-
-    if (store.barPosition == BarPosition.bottom) {
-      return LayoutBuilder(
-        builder: (context, box) {
-          final slot = (box.maxWidth - 2 * _beside) / n;
-          // A name needs a slot wide enough to show some of it; it gets smaller as the
-          // slots do.
-          final labels = store.categoryLabels && slot >= 26;
-          final labelSize = slot >= 44
-              ? 10.0
-              : slot >= 34
-              ? 9.0
-              : 8.0;
-          return Stack(
-            children: [
-              bar(
-                [
-                  for (final c in categories)
-                    GlassTab(
-                      icon: _TabFace(category: c, width: slot - 8, label: labels, labelSize: labelSize),
-                      semanticLabel: c.label,
-                    ),
-                ],
-                // As big as the bar's own icons while there is room, smaller as the slots
-                // get narrow.
-                iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
-              ),
-              // Over the bar itself, inside its margins.
-              Positioned(
-                left: _beside,
-                right: _beside,
-                top: _aboveAndBelow,
-                height: _height,
-                child: Row(
-                  children: [
-                    for (final c in categories)
-                      Expanded(
-                        child: _CategorySlot(store: store, category: c),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
-      );
-    }
-
-    // At a side, with more categories than the segmented control takes: the tab bar as the
-    // vertical bar the package draws in iPhone Duo's strip (it only does that by itself on
-    // iOS; GlassVerticalBar asks for it). An icon for each category, their names beside
-    // them while it is pressed, and a lens that is nearly square and bends nothing. It is as
-    // long as its categories need, and drawn smaller when that is more than there is room
-    // for.
-    if (n > _mostSegments) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: _sideEnds),
-        child: SizedBox(
-          width: _stripWidth,
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.bottomCenter,
-              child: SizedBox(
-                width: _stripWidth,
-                height: 2 * _stripEnd + n * _stripSlot,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    GlassVerticalBar(
-                      data: GlassVerticalBarData(
-                        edge: store.barPosition == BarPosition.left
-                            ? GlassVerticalBarEdge.leading
-                            : GlassVerticalBarEdge.trailing,
-                        // The bar's width and the inset it keeps from the edge: none here.
-                        width: _stripWidth + GlassVerticalBarMetrics.inset,
-                        top: 0,
-                        bottom: 0,
-                      ),
-                      child: bar([
-                        for (final c in categories)
-                          GlassTab(icon: Icon(categoryIcon(c.icon)), label: c.label),
-                      ]),
-                    ),
-                    Positioned.fill(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: _stripEnd),
-                        child: Column(
-                          children: [
-                            for (final c in categories)
-                              Expanded(
-                                child: _CategorySlot(store: store, category: c),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final slot = (box.maxWidth - 2 * _beside) / n;
+        // A name needs a slot wide enough to show some of it; it gets smaller as the slots
+        // do.
+        final labels = store.categoryLabels && slot >= 26;
+        final labelSize = slot >= 44
+            ? 10.0
+            : slot >= 34
+            ? 9.0
+            : 8.0;
+        return Stack(
+          children: [
+            GlassTabBar.bottom(
+              tabs: [
+                for (final c in categories)
+                  GlassTab(
+                    icon: TabFace(category: c, width: slot - 8, label: labels, labelSize: labelSize),
+                    semanticLabel: c.label,
+                  ),
+              ],
+              selectedIndex: open,
+              onTabSelected: (i) => onOpen(categories[i].id),
+              horizontalPadding: _beside,
+              verticalPadding: _aboveAndBelow,
+              barHeight: _height,
+              // As big as the bar's own icons while there is room, smaller as the slots get
+              // narrow.
+              iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
+              selectedIconColor: palette.accent,
+              unselectedIconColor: palette.text,
+              settings: look.barSettings,
+              quality: look.quality,
             ),
-          ),
-        ),
-      );
-    }
-
-    // At a side, as the bottom bar looks. The tab bar itself only lies flat (turned a
-    // quarter, its glass comes out bent out of shape), so here it is the package's segmented
-    // control, which stands upright with the same pill and lens. That control's track is a
-    // flat fill, so the strip of glass behind it is the app's ([Glass]): behind the control,
-    // not around it, as glass keeps what is on it to its bounds, and the lens stands past
-    // them.
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: _sideEnds),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // Near the thumb, at the bottom, and as long as its categories need; they share
-          // what room there is when that is less.
-          final slot = min(_sideSlot, (box.maxHeight - 2 * _sideInset) / n);
-          final labels = store.categoryLabels && slot >= 44;
-          return Align(
-            alignment: Alignment.bottomCenter,
-            child: SizedBox(
-              width: _sideWidth,
-              height: slot * n + 2 * _sideInset,
-              child: Stack(
-                clipBehavior: Clip.none,
+            // Over the bar itself, inside its margins.
+            Positioned(
+              left: _beside,
+              right: _beside,
+              top: _aboveAndBelow,
+              height: _height,
+              child: Row(
                 children: [
-                  const Positioned.fill(child: Glass(radius: _sideWidth / 2)),
-                  GlassSegmentedControl(
-                    key: ValueKey(pulls),
-                    direction: Axis.vertical,
-                    height: _sideWidth,
-                    segmentExtent: slot,
-                    padding: const EdgeInsets.all(_sideInset),
-                    segments: [
-                      for (final c in categories)
-                        GlassSegment(
-                          icon: _TabFace(
-                            category: c,
-                            width: _sideWidth - 2 * _sideInset - 4,
-                            label: labels,
-                            labelSize: 9,
-                          ),
-                          semanticLabel: c.label,
-                        ),
-                    ],
-                    selectedIndex: open,
-                    onSegmentSelected: (i) => onOpen(categories[i].id),
-                    iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
-                    selectedIconColor: quiet ? palette.text : palette.accent,
-                    unselectedIconColor: palette.text,
-                    // The strip of glass behind it is the track; the pill as the tab bar's.
-                    backgroundColor: const Color(0x00000000),
-                    indicatorColor: quiet ? const Color(0x00000000) : palette.text.withValues(alpha: 0.1),
-                    useOwnLayer: true,
-                    quality: look.quality,
-                  ),
-                  Positioned.fill(
-                    child: Padding(
-                      padding: const EdgeInsets.all(_sideInset),
-                      child: Column(
-                        children: [
-                          for (final c in categories)
-                            Expanded(
-                              child: _CategorySlot(store: store, category: c),
-                            ),
-                        ],
-                      ),
+                  for (final c in categories)
+                    Expanded(
+                      child: CategorySlot(store: store, category: c),
                     ),
-                  ),
                 ],
               ),
             ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// What a category shows in the bar: its icon, and under it (with Categories label) its
-/// name, cut short when it is longer than the slot ([width]). The bar gives both their size
-/// and colour (the accent on the open one), and makes the whole smaller when the slot is.
-/// The bar's own label would not be cut short: it makes a tab with a long name smaller than
-/// the others instead.
-class _TabFace extends StatelessWidget {
-  const _TabFace({required this.category, required this.width, required this.label, required this.labelSize});
-  final Category category;
-  final double width;
-  final bool label;
-  final double labelSize;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(categoryIcon(category.icon)),
-        if (label) ...[
-          const SizedBox(height: 2),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: max(1.0, width)),
-            child: Text(
-              category.label,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              // In the icon's colour: the tab bar gives text that too, the segmented control
-              // only the icon.
-              style: TextStyle(
-                fontSize: labelSize,
-                height: 1.2,
-                fontWeight: FontWeight.w500,
-                color: IconTheme.of(context).color,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Over a category in the bar: takes an icon dropped on it (lighting up while one is held
-/// over it), and a long press, which opens the category's menu. It draws nothing else and
-/// does not stop touches: taps and drags reach the bar under it.
-class _CategorySlot extends StatelessWidget {
-  const _CategorySlot({required this.store, required this.category});
-  final DrawerStore store;
-  final Category category;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = category;
-    return DragTarget<DragPayload>(
-      onWillAcceptWithDetails: (d) => d.data.folderId == null && store.categoryOfKey(d.data.key) != c.id,
-      onAcceptWithDetails: (d) => store.moveToCategory(d.data.key, c.id),
-      builder: (context, candidates, _) => GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        // The bar says what each category is; the same menu is in Edit categories.
-        excludeFromSemantics: true,
-        onLongPress: () => showCategoryMenu(context, store, c.id),
-        child: IgnorePointer(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            margin: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: candidates.isEmpty
-                  ? const Color(0x00000000)
-                  : Palette.onGlass(context).accent.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-        ),
-      ),
+          ],
+        );
+      },
     );
   }
 }

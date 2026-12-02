@@ -29,9 +29,9 @@ Kotlin files, and the one package is pure Dart and shaders.
   Tap a category to open it, long press it to rename it, change its icon or remove it.
   **⋯ › Add category** adds one. Swipe sideways on the grid to move to the next or previous
   category: the pill goes over to it once the swipe is past half way.
-  At a side, a bar of more than six categories is another one: icons alone, their names
-  beside them while it is pressed, a lens that is nearly square and bends nothing, and the
-  whole bar drawn smaller once it would not fit (see
+  At a side, the lens comes under your finger as soon as it is on the bar and follows it
+  along the bar, and the category under it opens when you let go. That bar is the app's own,
+  with the package's lens as an element of its own in it (see
   [Which widget draws what](#which-widget-draws-what)).
 - The drawer is drawn over your wallpaper and opens on the last category you used.
 - **Gesture support** (on by default): pull the drawer down to close it. Pull down at the top
@@ -98,34 +98,34 @@ category or launching an app returns to the grid. Accented letters are filed und
 else, such as digits or Chinese names, goes under #.
 
 **Pull the index out of the bar** (⋯ › Settings, off by default) hides the strip while the
-category bar is at a side, and gives the icons its width. To use the index, pull the bar
-toward the icons: the lens that the bar lifts over the open category comes out of the bar,
-parts from it, and draws out into the strip of letters. Without lifting, slide along it to a letter, whose apps
-show at once, and let go: the apps stay, and the strip goes back into the bar. Let go back
-over the bar instead, and no letter is opened. With the bar along the bottom there is nothing
-to pull the strip out of sideways, and it stays where it is.
+category bar is at a side, and gives the icons its width. To use the index, put a finger on
+the bar, anywhere along it, and pull toward the icons: the lens under the finger comes out of
+the bar, parts from it, and draws out into the strip of letters, around where the finger is.
+Without lifting, slide along it to a letter, whose apps show at once, and let go: the apps
+stay, and the strip goes back into the bar. Pull back to the bar instead, still holding, and
+the strip is the lens again, on the bar under your finger, and the letter's apps are left;
+let go there, and the category under the lens opens. With the bar along the bottom there is
+nothing to pull the strip out of sideways, and it stays where it is.
 
-- What comes out is the lens's own glass, all the way to the strip: clear, bending what is
-  under it and blurring nothing (`LiquidGlassSettings.ios27Indicator`, the package's glass
-  for every pill it lifts), drawn over the bar (`lib/ui/index_pull.dart`). It is another glass
-  than the bar's, so it lifts off the bar and slides out; the two do not run together as one
-  piece, which glass in one of the package's layers can do, but only with one look for all
-  of it. With Balanced or Fast glass quality, or without a picture of the wallpaper, it is
-  the same clear shape with less of the bending.
-- The lens is the package's, inside its segmented control, and cannot leave the bar. It is
-  handed over: once the touch is a pull, the control is built anew, which leaves it with no
-  lens up (`pulls`, the control's key, in `_CategoryBar`), and glass of the app's is put
-  where the lens was (`_CategoryBar.sideLens`), in the same frame. That glass is what comes
-  out. A bar of more than six categories is the package's tab bar, which keeps its lens; a
-  drop of the same clear glass comes out of it where the finger is.
-- A finger that rests on the bar opens the category under it, before a pull can be told from
-  a tap: once it is a pull, the category that was open is put back (the lens leaves from
-  where it was by then).
+- What comes out is the bar's lens itself, all the way to the strip: one piece of the
+  package's glass for every pill it lifts, clear, bending what is under it and blurring
+  nothing (`AnimatedGlassIndicator`, in `lib/ui/side_bar.dart`). In the package's own bars
+  the lens cannot leave its bar. The side bar is the app's, and places the lens itself: on
+  the bar under the finger, drawn in to a drop as it is pulled (up to 52 dp), and from there
+  out into the strip. With Balanced or Fast glass quality, or without a picture of the
+  wallpaper, it is the same clear shape with less of the bending.
+- It is another glass than the bar's, so it lifts off the bar and slides out; the two do not
+  run together as one piece, which glass in one of the package's layers can do, but only
+  with one look for all of it.
+- A category opens when the finger lets go of the bar, not when it comes down, so a pull
+  opens none on its way. The strip is the lens again once the finger is back within 20 dp of
+  where it came down, measured across the bar.
 - The first letter's apps open a moment (160 ms) after the strip parts from the bar, or at
   once if you let go sooner: building their page would take the frames the strip draws out
   in.
 - While the lens is out of the bar, and while a letter's apps show, the bar marks no category
-  as the open one: no pill, and its icon as the others' (`quiet` in `_CategoryBar`).
+  as the open one: no pill, and its icon as the others'. A lens held over a category marks
+  that one.
 - With gesture navigation, Android takes a swipe in from the screen's edge as Back. Drawer
   asks for the bar's edge to be left to it (`excludeBackGesture` in `MainActivity.kt`,
   Android 10 and later), which Android grants for 200 dp of an edge, counted from the bottom,
@@ -288,7 +288,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/appearance.dart` | The appearance settings, the app's tint (`Accent`) and themes, and the colours of text and of what is on glass |
 | `lib/ui/glass.dart` | Where the app's settings meet liquid_glass_widgets: its glass settings from the Liquid Glass slider, its quality tier from the glass quality, and `Glass`, its container set up that way |
 | `lib/ui/popup.dart` | The long press popup next to an icon, and the glass of menus and folders |
-| `lib/ui/index_pull.dart` | The index strip pulled out of a side bar: the pull, and the glass the two share |
+| `lib/ui/side_bar.dart` | The category bar at a side, its lens, and the index strip the lens is pulled out as |
 | `lib/ui/sheets.dart` | Menus, sheets, dialogs, toasts, pickers and the quick menu, on the package's sheet, dialog, toast, list and field widgets |
 | `lib/ui/settings_page.dart` | Settings, Appearance, Icon pack and Edit categories pages, on the package's grouped sections and controls |
 | `android/.../WallpaperCapture.kt` | Captures the wallpaper: a bare screen, then one frame of it. Also Android's colours for Material You |
@@ -328,26 +328,28 @@ The glass and the controls are liquid_glass_widgets' (`GlassStyle.ios27`, its de
 | Switches, sliders, segmented controls, the Columns stepper | `GlassSwitch`, `GlassSlider`, `GlassSegmentedControl`, `GlassStepper` |
 | Edit categories | `GlassReorderableList` |
 | Glass coming in and going out (popups, folders, toasts) | `GlassMaterializeTransition` |
-| Category bar | Along the bottom: `GlassTabBar.bottom`. At a side, up to six categories: `GlassSegmentedControl`, upright, over a strip of glass. At a side, more than six: `GlassTabBar.bottom` in a `GlassVerticalBar`, which makes it the package's vertical tab bar |
+| Category bar | Along the bottom: `GlassTabBar.bottom`. At a side: the app's layout on a strip of glass (`Glass`), with the package's pill and lens (`AnimatedGlassIndicator`) |
 | The index strip, the popup and folder panels | `GlassContainer` (as `Glass`, in `lib/ui/glass.dart`) |
 
 Where the package's widget does not do all that the app does, the app adds to it, or keeps a
 layout of its own on the package's glass:
 
-- **The category bar** knows taps and drags along it. Dropping an icon on a category and
-  long pressing one are the app's: a slot over each category (`_CategorySlot`) that takes
-  those two and lets every other touch through to the bar. Names are drawn by the app in
-  each tab (`_TabFace`), as the bar's own label is not cut short: a long name makes its whole
-  tab smaller than the others. The bar places its pill itself, from the open category, so
-  the pill cannot follow a swipe between pages under the finger.
+- **The category bar** along the bottom knows taps and drags along it. Dropping an icon on a
+  category and long pressing one are the app's: a slot over each category (`CategorySlot`)
+  that takes those two and lets every other touch through to the bar. Names are drawn by the
+  app in each tab (`TabFace`), as the bar's own label is not cut short: a long name makes its
+  whole tab smaller than the others. The bar places its pill itself, from the open category,
+  so the pill cannot follow a swipe between pages under the finger.
 - **At a side** the tab bar cannot simply be turned: the package's glass does not turn with
-  it, and comes out bent out of shape. Its segmented control can stand upright, with the
-  same pill and lens, so the side bar is that, over a strip of glass (`Glass`) as its
-  track, which the control itself draws flat. It takes six segments at most. Past that the
-  side bar is the tab bar as the vertical bar the package draws in iPhone Duo's strip, which
-  it only does by itself on iOS (`GlassVerticalBar` around the tab bar asks for it here).
-  That one looks and works differently: no names, a nearly square lens that bends nothing,
-  and slots of one size (50), so the app scales the bar down when they do not fit.
+  it, and comes out bent out of shape. Its segmented control can stand upright, but takes
+  six segments at most, and its vertical tab bar looks and works differently (no names, a
+  nearly square lens that bends nothing). Each keeps its lens inside itself. So the side bar
+  is the app's (`SideBar`, in `lib/ui/side_bar.dart`): a strip of glass (`Glass`) with the
+  categories' slots in it, for any number of them, and over it the package's
+  `AnimatedGlassIndicator`, which is the pill and the lens of its own bars: once as the pill
+  under the icons, once as the lens over them. The app follows the finger and says where the
+  lens is, how far it is lifted, and how fast it moves (which stretches it), on springs of
+  its own. That is what lets the lens leave the bar as the index strip.
 - **The long press popup and the quick menu** are not a `GlassMenu`, which grows out of a
   glass button: the popup opens while the finger is still down and gives way to a drag, and
   the quick menu opens from the title, which is text on the wallpaper.

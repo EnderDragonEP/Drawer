@@ -5,10 +5,10 @@ import 'package:drawer/store.dart';
 import 'package:drawer/ui/drawer_page.dart';
 import 'package:drawer/ui/folder_view.dart';
 import 'package:drawer/ui/glass.dart';
-import 'package:drawer/ui/index_pull.dart';
 import 'package:drawer/ui/popup.dart';
 import 'package:drawer/ui/settings_page.dart';
 import 'package:drawer/ui/sheets.dart';
+import 'package:drawer/ui/side_bar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -35,7 +35,7 @@ Future<void> reveal(WidgetTester tester, Finder f) async {
 
 /// The app's slot over each category in the bar, in the bar's order: where an icon is dropped
 /// on a category, and, as it lets touches through, where to tap the bar's tab under it.
-final slots = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategorySlot');
+final slots = find.byType(CategorySlot);
 
 /// What Android tells when Flutter's first frame on a new surface is on screen: at the start,
 /// and when the drawer is back from the background (see Native.onShown).
@@ -237,6 +237,23 @@ void main() {
     expect(find.text('Communication'), findsOneWidget);
     expect(find.text('WhatsApp'), findsOneWidget);
 
+    // Leaving a letter's apps goes back to the category that was open, not to the one the
+    // drawer started on.
+    await tester.tap(slots.at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('Chrome'), findsOneWidget);
+    await tester.tap(find.text('T'));
+    await tester.pumpAndSettle();
+    expect(find.text('Termux'), findsOneWidget);
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.pumpAndSettle();
+    expect(find.text('Internet'), findsOneWidget);
+    expect(find.text('Chrome'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsNothing);
+    await tester.tap(slots.at(0));
+    await tester.pumpAndSettle();
+    expect(find.text('WhatsApp'), findsOneWidget);
+
     // A swipe sideways over a letter's apps leaves them too, either way.
     for (final way in [const Offset(-200, 0), const Offset(200, 0)]) {
       await tester.tap(find.text('C'));
@@ -267,7 +284,7 @@ void main() {
       of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip'),
       matching: find.byType(Glass),
     );
-    final bar = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryBar');
+    final bar = find.byType(SideBar);
     final page = find.byType(PageView);
     final screen = tester.getSize(find.byType(Scaffold).first);
 
@@ -331,22 +348,23 @@ void main() {
     expect(tester.getRect(page).right, screen.width);
   });
 
-  testWidgets('the index strip is pulled out of a side bar, and let go of on a letter', (tester) async {
+  testWidgets('the lens of a side bar is pulled out as the index strip, and back', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5)); // let the first-run message go
     await tester.pumpAndSettle();
     final strip = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip');
-    final pull = find.byType(IndexPull);
+    final side = find.byType(SideBar);
     final page = find.byType(PageView);
     final screen = tester.getSize(find.byType(Scaffold).first);
+    SideBarState lens() => tester.state<SideBarState>(side);
 
     // Along the bottom there is nothing to pull it out of: the strip is there as ever.
     store.setPullIndex(true);
     await tester.pumpAndSettle();
     expect(strip, findsOneWidget);
-    expect(pull, findsNothing);
+    expect(side, findsNothing);
     expect(excluded, isEmpty);
 
     // At a side the strip is gone, and the icons have all the width beside the bar's lane.
@@ -354,7 +372,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(strip, findsNothing);
     expect(find.text('C'), findsNothing);
-    final lane = tester.getRect(pull);
+    final lane = tester.getRect(side);
     expect(lane.right, screen.width);
     expect(tester.getRect(page), Rect.fromLTRB(0, lane.top, lane.left, lane.bottom));
     // Android is told that a swipe in from the edge there is the app's, not Back: the lane's
@@ -364,172 +382,133 @@ void main() {
       excluded.last,
       [lane.left, lane.bottom - 200, lane.right, lane.bottom].map((v) => (v * ratio).round()),
     );
-    double out() => tester.state<IndexPullState>(pull).out;
-    expect(out(), 0);
+    expect(lens().out, 0);
+    expect(lens().position, 0); // the pill, on the open category
 
-    // Pulled toward the icons, the strip swells out of the bar: no letters yet.
-    final from = Offset(lane.center.dx, lane.bottom - 120);
+    // A finger on the bar lifts the lens, which goes under it, wherever that is along the
+    // bar: here over the third category.
+    final from = tester.getCenter(slots.at(2));
     var finger = await tester.startGesture(from);
-    await finger.moveBy(const Offset(-30, 0));
     await tester.pump();
-    expect(out(), inExclusiveRange(0.3, 0.6));
-    expect(find.text('C'), findsNothing);
-    expect(find.text('WhatsApp'), findsOneWidget);
-    // The lens has left the bar: no category is marked as the open one in it.
-    GlassSegmentedControl segments() =>
-        tester.widget<GlassSegmentedControl>(find.byType(GlassSegmentedControl));
-    expect(segments().selectedIconColor, segments().unselectedIconColor);
-    expect(segments().indicatorColor, const Color(0x00000000));
-    // Further, it parts from the bar and is the strip of letters; the letter under the finger
-    // shows its apps at once.
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(lens().lift, 1);
+    expect(lens().position, closeTo(2, 0.05));
+    // Pulled toward the icons from there, the lens comes out of the bar: no letters yet.
     await finger.moveBy(const Offset(-30, 0));
     await tester.pumpAndSettle();
-    expect(out(), closeTo(1, 0.01));
+    expect(lens().out, inExclusiveRange(0.3, 0.6));
+    expect(find.text('C'), findsNothing);
+    expect(find.text('WhatsApp'), findsOneWidget);
+    // Further, it parts from the bar and is the strip of letters; the letter under the finger
+    // shows its apps.
+    await finger.moveBy(const Offset(-30, 0));
+    await tester.pumpAndSettle();
+    expect(lens().out, closeTo(1, 0.01));
     expect(find.text('C'), findsWidgets);
     expect(find.text('WhatsApp'), findsNothing);
-    final letters = tester.getRect(find.text('C').last).center.dx;
-    expect(letters, lessThan(lane.left + 10)); // beside the bar, over the icons' edge
+    expect(tester.getRect(find.text('C').last).center.dx, lessThan(lane.left + 10)); // over the icons' edge
     // Without lifting, the finger slides along it to another letter.
     await finger.moveTo(Offset(from.dx - 60, tester.getCenter(find.text('T').last).dy));
     await tester.pumpAndSettle();
     expect(find.text('Termux'), findsOneWidget);
     expect(find.text('Chrome'), findsNothing);
-    // Let go: the apps stay, the strip goes back into the bar.
+
+    // Pulled back to the bar, still held: the strip is the lens again, on the bar, and the
+    // letter's apps are left.
+    await finger.moveBy(const Offset(50, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Termux'), findsNothing);
+    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('C'), findsNothing);
+    expect(lens().out, lessThan(0.3));
+    expect(lens().lift, 1);
+    // And out again, without lifting.
+    await finger.moveBy(const Offset(-50, 0));
+    await tester.pumpAndSettle();
+    expect(lens().out, closeTo(1, 0.01));
+    expect(find.text('WhatsApp'), findsNothing);
+    // Let go of on a letter: its apps stay, and the lens goes back into the bar. No category
+    // was opened by any of this.
     await finger.up();
     await tester.pumpAndSettle();
-    expect(out(), closeTo(0, 0.01));
-    expect(find.text('Termux'), findsOneWidget);
-    expect(find.text('C'), findsNothing);
-    expect(find.text('T'), findsOneWidget); // the title
-    // While a letter's apps show, the bar still marks no category, and a swipe in from the
-    // screen's edge is Android's again: Back leaves them.
-    expect(segments().indicatorColor, const Color(0x00000000));
+    expect(lens().out, closeTo(0, 0.01));
+    expect(lens().lift, 0);
+    expect(find.text('WhatsApp'), findsNothing);
+    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
+    expect(store.lastCategory, isNull);
+    // While a letter's apps show, a swipe in from the screen's edge is Android's again: Back
+    // leaves them. So does a swipe sideways over the apps.
     expect(excluded.last, isEmpty);
-    // A swipe sideways over the apps leaves them too, either way.
     await tester.fling(find.text('Termux'), const Offset(200, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text('WhatsApp'), findsOneWidget);
     expect(find.text('Communication'), findsOneWidget);
-    expect(segments().selectedIconColor, Accent.blue.light);
-    expect(segments().indicatorColor, isNot(const Color(0x00000000)));
     expect(excluded.last, isNotEmpty);
+    expect(lens().position, 0);
 
-    // Brought back over the bar before letting go: no letter after all.
+    // Back on the bar after a pull, and let go of there: the category the lens is over opens,
+    // as when the lens was only ever on the bar.
     finger = await tester.startGesture(from);
     await finger.moveBy(const Offset(-30, 0));
     await finger.moveBy(const Offset(-30, 0));
     await tester.pumpAndSettle();
-    expect(find.text('WhatsApp'), findsNothing); // a letter's apps
-    await finger.moveBy(const Offset(50, 0));
+    expect(find.text('WhatsApp'), findsNothing);
+    await finger.moveBy(const Offset(55, 0));
     await tester.pumpAndSettle();
     await finger.up();
     await tester.pumpAndSettle();
-    expect(out(), closeTo(0, 0.01));
-    expect(find.text('WhatsApp'), findsOneWidget);
-    expect(find.text('Communication'), findsOneWidget);
+    expect(store.lastCategory, store.categories[2].id);
+    expect(lens().position, closeTo(2, 0.01));
+    expect(lens().out, closeTo(0, 0.01));
 
-    // A pull that does not get far enough goes back, with nothing opened.
+    // A category tapped while a letter's apps show opens, in their place.
     finger = await tester.startGesture(from);
     await finger.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    await finger.up();
-    await tester.pumpAndSettle();
-    expect(out(), closeTo(0, 0.01));
-    expect(find.text('WhatsApp'), findsOneWidget);
-
-    // The bar opens the category under a finger that rests on it; a pull from there puts back
-    // the one that was open.
-    finger = await tester.startGesture(tester.getCenter(slots.at(1)));
-    await tester.pump(const Duration(milliseconds: 200));
-    await finger.moveBy(const Offset(-30, 0));
     await finger.moveBy(const Offset(-30, 0));
     await tester.pumpAndSettle();
-    await finger.moveBy(const Offset(50, 0));
     await finger.up();
     await tester.pumpAndSettle();
-    expect(store.lastCategory, 'phone');
-    expect(find.text('WhatsApp'), findsOneWidget);
-
-    // A bar of six categories or fewer is the segmented control, which lifts a lens over the
-    // open category while a finger is down on it. A pull takes that lens out of the bar: the
-    // control is built anew, with no lens, and glass of the app's is put where the lens was.
-    expect(store.categories.length, lessThanOrEqualTo(6));
-    final control = find.byType(GlassSegmentedControl);
-    final glass = find.descendant(of: pull, matching: find.byType(GlassContainer));
-    expect(glass, findsOneWidget); // the bar's strip of glass
-    final lifted = tester.state(control);
-    final five = tester.getRect(pull);
-    // The finger is on the last category; the first is open, and has the lens.
-    finger = await tester.startGesture(Offset(five.center.dx, tester.getCenter(slots.last).dy));
-    await finger.moveBy(const Offset(-20, 0));
-    await tester.pump();
-    expect(tester.state(control), isNot(same(lifted)));
-    expect(glass, findsNWidgets(2));
-    final lens = tester.getRect(glass.last);
-    expect(lens.center.dy, closeTo(tester.getCenter(slots.first).dy, 0.01));
-    expect(lens.center.dx, lessThan(tester.getCenter(slots.first).dx)); // on its way out
-    expect(lens.height, greaterThan(tester.getSize(slots.first).height * 0.8));
-    // Out, it is the strip, around where the finger is.
-    await finger.moveBy(const Offset(-40, 0));
+    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
+    await tester.tap(slots.at(1));
     await tester.pumpAndSettle();
-    final out5 = tester.getRect(glass.last);
-    expect(out5.width, closeTo(26, 0.01));
-    expect(out5.right, lessThan(tester.getRect(glass.first).left));
-    expect(find.text('C'), findsWidgets);
-    await finger.moveBy(const Offset(50, 0));
-    await finger.up();
-    await tester.pumpAndSettle();
-    expect(glass, findsOneWidget);
-    expect(store.lastCategory, 'phone');
-
-    // A bar of more than six is the package's tab bar, with glass and a lens of its own: a
-    // drop comes out of it where the finger is, and the bar is left as it is.
-    for (var i = 0; i < 4; i++) {
-      store.addCategory(label: 'Extra $i');
-    }
-    await tester.pumpAndSettle();
-    expect(control, findsNothing);
-    expect(glass, findsNothing);
-    final many = tester.getRect(pull);
-    final bar = tester.state(find.byType(GlassTabBar));
-    finger = await tester.startGesture(Offset(many.center.dx, many.bottom - 150));
-    await finger.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    expect(tester.state(find.byType(GlassTabBar)), same(bar));
-    expect(tester.getRect(glass).center.dy, closeTo(many.bottom - 150, 0.01));
-    await finger.moveBy(const Offset(-30, 0));
-    await tester.pumpAndSettle();
-    expect(find.text('C'), findsWidgets);
-    await finger.moveBy(const Offset(50, 0));
-    await finger.up();
-    await tester.pumpAndSettle();
-    expect(glass, findsNothing);
-    for (final c in store.categories.where((c) => c.label.startsWith('Extra')).toList()) {
-      store.removeCategory(c.id);
-    }
-    await tester.pumpAndSettle();
+    expect(find.byIcon(CupertinoIcons.xmark), findsNothing);
+    expect(store.lastCategory, 'internet');
+    expect(find.text('Chrome'), findsOneWidget);
 
     // With the bar at the left, the strip comes out to its right.
     store.setBarPosition(BarPosition.left);
     await tester.pumpAndSettle();
-    final left = tester.getRect(pull);
+    final left = tester.getRect(side);
     expect(left.left, 0);
     expect(tester.getRect(page).left, left.right);
-    finger = await tester.startGesture(Offset(left.center.dx, left.bottom - 120));
+    finger = await tester.startGesture(tester.getCenter(slots.at(2)));
     await finger.moveBy(const Offset(30, 0));
     await finger.moveBy(const Offset(30, 0));
     await tester.pumpAndSettle();
     expect(tester.getRect(find.text('C').last).center.dx, greaterThan(left.right - 10));
+    await finger.moveBy(const Offset(-55, 0));
+    await tester.pumpAndSettle();
+    await finger.moveBy(const Offset(0, -500)); // back up to the second category
+    await tester.pumpAndSettle();
+    await finger.moveTo(tester.getCenter(slots.at(1)));
+    await tester.pumpAndSettle();
     await finger.up();
     await tester.pumpAndSettle();
+    expect(store.lastCategory, 'internet');
 
-    // Turned off, or with the index off, the lane is the bar's alone again, and the edge
+    // Turned off, the strip is in the lane again, the lens stays on the bar, and the edge is
     // Android's.
     store.setPullIndex(false);
     await tester.pumpAndSettle();
-    expect(pull, findsNothing);
     expect(strip, findsOneWidget);
     expect(excluded.last, isEmpty);
+    finger = await tester.startGesture(tester.getCenter(slots.at(2)));
+    await finger.moveBy(const Offset(40, 0));
+    await finger.moveBy(const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(lens().out, 0);
+    await finger.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Move icons down puts a short category at the bottom', (tester) async {
@@ -1318,7 +1297,7 @@ void main() {
     store.setCategoryLabels(true);
     await tester.pumpAndSettle();
     final bar = find.byType(GlassTabBar); // along the bottom
-    final side = find.byType(GlassSegmentedControl); // at a side
+    final side = find.byType(SideBar); // at a side
     int open() => tester.widget<GlassTabBar>(bar).selectedIndex;
 
     /// The slots: one over each category, all the same size, one after the other along the
@@ -1387,56 +1366,92 @@ void main() {
     await tester.pumpAndSettle();
     store.setLastCategory(store.categories[8].id);
 
-    // At a side, with more categories than the package's segmented control takes: its
-    // vertical tab bar, drawn smaller when its categories would not fit, so that all of
-    // them are on screen.
+    // At a side the bar is the app's own, a strip of glass with a lens of its own. Its
+    // categories share the height there is, so that all of them are on screen.
     store.setBarPosition(BarPosition.left);
     await tester.pumpAndSettle();
-    expect(side, findsNothing);
-    expect(find.ancestor(of: bar, matching: find.byType(GlassVerticalBar)), findsOneWidget);
-    check(BarPosition.left, bar);
+    expect(bar, findsNothing);
+    final strip = find.descendant(of: side, matching: find.byType(Glass));
+    SideBarState lens() => tester.state<SideBarState>(side);
+    check(BarPosition.left, strip);
     final screen = tester.getSize(find.byType(Scaffold).first);
     expect(tester.getRect(slots.first).top, greaterThanOrEqualTo(0));
     expect(tester.getRect(slots.last).bottom, lessThanOrEqualTo(screen.height));
-    expect(tester.getRect(slots.first).height, lessThan(GlassVerticalBarMetrics.itemExtent));
+    expect(tester.getSize(slots.first).height, lessThan(30));
     expect(tester.getCenter(slots.first).dx, lessThan(screen.width / 4));
+    // The pill is on the open category.
+    final marked = store.categories.indexWhere((c) => c.id == tester.widget<SideBar>(side).current);
+    expect(lens().position, marked);
     store.setBarPosition(BarPosition.right);
     await tester.pumpAndSettle();
-    check(BarPosition.right, bar);
+    check(BarPosition.right, strip);
     expect(tester.getCenter(slots.first).dx, greaterThan(screen.width * 3 / 4));
 
-    // With six categories or fewer: the segmented control, upright, over a strip of glass,
-    // with the bottom bar's pill and lens. As long as its categories need, at the bottom,
-    // near the thumb.
+    // With a few categories it is as long as they need, at the bottom, near the thumb.
     for (final c in store.categories.sublist(6)) {
       store.removeCategory(c.id);
     }
     await tester.pumpAndSettle();
-    expect(bar, findsNothing);
-    GlassSegmentedControl upright() => tester.widget<GlassSegmentedControl>(side);
-    expect(upright().direction, Axis.vertical);
-    expect(upright().segments, hasLength(6));
-    final strip = find.descendant(
-      of: find.ancestor(of: side, matching: find.byType(Stack)).first,
-      matching: find.byType(Glass),
-    );
     check(BarPosition.right, strip);
     expect(tester.getSize(slots.first).height, 60);
-    expect(tester.getSize(slots.first).height, upright().segmentExtent);
     expect(tester.getRect(slots.last).bottom, greaterThan(screen.height - 40));
     expect(tester.getCenter(slots.first).dx, greaterThan(screen.width * 3 / 4));
     expect(find.text('Utilities'), findsWidgets); // and there is room for names
-    await tester.tap(slots.at(1));
+
+    // A finger on a category lifts the lens, which goes under it; the category opens when the
+    // finger lets go, and the lens rests there as the pill.
+    final finger = await tester.startGesture(tester.getCenter(slots.at(1)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(lens().lift, 1);
+    expect(lens().position, closeTo(1, 0.05));
+    expect(store.lastCategory, isNot('internet'));
+    await finger.up();
     await tester.pumpAndSettle();
     expect(store.lastCategory, 'internet');
-    expect(upright().selectedIndex, 1);
+    expect(lens().lift, 0);
+    expect(lens().position, closeTo(1, 0.01));
     expect(find.text('Chrome'), findsOneWidget);
 
-    // Dragged along it, the pill opens the category it is let go over.
+    // Carried along the bar, the lens opens the category it is let go over.
     final top = tester.getCenter(slots.at(1));
     await tester.dragFrom(top, Offset(0, tester.getCenter(slots.at(2)).dy - top.dy));
     await tester.pumpAndSettle();
     expect(store.lastCategory, 'utility');
+    expect(lens().position, closeTo(2, 0.01));
+
+    // It keeps up with a finger that keeps moving, which tells where it is more than once a
+    // frame: by the time the finger is over the fourth category, so is the lens.
+    final carried = await tester.startGesture(tester.getCenter(slots.at(0)));
+    final way = tester.getCenter(slots.at(3)).dy - tester.getCenter(slots.at(0)).dy;
+    for (var i = 0; i < 60; i++) {
+      await carried.moveBy(Offset(0, way / 120));
+      await carried.moveBy(Offset(0, way / 120));
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    expect(lens().position, greaterThan(2.6));
+    await carried.up();
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, store.categories[3].id);
+    await tester.tap(slots.at(2));
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, 'utility');
+
+    // A finger held still on a category opens its menu, and opens no category.
+    await tester.longPress(slots.at(0));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove "Communication" category'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, 'utility');
+    expect(lens().position, closeTo(2, 0.01));
+    expect(lens().lift, 0);
+
+    // A swipe between pages takes the pill to the category swiped to.
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, store.categories[3].id);
+    expect(lens().position, closeTo(3, 0.01));
 
     // On a short screen they share the height there is.
     tester.view.physicalSize = const Size(800, 300);
