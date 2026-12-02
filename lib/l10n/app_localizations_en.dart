@@ -446,6 +446,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get glassOpacity => 'Glass opacity, from clear to tinted';
 
   @override
+  String get glassFolders => 'Glass folders';
+
+  @override
+  String get glassFoldersDescription => 'Liquid Glass behind folder icons';
+
+  @override
   String get wallpaper => 'Wallpaper';
 
   @override

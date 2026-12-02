@@ -93,7 +93,8 @@ class FolderIcon extends StatelessWidget {
   final double size;
 
   /// On glass of its own. Off where the icon is on a glass panel already (a sheet, a menu):
-  /// glass on glass bends what is behind twice, so it is a plain tinted square there.
+  /// glass on glass bends what is behind twice, so it is a plain tinted square there. And
+  /// off on the App page when Glass folders is turned off in Appearance.
   final bool glass;
 
   @override
@@ -171,7 +172,8 @@ class ItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.onWallpaper(context);
-    final body = _TileBody(item: item, width: width, showLabel: store.showLabels);
+    final glassFolder = store.appearance.glassFolders;
+    final body = _TileBody(item: item, width: width, showLabel: store.showLabels, glassFolder: glassFolder);
     if (!draggable) {
       return Builder(
         builder: (ctx) => InkWell(
@@ -195,7 +197,7 @@ class ItemTile extends StatelessWidget {
             type: MaterialType.transparency,
             child: Transform.scale(
               scale: 1.1,
-              child: _TileBody(item: item, width: width, showLabel: false),
+              child: _TileBody(item: item, width: width, showLabel: false, glassFolder: glassFolder),
             ),
           ),
           childWhenDragging: Opacity(opacity: 0.25, child: body),
@@ -298,10 +300,18 @@ class ItemTile extends StatelessWidget {
 }
 
 class _TileBody extends StatelessWidget {
-  const _TileBody({required this.item, required this.width, required this.showLabel});
+  const _TileBody({
+    required this.item,
+    required this.width,
+    required this.showLabel,
+    required this.glassFolder,
+  });
   final DrawerItem item;
   final double width;
   final bool showLabel;
+
+  /// Whether a folder's icon is on Liquid Glass (Appearance › Glass folders).
+  final bool glassFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -315,7 +325,7 @@ class _TileBody extends StatelessWidget {
           children: [
             switch (it) {
               AppItem(:final app) => AppIcon(app.component, paused: app.paused),
-              FolderItem(:final apps) => FolderIcon(apps),
+              FolderItem(:final apps) => FolderIcon(apps, glass: glassFolder),
             },
             if (showLabel) ...[
               const SizedBox(height: 6),

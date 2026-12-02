@@ -78,6 +78,7 @@ class Appearance {
     this.mode = AppearanceMode.automatic,
     this.materialYou = true,
     this.tint = tintRegular,
+    this.glassFolders = true,
     this.level = GlassLevel.best,
     this.wallpaper,
     this.blurredWallpaper,
@@ -98,6 +99,10 @@ class Appearance {
   /// How opaque the glass is, as iOS 27's Liquid Glass slider: from 0, clear (more
   /// transparent), to 1, tinted (more opaque, adding contrast to content and controls).
   final double tint;
+
+  /// Whether a folder's icon on the App page is on Liquid Glass. Off, it is on a plain tinted
+  /// square, which costs the GPU nothing.
+  final bool glassFolders;
   final GlassLevel level;
 
   /// A picture of the wallpaper (a file). Android draws the wallpaper outside Flutter, where
@@ -141,6 +146,7 @@ class Appearance {
     AppearanceMode? mode,
     bool? materialYou,
     double? tint,
+    bool? glassFolders,
     GlassLevel? level,
     String? wallpaper,
     String? blurredWallpaper,
@@ -153,6 +159,7 @@ class Appearance {
     mode: mode ?? this.mode,
     materialYou: materialYou ?? this.materialYou,
     tint: tint ?? this.tint,
+    glassFolders: glassFolders ?? this.glassFolders,
     level: level ?? this.level,
     wallpaper: wallpaper ?? this.wallpaper,
     blurredWallpaper: blurredWallpaper ?? this.blurredWallpaper,
@@ -169,6 +176,7 @@ class Appearance {
     mode: mode,
     materialYou: materialYou,
     tint: tint,
+    glassFolders: glassFolders,
     level: level,
     wallpaper: wallpaper,
     blurredWallpaper: blurred,
@@ -184,6 +192,7 @@ class Appearance {
     mode: mode,
     materialYou: materialYou,
     tint: tint,
+    glassFolders: glassFolders,
     level: level,
     dimInDark: dimInDark,
     blurAmount: blurAmount,
@@ -194,6 +203,7 @@ class Appearance {
     'mode': mode.name,
     'materialYou': materialYou,
     'tint': tint,
+    'glassFolders': glassFolders,
     'level': level.name,
     'wallpaper': wallpaper,
     'blurredWallpaper': blurredWallpaper,
@@ -214,6 +224,7 @@ class Appearance {
         0.0,
         1.0,
       ),
+      glassFolders: (j['glassFolders'] as bool?) ?? d.glassFolders,
       level: GlassLevel.values.asNameMap()[j['level']] ?? d.level,
       wallpaper: j['wallpaper'] as String?,
       blurredWallpaper: j['blurredWallpaper'] as String?,
@@ -231,6 +242,7 @@ class Appearance {
       other.mode == mode &&
       other.materialYou == materialYou &&
       other.tint == tint &&
+      other.glassFolders == glassFolders &&
       other.level == level &&
       other.wallpaper == wallpaper &&
       other.blurredWallpaper == blurredWallpaper &&
@@ -245,6 +257,7 @@ class Appearance {
     mode,
     materialYou,
     tint,
+    glassFolders,
     level,
     wallpaper,
     blurredWallpaper,

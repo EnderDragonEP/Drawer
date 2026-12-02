@@ -240,6 +240,11 @@ void main() {
     expect(const Appearance().withWallpaper('/x/w.jpg', null, null).windowColor(Brightness.dark), 0);
     // Material You is on unless turned off, which is kept.
     expect(const Appearance().materialYou, isTrue);
+    // Folder icons are on glass unless turned off, and it is kept.
+    expect(Appearance.fromJson({}).glassFolders, isTrue);
+    expect(Appearance.fromJson(const Appearance(glassFolders: false).toJson()).glassFolders, isFalse);
+    expect(const Appearance(glassFolders: false).withWallpaper('w.jpg', null, 1).glassFolders, isFalse);
+    expect(const Appearance(glassFolders: false).withoutWallpaper().glassFolders, isFalse);
     expect(Appearance.fromJson({}).materialYou, isTrue);
     expect(Appearance.fromJson(const Appearance(materialYou: false).toJson()).materialYou, isFalse);
     expect(Accent.fromJson(Accent.blue.toJson()), Accent.blue);

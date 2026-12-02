@@ -467,6 +467,12 @@ class AppearancePage extends StatelessWidget {
                 tint: a.tint,
                 onChanged: (v) => set(a.copyWith(tint: v)),
               ),
+              toggle(
+                tr.glassFolders,
+                a.glassFolders,
+                (on) => set(a.copyWith(glassFolders: on)),
+                description: tr.glassFoldersDescription,
+              ),
             ]),
             section(header: tr.wallpaper, footer: tr.wallpaperFooter, [
               _WallpaperRow(store: store),

@@ -279,6 +279,11 @@
   "liquidGlass": "Liquid Glass",
   "liquidGlassFooter": "Clear is more see-through. Tinted adds contrast.",
   "glassOpacity": "Glass opacity, from clear to tinted",
+  "glassFolders": "Glass folders",
+  "@glassFolders": {
+    "description": "A switch: whether a folder's icon is drawn on Liquid Glass."
+  },
+  "glassFoldersDescription": "Liquid Glass behind folder icons",
   "wallpaper": "Wallpaper",
   "wallpaperFooter": "The glass needs a picture of your wallpaper. Capture takes one of the bare wallpaper.",
   "wallpaperPicture": "Wallpaper picture",

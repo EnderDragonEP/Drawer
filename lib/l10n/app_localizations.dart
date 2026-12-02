@@ -868,6 +868,18 @@ abstract class AppLocalizations {
   /// **'Glass opacity, from clear to tinted'**
   String get glassOpacity;
 
+  /// A switch: whether a folder's icon is drawn on Liquid Glass.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass folders'**
+  String get glassFolders;
+
+  /// No description provided for @glassFoldersDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Glass behind folder icons'**
+  String get glassFoldersDescription;
+
   /// No description provided for @wallpaper.
   ///
   /// In en, this message translates to:

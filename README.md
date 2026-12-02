@@ -197,6 +197,10 @@ screen.
   rename it, and drag inside it to reorder.
 - Long press a folder to rename it, move it to another category, or remove it (its apps go
   back into the category).
+- A folder's icon is a rounded square of Liquid Glass with its first four apps on it.
+  **⋯ › Settings › Appearance › Glass folders** (on by default) turns the glass off: the
+  icon is then on a plain tinted square, which costs the GPU nothing, for a page with many
+  folders. On a glass panel (the Add to folder sheet, a folder's menu) it always is.
 
 ## Importing from Smart Launcher
 

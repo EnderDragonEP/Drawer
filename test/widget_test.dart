@@ -12,6 +12,7 @@ import 'package:drawer/ui/popup.dart';
 import 'package:drawer/ui/settings_page.dart';
 import 'package:drawer/ui/sheets.dart';
 import 'package:drawer/ui/side_bar.dart';
+import 'package:drawer/ui/tiles.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -1171,6 +1172,42 @@ void main() {
     await tester.tapAt(const Offset(780, 20)); // outside: closes
     await tester.pumpAndSettle();
     expect(find.byType(FolderView), findsNothing);
+  });
+
+  testWidgets("a folder's icon is on Liquid Glass, unless Glass folders is turned off", (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    store.createFolder('phone', name: 'Chats', apps: ['com.whatsapp/.Main']);
+    await tester.pumpAndSettle();
+    final glass = find.descendant(of: find.byType(FolderIcon), matching: find.byType(Glass));
+    expect(find.byType(FolderIcon), findsOneWidget);
+    expect(glass, findsOneWidget);
+    final size = tester.getSize(find.byType(FolderIcon));
+
+    // Turned off in Appearance, under the Liquid Glass slider.
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Glass folders'));
+    expect(store.appearance.glassFolders, isTrue);
+    await tester.tap(find.text('Glass folders'));
+    await tester.pumpAndSettle();
+    expect(store.appearance.glassFolders, isFalse);
+    await back(tester);
+    await back(tester);
+    // The same icon, as big, on a plain square.
+    expect(find.byType(FolderIcon), findsOneWidget);
+    expect(glass, findsNothing);
+    expect(tester.getSize(find.byType(FolderIcon)), size);
+    expect(find.text('Chats'), findsOneWidget);
+
+    store.setAppearance(store.appearance.copyWith(glassFolders: true));
+    await tester.pumpAndSettle();
+    expect(glass, findsOneWidget);
   });
 
   testWidgets('the title bar sits right above the list and follows its height', (tester) async {
