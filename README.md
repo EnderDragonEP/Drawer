@@ -105,19 +105,19 @@ show at once, and let go: the apps stay, and the strip goes back into the bar. L
 over the bar instead, and no letter is opened. With the bar along the bottom there is nothing
 to pull the strip out of sideways, and it stays where it is.
 
-- The bar and the strip are one piece of glass while they touch, as two drops that run
-  together: both shapes are in one of the package's glass layers, which blends what is near
-  (`AdaptiveLiquidGlassLayer` with `blendAmount`, in `lib/ui/index_pull.dart`). That needs the
-  package's full glass: with Balanced or Fast glass quality, or without a picture of the
-  wallpaper, the strip slides out as a shape of its own. So it does beside a bar of more than
-  six categories, whose glass is the package's own and cannot be put in that layer.
+- What comes out is the lens's own glass, all the way to the strip: clear, bending what is
+  under it and blurring nothing (`LiquidGlassSettings.ios27Indicator`, the package's glass
+  for every pill it lifts), drawn over the bar (`lib/ui/index_pull.dart`). It is another glass
+  than the bar's, so it lifts off the bar and slides out; the two do not run together as one
+  piece, which glass in one of the package's layers can do, but only with one look for all
+  of it. With Balanced or Fast glass quality, or without a picture of the wallpaper, it is
+  the same clear shape with less of the bending.
 - The lens is the package's, inside its segmented control, and cannot leave the bar. It is
   handed over: once the touch is a pull, the control is built anew, which leaves it with no
   lens up (`pulls`, the control's key, in `_CategoryBar`), and glass of the app's is put
   where the lens was (`_CategoryBar.sideLens`), in the same frame. That glass is what comes
-  out. It is plain glass: the package's lens also magnifies the icon under it, which shows
-  for a moment as the one becomes the other. A bar of more than six categories is the
-  package's tab bar, which keeps its lens; a drop swells out of it where the finger is.
+  out. A bar of more than six categories is the package's tab bar, which keeps its lens; a
+  drop of the same clear glass comes out of it where the finger is.
 - A finger that rests on the bar opens the category under it, before a pull can be told from
   a tap: once it is a pull, the category that was open is put back (the lens leaves from
   where it was by then).

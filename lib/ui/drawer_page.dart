@@ -586,10 +586,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       BarPosition.right => const Offset(80, 0),
       BarPosition.bottom => const Offset(0, 80),
     };
-    Widget barOf({bool track = true, int pulls = 0}) => ValueListenableBuilder(
+    Widget barOf({int pulls = 0}) => ValueListenableBuilder(
       valueListenable: _open,
       builder: (context, current, _) =>
-          _CategoryBar(store: store, current: current, onOpen: _openCategory, track: track, pulls: pulls),
+          _CategoryBar(store: store, current: current, onOpen: _openCategory, pulls: pulls),
     );
     final bar = WallpaperRegion(
       store: store,
@@ -681,7 +681,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                     store.categories.indexWhere((c) => c.id == _current),
                     Size(width, box.maxHeight),
                   ),
-                  bar: (pulls) => barOf(track: track == null, pulls: pulls),
+                  bar: (pulls) => barOf(pulls: pulls),
                 ),
               ),
             ),
@@ -1212,20 +1212,10 @@ class _Block extends StatelessWidget {
 /// The bar knows taps and drags only, so the last two are the app's, on a slot laid over each
 /// category ([_CategorySlot]) that lets every other touch through to the bar.
 class _CategoryBar extends StatelessWidget {
-  const _CategoryBar({
-    required this.store,
-    required this.current,
-    required this.onOpen,
-    this.track = true,
-    this.pulls = 0,
-  });
+  const _CategoryBar({required this.store, required this.current, required this.onOpen, this.pulls = 0});
   final DrawerStore store;
   final String? current;
   final void Function(String id) onOpen;
-
-  /// Whether a side bar of up to six categories draws the strip of glass it is on. Not when
-  /// that is drawn for it, at [sideTrack], as one glass with the index strip ([IndexPull]).
-  final bool track;
 
   /// How many times the index strip has been pulled out of this bar. The segmented control is
   /// built anew for each: its lens, lifted while a finger is down on it, is then down, as the
@@ -1442,7 +1432,7 @@ class _CategoryBar extends StatelessWidget {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  if (track) const Positioned.fill(child: Glass(radius: _sideWidth / 2)),
+                  const Positioned.fill(child: Glass(radius: _sideWidth / 2)),
                   GlassSegmentedControl(
                     key: ValueKey(pulls),
                     direction: Axis.vertical,

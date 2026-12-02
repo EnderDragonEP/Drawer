@@ -25,9 +25,8 @@ import 'glass.dart';
 /// which is what comes out. A bar that cannot say where its lens is (the package's tab bar,
 /// for more than six categories) keeps it, and a drop swells out where the finger is.
 ///
-/// The two are one piece of glass while they touch: the package blends the shapes in one
-/// layer (its full glass only; with the lighter ones the strip slides out as a shape of its
-/// own). For that the bar's own strip of glass is drawn here, at [track], not by the bar.
+/// What comes out is the lens's own glass, clear, all the way to the strip: another glass
+/// than the bar's, so it lifts off the bar and does not run together with it.
 class IndexPull extends StatefulWidget {
   const IndexPull({
     super.key,
@@ -57,8 +56,8 @@ class IndexPull extends StatefulWidget {
   /// category of [onTouch] back at [onPull].
   final VoidCallback onTouch, onPull;
 
-  /// Where the bar's strip of glass is in the lane, to draw it here; null when the bar draws
-  /// its own glass, which the strip then cannot be one with.
+  /// Where the bar's strip of glass is in the lane, for the strip to come to rest beside it;
+  /// null for a bar that cannot say (the package's tab bar).
   final Rect? track;
 
   /// Where the bar's lifted lens is in the lane right now: over the category that is open.
@@ -80,15 +79,9 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
   /// How big the drop is that swells out of the bar, before it draws out into the strip.
   static const _drop = 36.0;
 
-  /// How near two shapes of glass are (logical pixels) when they begin to run together.
-  static const _blend = 14.0;
-
   /// How far the finger pulls before the strip parts from the bar, and how far out the strip
   /// is by then (of its way), the rest being its own.
   static const _reach = 52.0, _held = 0.78;
-
-  /// How far the glass may be drawn past the lane, toward the icons.
-  static const _past = 96.0;
 
   /// How far out the strip is: 0 in the bar, 1 beside it. A spring takes it the last of the
   /// way out, a little too far and back, and all the way in.
@@ -284,47 +277,30 @@ class IndexPullState extends State<IndexPull> with SingleTickerProviderStateMixi
                 final strip = _strip;
                 final at = strip.at(out);
                 final whole = strip.at(1);
-                // The glass may reach past the lane, over the icons' edge.
-                final shift = Offset(widget.atLeft ? 0 : _past, 0);
                 final touch = _touch;
-                final track = widget.track;
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Positioned(
-                      top: 0,
-                      bottom: 0,
-                      left: widget.atLeft ? 0 : -_past,
-                      width: lane.width + _past,
-                      child: IgnorePointer(
-                        child: AdaptiveLiquidGlassLayer(
-                          settings: look.settings(),
-                          quality: look.quality,
-                          blendAmount: _blend,
-                          child: Stack(
-                            children: [
-                              if (track != null)
-                                Positioned.fromRect(
-                                  rect: track.shift(shift),
-                                  child: GlassContainer(
-                                    shape: LiquidRoundedSuperellipse(borderRadius: track.width / 2),
-                                  ),
-                                ),
-                              // In the lens's place from the moment the pull begins.
-                              if (out > 0.02 || (_from != null && _lens != null))
-                                Positioned.fromRect(
-                                  rect: at.shift(shift),
-                                  child: GlassContainer(
-                                    // With round ends, as a drop: a superellipse's are squarer.
-                                    shape: LiquidRoundedRectangle(borderRadius: at.shortestSide / 2),
-                                  ),
-                                ),
-                            ],
+                    Positioned.fill(child: bar!),
+                    // The glass that comes out, over the bar: in the lens's place from the
+                    // moment the pull begins. It is the lens's own clear glass (the package's,
+                    // for every pill it lifts), which bends what is under it and blurs
+                    // nothing, so what leaves the bar looks as the lens did, and the strip
+                    // after it. Being another glass than the bar's, it lies on the bar, and
+                    // does not run together with it.
+                    if (out > 0.02 || (_from != null && _lens != null))
+                      Positioned.fromRect(
+                        rect: at,
+                        child: IgnorePointer(
+                          child: GlassContainer(
+                            useOwnLayer: true,
+                            settings: LiquidGlassSettings.ios27Indicator,
+                            quality: look.quality,
+                            // With round ends, as a drop: a superellipse's are squarer.
+                            shape: LiquidRoundedRectangle(borderRadius: at.shortestSide / 2),
                           ),
                         ),
                       ),
-                    ),
-                    Positioned.fill(child: bar!),
                     // The letters come in once the strip is nearly whole. They are text alone,
                     // so they may fade.
                     if (out > _held && letters.isNotEmpty)
