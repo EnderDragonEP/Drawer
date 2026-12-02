@@ -577,7 +577,14 @@ class DrawerStore extends ChangeNotifier {
   void iconColor(String component, Color color) {
     _colors[component] = color.toARGB32();
     _colorsSave?.cancel();
-    _colorsSave = Timer(const Duration(seconds: 2), saveColors);
+    _colorsSave = Timer(const Duration(seconds: 2), () async {
+      // As the state's own save: one that fails is not an error of the moment it runs in.
+      try {
+        await saveColors();
+      } on FileSystemException catch (e) {
+        debugPrint('Could not save the icon colours: $e');
+      }
+    });
     if (sort != SortMode.color) return;
     _colorTimer ??= Timer(const Duration(milliseconds: 150), () {
       _colorTimer = null;
