@@ -7,6 +7,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'appearance.dart';
 import 'native.dart';
 import 'store.dart';
+import 'ui/covering.dart';
 import 'ui/drawer_page.dart';
 import 'ui/glass.dart';
 import 'ui/tiles.dart';
@@ -42,14 +43,29 @@ Future<DrawerStore> startUp() async {
 
 /// The app, in liquid_glass_widgets' scopes. Its glass is light or dark as [glassBrightness]
 /// says: as the wallpaper behind it needs while it is see-through, else as the appearance.
-Widget drawerRoot(DrawerStore store) => LiquidGlassWidgets.wrap(
+///
+/// Without [pictureUnderCovers] the App page is drawn anew on every frame of what comes over
+/// it, not as one picture (see [CoverObserver]): the tests' way, where taking the picture
+/// costs more than it saves.
+Widget drawerRoot(DrawerStore store, {bool pictureUnderCovers = true}) => LiquidGlassWidgets.wrap(
   brightnessResolver: glassBrightness,
-  child: DrawerApp(store: store),
+  child: DrawerApp(store: store, pictureUnderCovers: pictureUnderCovers),
 );
 
-class DrawerApp extends StatelessWidget {
-  const DrawerApp({super.key, required this.store});
+class DrawerApp extends StatefulWidget {
+  const DrawerApp({super.key, required this.store, this.pictureUnderCovers = true});
   final DrawerStore store;
+  final bool pictureUnderCovers;
+
+  @override
+  State<DrawerApp> createState() => _DrawerAppState();
+}
+
+class _DrawerAppState extends State<DrawerApp> {
+  DrawerStore get store => widget.store;
+
+  /// Tells the App page while something comes in over it, or goes out.
+  final _covers = CoverObserver();
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +81,7 @@ class DrawerApp extends StatelessWidget {
           theme: themeFor(Brightness.light, store.accent),
           darkTheme: themeFor(Brightness.dark, store.accent),
           color: Colors.transparent,
+          navigatorObservers: [if (widget.pictureUnderCovers) _covers],
           builder: (context, child) => GlassLookScope(
             tint: a.tint,
             accent: store.accent,

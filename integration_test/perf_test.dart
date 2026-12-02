@@ -18,7 +18,7 @@ import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/ui/sheets.dart';
 import 'package:drawer/ui/tiles.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -29,6 +29,8 @@ void main() {
 
   testWidgets('App page frame times', (tester) async {
     final store = await startUp();
+    // A first start would ask for a picture of the wallpaper, over the page that is timed.
+    store.wallpaperAsked();
     final saved = store.appearance;
     final level = GlassLevel.values.asNameMap()[const String.fromEnvironment('PERF_GLASS')];
     final timed = level == null ? saved : saved.copyWith(level: level);
@@ -57,28 +59,43 @@ Future<void> _scenarios(
 ) async {
   final size = tester.view.physicalSize / tester.view.devicePixelRatio;
   final middle = Offset(size.width / 2, size.height / 2);
+  // --dart-define=PERF_ONLY=sheet (say) times that one alone.
+  const only = String.fromEnvironment('PERF_ONLY');
+  Future<void> timed(String name, Future<void> Function() action) async {
+    if (only.isEmpty || only == name) await binding.traceAction(action, reportKey: '${look}_$name');
+  }
 
   // Swiping between categories: the pages slide, and the glass over them is drawn every frame.
-  await binding.traceAction(() async {
+  await timed('swipe', () async {
     for (var i = 0; i < 6; i++) {
       await tester.flingFrom(middle, Offset(i.isEven ? -300 : 300, 0), 1500);
       await _settle(tester);
     }
-  }, reportKey: '${look}_swipe');
+  });
 
   // The quick menu: glass that grows out of the title, then closes.
-  await binding.traceAction(() async {
+  await timed('menu', () async {
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byType(QuickMenu).first);
+      await tester.tap(find.byType(QuickMenu).hitTestable().first);
       await _settle(tester);
       await tester.tapAt(Offset(size.width / 2, 60));
       await _settle(tester);
     }
-  }, reportKey: '${look}_menu');
+  });
+
+  // The ⋯ menu: a glass sheet that comes up from the bottom, then is tapped away.
+  await timed('sheet', () async {
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byIcon(CupertinoIcons.ellipsis).hitTestable().first);
+      await _settle(tester);
+      await tester.tapAt(Offset(size.width / 2, 60));
+      await _settle(tester);
+    }
+  });
 
   // Pulling the drawer down, not far enough to close it: it follows the finger, then springs
   // back.
-  await binding.traceAction(() async {
+  await timed('pull', () async {
     for (var i = 0; i < 3; i++) {
       await tester.timedDragFrom(
         Offset(size.width / 2, 120),
@@ -87,17 +104,17 @@ Future<void> _scenarios(
       );
       await _settle(tester);
     }
-  }, reportKey: '${look}_pull');
+  });
 
   // An icon's long press popup.
-  await binding.traceAction(() async {
+  await timed('popup', () async {
     for (var i = 0; i < 3; i++) {
-      await tester.longPress(find.byType(AppIcon).first);
+      await tester.longPress(find.byType(AppIcon).hitTestable().first);
       await _settle(tester);
       await tester.tapAt(Offset(size.width / 2, 60));
       await _settle(tester);
     }
-  }, reportKey: '${look}_popup');
+  });
 }
 
 /// Waits for animations to end. Some glass keeps a ticker, so pumpAndSettle may not return.

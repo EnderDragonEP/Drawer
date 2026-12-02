@@ -26,7 +26,9 @@ Map<String, Object> app(String package, String label) => {
 };
 
 /// The app as main() runs it.
-Widget drawer(DrawerStore store) => drawerRoot(store);
+/// The app. Its page is drawn as one picture under what comes over it only when asked
+/// ([pictures]): taking the picture is slow where there is no GPU, and it is the same page.
+Widget drawer(DrawerStore store, {bool pictures = false}) => drawerRoot(store, pictureUnderCovers: pictures);
 
 /// Scrolls the Settings page on top until [f] is on screen.
 Future<void> reveal(WidgetTester tester, Finder f) async {
@@ -962,6 +964,99 @@ void main() {
       expect(find.text('Category bar'), findsNothing); // closed
       expect(find.text('Communication'), findsOneWidget);
     }
+  });
+
+  testWidgets('the page is drawn as one picture of itself while something comes over it', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store, pictures: true));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // let the first-run message go
+    await tester.pumpAndSettle();
+    bool picture() => tester
+        .widget<SnapshotWidget>(
+          find.descendant(of: find.byType(DrawerPage), matching: find.byType(SnapshotWidget)).first,
+        )
+        .controller
+        .allowSnapshotting;
+    Future<void> aMoment() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+
+    expect(picture(), isFalse);
+    // The ⋯ menu's sheet on its way up: the page under it is not drawn again for each of
+    // its frames. At rest the page is itself again.
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await aMoment();
+    expect(picture(), isTrue);
+    // What changes the page meanwhile takes the picture anew, without a hitch.
+    store.setSort(SortMode.usage);
+    await aMoment();
+    expect(picture(), isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(picture(), isFalse);
+    expect(find.text('Add category'), findsOneWidget);
+    // And on its way out.
+    await tester.tapAt(const Offset(400, 20));
+    await aMoment();
+    expect(picture(), isTrue);
+    await tester.pumpAndSettle();
+    expect(picture(), isFalse);
+    expect(find.text('Add category'), findsNothing);
+
+    // The quick menu, the same.
+    await tester.tap(find.text('Communication'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(picture(), isTrue);
+    await tester.pumpAndSettle();
+    expect(picture(), isFalse);
+    // Closing it for another category bar position moves nothing of the page's own...
+    await tester.tap(find.text('Category bar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Right'));
+    await aMoment();
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(picture(), isFalse);
+    expect(store.barPosition, BarPosition.right);
+
+    // ...but while the pages slide to another category, the page is drawn as it moves,
+    // whatever goes out over it.
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(400, 20));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(picture(), isTrue);
+    await tester.tap(slots.at(1), warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.pumpAndSettle();
+    expect(picture(), isFalse);
+  });
+
+  testWidgets('the page opening under a dialog is drawn as it opens, not as a picture', (tester) async {
+    // The first start: the question about the wallpaper comes up while the drawer opens.
+    final store = DrawerStore()..askForWallpaper = true;
+    await tester.pumpWidget(drawer(store, pictures: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final page = tester.widget<SnapshotWidget>(
+      find.descendant(of: find.byType(DrawerPage), matching: find.byType(SnapshotWidget)).first,
+    );
+    expect(find.text('Set up your wallpaper'), findsOneWidget);
+    expect(page.controller.allowSnapshotting, isFalse);
+    await tester.pumpAndSettle();
+    expect(page.controller.allowSnapshotting, isFalse);
+    await tester.tap(find.text('Not now'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(page.controller.allowSnapshotting, isTrue);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(page.controller.allowSnapshotting, isFalse);
   });
 
   testWidgets('a folder opens next to its icon', (tester) async {

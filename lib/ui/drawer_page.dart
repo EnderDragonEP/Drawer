@@ -10,6 +10,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
+import 'covering.dart';
 import 'glass.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
@@ -262,7 +263,14 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   /// Overscrolling a grid at its top pulls the drawer; scrolling back up undoes it.
   bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis == Axis.horizontal) return false;
+    if (n.metrics.axis == Axis.horizontal) {
+      // The pages, sliding: drawn as they slide (see [_freeze]).
+      if (n is ScrollStartNotification || n is ScrollEndNotification) {
+        _paging = n is ScrollStartNotification;
+        _freeze();
+      }
+      return false;
+    }
     if (!_gestures) return false;
     if (n is OverscrollNotification && n.dragDetails != null) {
       if (n.overscroll < 0 || _pull.value > 0) _drag(-n.overscroll);
@@ -316,6 +324,49 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     await offerWallpaperSetup(context, store);
   }
 
+  // ---- One picture of the page, while something comes over it ----
+
+  /// Draws the page as one picture of itself while a sheet, a menu, a dialog, a folder or a
+  /// Settings page comes in over it or goes out again ([CoverObserver]). The page is glass
+  /// over a picture of the wallpaper, which takes the GPU many passes, and it would be drawn
+  /// so again on every frame of what moves over it, though nothing in it changes: the ⋯
+  /// menu's sheet came up haltingly for it, at any glass quality.
+  ///
+  /// Only for those frames (once what is over it is at rest nothing is drawn anyway), and
+  /// only while the page itself is still: see [_freeze]. What changes it meanwhile takes
+  /// the picture anew ([_onStore]).
+  final _frozen = SnapshotController();
+  CoverObserver? _covers;
+
+  /// Whether the pages are being swiped, or are sliding to a category.
+  bool _paging = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covers = Navigator.of(context).widget.observers.whereType<CoverObserver>().firstOrNull;
+    if (covers == _covers) return;
+    _covers?.moving.removeListener(_freeze);
+    _covers = covers?..moving.addListener(_freeze);
+    _freeze();
+  }
+
+  /// Says whether the page is drawn as its picture now: while something moves over it, and
+  /// nothing of its own does (it opening or closing, a screen of it coming in, a pull, its
+  /// pages sliding), which has to be seen as it moves.
+  void _freeze() {
+    _frozen.allowSnapshotting =
+        (_covers?.moving.value ?? false) &&
+        !_enter.isAnimating &&
+        !_swap.isAnimating &&
+        !_settle.isAnimating &&
+        _pull.value == 0 &&
+        !_paging &&
+        !store.away.value;
+  }
+
+  void _onMoved(AnimationStatus _) => _freeze();
+
   /// The wallpaper already asked about, so each change is asked about once.
   int? _askedWallpaper;
   bool _checkingWallpaper = false;
@@ -342,6 +393,11 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     store.addListener(_onStore);
+    _enter.addStatusListener(_onMoved);
+    _swap.addStatusListener(_onMoved);
+    _settle.addStatusListener(_onMoved);
+    _pull.addListener(_freeze);
+    store.away.addListener(_freeze);
     IconCache.instance.onColor = store.iconColor;
     Native.onShown = _onShown;
     store.beforeLaunch = _leave;
@@ -371,6 +427,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _covers?.moving.removeListener(_freeze);
+    store.away.removeListener(_freeze);
+    _frozen.dispose();
     _ready?.cancel();
     _stay?.cancel();
     Native.onShown = null;
@@ -415,7 +474,11 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     return i < 0 ? 0 : i;
   }
 
-  void _onStore() => setState(_sync);
+  void _onStore() {
+    // A picture of the page, if it is one now, is taken anew.
+    _frozen.clear();
+    setState(_sync);
+  }
 
   /// Without a picture of the wallpaper, Android draws the real one behind the App page,
   /// toned down for light or dark: tell it when that changes.
@@ -578,18 +641,23 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           // glass reads what is behind it together, once: each read on its own would end the
           // GPU's render pass and copy the screen (see glass.dart). The group is inside the
           // fade above, which would keep glass under it out of a group around both.
-          child: GlassBackdropGroup(
-            child: OverWallpaper(
-              picture: store.appearance.background != null,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ?_background(brightness),
-                  WallpaperTone(
-                    dark: tone,
-                    child: Builder(builder: _scaffold),
-                  ),
-                ],
+          child: SnapshotWidget(
+            controller: _frozen,
+            mode: SnapshotMode.permissive,
+            autoresize: true,
+            child: GlassBackdropGroup(
+              child: OverWallpaper(
+                picture: store.appearance.background != null,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ?_background(brightness),
+                    WallpaperTone(
+                      dark: tone,
+                      child: Builder(builder: _scaffold),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

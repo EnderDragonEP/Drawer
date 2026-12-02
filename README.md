@@ -296,6 +296,7 @@ A private space (Android 15) is not listed: Android shows it only to the default
 | `lib/store.dart` | All state: categories, folders, sort modes, custom order, hidden apps. Saved to one JSON file |
 | `lib/ui/drawer_page.dart` | The App page: top bar, category pager, category bar, search |
 | `lib/ui/tiles.dart` | Icons, folder icons, draggable tiles, the grid |
+| `lib/ui/covering.dart` | Tells the App page while a sheet, menu or page moves over it, so it draws as one picture meanwhile |
 | `lib/ui/folder_view.dart` | An open folder |
 | `lib/appearance.dart` | The appearance settings, the app's tint (`Accent`) and themes, and the colours of text and of what is on glass |
 | `lib/ui/glass.dart` | Where the app's settings meet liquid_glass_widgets: its glass settings from the Liquid Glass slider, its quality tier from the glass quality, and `Glass`, its container set up that way |
@@ -416,6 +417,16 @@ each read ends the render pass and copies the screen, so what matters is how man
   field share one read, rather than each making its own (the tab bar joins a group it is in).
   The group is inside the fade that follows a pull down, since glass under a fade stays out
   of a group around both.
+- **The App page is drawn as one picture of itself while something comes over it**
+  (`CoverObserver` in `lib/ui/covering.dart`, `_frozen` in `lib/ui/drawer_page.dart`): the ⋯
+  menu's sheet, the quick menu, a popup, a dialog, a folder or a Settings page, on its way
+  in or out. The page under them does not change, but was drawn again, glass and all, on
+  every frame of theirs, which is what made the ⋯ menu come up haltingly at any glass
+  quality. A frame of the sheet over the page took 25 render passes with Best, 15 with
+  Balanced and 39 with Fast (with a picture of the wallpaper); over the page's picture it
+  takes 11, 7 and 13. Only for those frames, since nothing is drawn once the sheet is at
+  rest, and only while nothing of the page's own moves; a change to the page meanwhile takes
+  the picture anew.
 - **Without a picture of the wallpaper, glass over it is its tint and rim alone, and reads
   nothing back** (`OverWallpaper`, `GlassLook.settings`): the real wallpaper is drawn by
   Android behind Flutter's surface, where nothing in Flutter can blur or bend it. Its blur is
@@ -437,13 +448,17 @@ each read ends the render pass and copies the screen, so what matters is how man
 ## Measuring performance (on a computer, with a phone or emulator over adb)
 
 ```
-flutter drive --profile --no-dds --driver=test_driver/perf_driver.dart \
+flutter drive --profile --no-dds --keep-app-running --driver=test_driver/perf_driver.dart \
   --target=integration_test/perf_test.dart
 dart run tool/perf_report.dart [folder of an earlier run]
 ```
 
-The test swipes between categories, opens the quick menu, pulls the drawer down part way and
-opens an icon's popup, first over the real wallpaper and then over a picture of one. The
+Keep `--keep-app-running`: without it `flutter drive` uninstalls Drawer from the phone when
+the test ends, and its settings, categories and wallpaper picture go with it.
+
+The test swipes between categories, opens the quick menu and the ⋯ menu, pulls the drawer down
+part way and opens an icon's popup, first over the real wallpaper and then over a picture of
+one (`--dart-define=PERF_ONLY=sheet`, say, times one of them alone). The
 report gives each one's frame build and raster times, janky frames, how long a frame's drawing
 took to encode, and how many render passes and layers each frame took. Copy `build/*.timeline*.json` somewhere to compare a later
 run with it. Add `--dart-define=PERF_GLASS=balanced` (or `best`, `fast`) to time that glass
