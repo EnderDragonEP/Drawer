@@ -96,6 +96,15 @@ class Native {
   static Future<void> setWindowLook(int background) =>
       _apps.invokeMethod('setWindowLook', {'background': background});
 
+  /// Where on the screen (physical pixels) a swipe in from the edge is the app's, and not
+  /// Android's Back gesture: the category bar at a side, when the index strip is pulled out
+  /// of it. None, to give the edges back.
+  static Future<void> excludeBackGesture(List<Rect> rects) => _apps.invokeMethod('excludeBackGesture', {
+    'rects': [
+      for (final r in rects) ...[r.left.round(), r.top.round(), r.right.round(), r.bottom.round()],
+    ],
+  });
+
   /// Lets the user pick a picture of their wallpaper (a screenshot of the home screen, or the
   /// wallpaper image); returns the paths of its copy and of a copy blurred by [amount], or null
   /// if none was picked.

@@ -1,7 +1,9 @@
 package dev.ender.drawer
 
 import android.content.Intent
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -84,6 +86,16 @@ class MainActivity : FlutterActivity() {
                     val background = (call.argument<Number>("background") ?: 0).toInt()
                     window.setBackgroundDrawable(ColorDrawable(background))
                     getSharedPreferences("look", MODE_PRIVATE).edit().putInt("background", background).apply()
+                    result.success(null)
+                }
+                "excludeBackGesture" -> {
+                    // Where a swipe in from the screen's edge is the app's, not Android's Back
+                    // (Android 10 and later; it honours 200 dp of each edge, from the bottom).
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val edges = call.argument<List<Int>>("rects").orEmpty().chunked(4)
+                        window.decorView.systemGestureExclusionRects =
+                            edges.filter { it.size == 4 }.map { (l, t, r, b) -> Rect(l, t, r, b) }
+                    }
                     result.success(null)
                 }
                 "pickWallpaperPicture" -> pickPicture(result, call.argument<Int>("amount") ?: 50)
