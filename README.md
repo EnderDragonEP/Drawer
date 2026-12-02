@@ -27,16 +27,22 @@ Kotlin files, and the one package is pure Dart and shaders.
   many there are, so it never scrolls: their slots get narrower and their icons smaller. The
   open one sits on a pill. Opening another lifts the pill off the bar as a lens of glass,
   which bends what is under it, and carries it there; drag along the bar to carry it
-  yourself, and let go to open the one under it.
+  yourself: each category opens at once as the lens comes over it, without letting go, as
+  the letters of the index strip do.
   **Categories label** puts each name under its icon, cut short when it is long, smaller as
   the bar fills up, and left out when there is no room for it.
   Tap a category to open it, long press it to rename it, change its icon or remove it.
   **⋯ › Add category** adds one. Swipe sideways on the grid to move to the next or previous
   category: the pill goes over to it once the swipe is past half way.
   At a side, the lens comes under your finger as soon as it is on the bar and follows it
-  along the bar, and the category under it opens when you let go. That bar is the app's own,
-  with the package's lens as an element of its own in it (see
-  [Which widget draws what](#which-widget-draws-what)).
+  along the bar. A finger that only comes down and lets go opens the category it is on as
+  it lets go; so does one pulled toward the icons (for the index strip), which opens none on
+  its way. That bar is the app's own, with the package's lens as an element of its own in it
+  (see [Which widget draws what](#which-widget-draws-what)).
+  The package's bar along the bottom tells only where a drag ends, so there the app follows
+  the finger itself, beside the bar (`_CategoryBarState` in `lib/ui/drawer_page.dart`), and
+  keeps telling the bar the category that was open until the lens is let go of: told of
+  another, the bar would put its lens there, away from the finger.
   A bar at a side floats over the icons. At rest they are beside it, never under it; swiped
   to another category, they go all the way to that edge of the screen, under the bar, and
   show through its glass (blurred, with a picture of the wallpaper). The pages are as wide
@@ -126,9 +132,9 @@ nothing to pull the strip out of sideways, so it stays on screen.
 - It is another glass than the bar's, so it lifts off the bar and slides out; the two do not
   run together as one piece, which glass in one of the package's layers can do, but only
   with one look for all of it.
-- A category opens when the finger lets go of the bar, not when it comes down, so a pull
-  opens none on its way. The strip is the lens again once the finger is back within 20 dp of
-  where it came down, measured across the bar.
+- A category opens when the finger lets go of the bar or drags the lens along it, not when
+  it comes down, so a pull opens none on its way. The strip is the lens again once the
+  finger is back within 20 dp of where it came down, measured across the bar.
 - The first letter's apps open a moment (160 ms) after the strip parts from the bar, or at
   once if you let go sooner: building their page would take the frames the strip draws out
   in.

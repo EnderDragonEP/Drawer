@@ -21,10 +21,12 @@ import 'tiles.dart';
 /// share its length, however many there are, so it never scrolls: their slots get shorter and
 /// their icons smaller.
 ///
-/// The open category sits on a pill, a wash of the tint. A finger on the bar lifts the pill off as a lens of
-/// clear glass, which goes under the finger and follows it along the bar; let go of, it
-/// opens the category it is over. A finger held still opens that category's menu, and an
-/// icon dropped on a category moves there ([CategorySlot]).
+/// The open category sits on a pill, a wash of the tint. A finger on the bar lifts the pill
+/// off as a lens of clear glass, which goes under the finger and follows it along the bar.
+/// Dragged along the bar, the lens opens each category it comes over, at once; a finger that
+/// only comes down and lets go (a tap) opens the category it is on as it lets go. A finger
+/// held still opens that category's menu, and an icon dropped on a category moves there
+/// ([CategorySlot]).
 ///
 /// The lens is an element of its own here, not a part of a control of the package's that
 /// would keep it in the bar: it is the package's lens itself ([AnimatedGlassIndicator], which
@@ -154,6 +156,17 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
   bool _moved = false, _menuShown = false;
   Timer? _menu;
 
+  /// Whether the finger drags the lens along the bar, which opens the categories it comes
+  /// over as it does: from when it has moved along the bar more than across it (across is a
+  /// pull for the index strip, which opens no category on its way), or is over another
+  /// category than it came down on ([_downOn]).
+  bool _sliding = false;
+  int _downOn = 0;
+
+  /// The category that shows for this touch: the open one when it came down (none while a
+  /// letter's apps showed), then the last it opened.
+  String? _shown;
+
   /// Whether the lens has parted from the bar and is the index strip, and where along the
   /// lane the finger was when it did: the strip is around there.
   bool _parted = false;
@@ -249,7 +262,9 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     if (_pointer != null) _release(cancelled: true);
     _pointer = event.pointer;
     _down = _finger = event.localPosition + origin;
-    _moved = _menuShown = _parted = _picking = false;
+    _moved = _menuShown = _parted = _picking = _sliding = false;
+    _downOn = _over(_finger.dy);
+    _shown = widget.letter == null ? widget.current : null;
     _lift.forward();
     _spring(_pos, _posAt(_finger.dy), spring: _follow);
     _menu?.cancel();
@@ -281,7 +296,32 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       if (_picking) _pickLetter();
     } else {
       _spring(_pos, _posAt(at.dy), spring: _follow);
+      // Not while the lens is on its way out of the bar.
+      if (pulled <= _backAt) _slide(at);
     }
+  }
+
+  /// Which category a finger at [y] in the lane is over.
+  int _over(double y) => _posAt(y).round().clamp(0, _categories.length - 1);
+
+  /// The lens is dragged along the bar: the category it is over opens, at once.
+  void _slide(Offset at) {
+    final i = _over(at.dy);
+    if (!_sliding) {
+      final along = (at.dy - _down.dy).abs(), across = (at.dx - _down.dx).abs();
+      if (i == _downOn && !(_moved && along > across)) return;
+      _sliding = true;
+    }
+    _show(i);
+  }
+
+  /// Opens the category at [index], unless it is the one that shows.
+  void _show(int index) {
+    final id = _categories[index].id;
+    if (id == _shown) return;
+    _shown = id;
+    HapticFeedback.selectionClick();
+    widget.onOpen(id);
   }
 
   /// The lens parts from the bar, and draws out into the index strip around the finger.
@@ -322,6 +362,8 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     _spring(_out, max(0.0, pulled) / _reach * _held, spring: _follow);
     _spring(_pos, _posAt(at.dy), spring: _follow);
     widget.onLeave?.call();
+    // The open category shows again.
+    _shown ??= widget.current;
   }
 
   /// Opens the apps of the letter under the finger.
@@ -359,14 +401,11 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       if (_menuShown || cancelled) {
         _rest(_openIndex);
       } else {
-        // On the bar: the category the lens is over opens, and the lens rests there.
-        final i = _posAt(_finger.dy).round().clamp(0, _categories.length - 1);
+        // On the bar: the category the lens is over opens, if it has not yet (a tap), and
+        // the lens rests there.
+        final i = _over(_finger.dy);
         _rest(i);
-        final id = _categories[i].id;
-        if (id != widget.current || widget.letter != null) {
-          HapticFeedback.selectionClick();
-          widget.onOpen(id);
-        }
+        _show(i);
       }
       _lift.reverse();
     }
@@ -391,7 +430,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     if (!mounted || _pointer == null || _moved || _parted) return;
     _menuShown = true;
     HapticFeedback.mediumImpact();
-    final i = _posAt(_finger.dy).round().clamp(0, _categories.length - 1);
+    final i = _over(_finger.dy);
     _spring(_out, 0);
     _rest(_openIndex);
     _lift.reverse();

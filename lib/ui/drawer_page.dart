@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -529,7 +530,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       return;
     }
     final to = _indexOf(id);
-    final from = pages.page?.round() ?? to;
+    final at = pages.page ?? to.toDouble();
+    final from = at.round();
     // Its page slides in, from the side it is on. From further away than the next page, the
     // slide starts at the page before it: sliding past all those between would build each.
     if ((to - from).abs() > 1) {
@@ -537,7 +539,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       pages.jumpToPage(to > from ? to - 1 : to + 1);
       _nearing = false;
     }
-    if (to != from) {
+    // Unless it is there already. Wherever the pages are between two (on their way to
+    // another category, opened a moment ago by a lens dragged along the bar): the nearest
+    // may be this one while they are still going to that other.
+    if ((to - at).abs() > 0.001) {
       pages.animateToPage(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
     }
     _setCurrent(id);
@@ -1309,15 +1314,20 @@ class _Block extends StatelessWidget {
 }
 
 /// The bar of category icons along the bottom, the package's tab bar (GlassTabBar). The open
-/// category sits on the bar's pill, a wash of the tint, which lifts off as a lens of glass when another is
-/// opened, and is carried under the finger by a drag along the bar. Its categories share its
-/// length, however many there are, so it never scrolls: their slots get narrower and what is
-/// in them smaller. (At a side of the screen the bar is the app's own: [SideBar].)
+/// category sits on the bar's pill, a wash of the tint, which lifts off as a lens of glass
+/// when another is opened, and is carried under the finger by a drag along the bar. Its
+/// categories share its length, however many there are, so it never scrolls: their slots get
+/// narrower and what is in them smaller. (At a side of the screen the bar is the app's own:
+/// [SideBar].)
 ///
 /// Tap a category to open it, long press it to edit it, drop an icon on it to move it there.
 /// The bar knows taps and drags only, so the last two are the app's, on a slot laid over each
 /// category ([CategorySlot]) that lets every other touch through to the bar.
-class _CategoryBar extends StatelessWidget {
+///
+/// Dragged along the bar, the lens opens each category it comes over, at once, as the side
+/// bar's does. The package's bar tells only where a drag ends, so the app follows the finger
+/// itself, beside the bar's own handling of it.
+class _CategoryBar extends StatefulWidget {
   const _CategoryBar({required this.store, required this.current, required this.onOpen});
   final DrawerStore store;
   final String? current;
@@ -1331,11 +1341,77 @@ class _CategoryBar extends StatelessWidget {
   static const _height = 62.0;
 
   @override
+  State<_CategoryBar> createState() => _CategoryBarState();
+}
+
+class _CategoryBarState extends State<_CategoryBar> {
+  static const _beside = _CategoryBar._beside,
+      _aboveAndBelow = _CategoryBar._aboveAndBelow,
+      _height = _CategoryBar._height;
+
+  DrawerStore get store => widget.store;
+
+  /// The finger on the bar, if one is, and where it came down.
+  int? _pointer;
+  Offset _down = Offset.zero;
+
+  /// Whether that finger drags along the bar (which carries the lens): null until it has
+  /// moved far enough to tell, false for one that goes up or down instead (a pull on the
+  /// drawer).
+  bool? _sliding;
+
+  /// The category the bar is told is the open one while the lens is dragged: the one that
+  /// was when the drag began. Told of another, the bar would put its lens there, away from
+  /// the finger. It learns where the lens was let go of by itself.
+  int? _held;
+
+  /// The category that shows for this drag: the last it opened.
+  String? _shown;
+
+  void _onDown(PointerDownEvent event) {
+    final y = event.localPosition.dy;
+    if (_pointer != null || y < _aboveAndBelow || y > _aboveAndBelow + _height) return;
+    _pointer = event.pointer;
+    _down = event.localPosition;
+    _sliding = null;
+  }
+
+  void _onMove(PointerMoveEvent event, double width) {
+    if (event.pointer != _pointer || _sliding == false) return;
+    final categories = store.categories;
+    if (categories.isEmpty) return;
+    if (_sliding == null) {
+      final moved = event.localPosition - _down;
+      if (moved.distance <= kTouchSlop) return;
+      _sliding = moved.dx.abs() > moved.dy.abs();
+      if (_sliding != true) return;
+      _shown = widget.current;
+      setState(() => _held = max(0, categories.indexWhere((c) => c.id == widget.current)));
+    }
+    final slot = (width - 2 * _beside) / categories.length;
+    final over = ((event.localPosition.dx - _beside) / slot).floor().clamp(0, categories.length - 1);
+    final id = categories[over].id;
+    if (id == _shown) return;
+    _shown = id;
+    HapticFeedback.selectionClick();
+    widget.onOpen(id);
+  }
+
+  void _onUp(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    _sliding = null;
+    if (_held != null) setState(() => _held = null);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final categories = store.categories;
     if (categories.isEmpty) return const SizedBox.shrink();
     final n = categories.length;
-    final open = max(0, categories.indexWhere((c) => c.id == current));
+    final current = widget.current;
+    final onOpen = widget.onOpen;
+    final open = min(n - 1, _held ?? max(0, categories.indexWhere((c) => c.id == current)));
     final palette = Palette.onGlass(context);
     final look = GlassLook.of(context);
 
@@ -1350,48 +1426,54 @@ class _CategoryBar extends StatelessWidget {
             : slot >= 34
             ? 9.0
             : 8.0;
-        return Stack(
-          children: [
-            GlassTabBar.bottom(
-              tabs: [
-                for (final c in categories)
-                  GlassTab(
-                    icon: TabFace(category: c, width: slot - 8, label: labels, labelSize: labelSize),
-                    semanticLabel: c.name,
-                  ),
-              ],
-              selectedIndex: open,
-              onTabSelected: (i) => onOpen(categories[i].id),
-              horizontalPadding: _beside,
-              verticalPadding: _aboveAndBelow,
-              barHeight: _height,
-              // As big as the bar's own icons while there is room, smaller as the slots get
-              // narrow.
-              iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
-              selectedIconColor: palette.accent,
-              unselectedIconColor: palette.text,
-              // The pill under the open category, in the tint. The lens it lifts off as
-              // stays clear glass.
-              indicatorColor: palette.pill,
-              settings: look.barSettings,
-              quality: look.quality,
-            ),
-            // Over the bar itself, inside its margins.
-            Positioned(
-              left: _beside,
-              right: _beside,
-              top: _aboveAndBelow,
-              height: _height,
-              child: Row(
-                children: [
+        return Listener(
+          onPointerDown: _onDown,
+          onPointerMove: (e) => _onMove(e, box.maxWidth),
+          onPointerUp: _onUp,
+          onPointerCancel: _onUp,
+          child: Stack(
+            children: [
+              GlassTabBar.bottom(
+                tabs: [
                   for (final c in categories)
-                    Expanded(
-                      child: CategorySlot(store: store, category: c),
+                    GlassTab(
+                      icon: TabFace(category: c, width: slot - 8, label: labels, labelSize: labelSize),
+                      semanticLabel: c.name,
                     ),
                 ],
+                selectedIndex: open,
+                onTabSelected: (i) => onOpen(categories[i].id),
+                horizontalPadding: _beside,
+                verticalPadding: _aboveAndBelow,
+                barHeight: _height,
+                // As big as the bar's own icons while there is room, smaller as the slots get
+                // narrow.
+                iconSize: (slot - 10).clamp(10.0, labels ? 24.0 : 27.5),
+                selectedIconColor: palette.accent,
+                unselectedIconColor: palette.text,
+                // The pill under the open category, in the tint. The lens it lifts off as
+                // stays clear glass.
+                indicatorColor: palette.pill,
+                settings: look.barSettings,
+                quality: look.quality,
               ),
-            ),
-          ],
+              // Over the bar itself, inside its margins.
+              Positioned(
+                left: _beside,
+                right: _beside,
+                top: _aboveAndBelow,
+                height: _height,
+                child: Row(
+                  children: [
+                    for (final c in categories)
+                      Expanded(
+                        child: CategorySlot(store: store, category: c),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

@@ -1687,6 +1687,42 @@ void main() {
     expect(store.lastCategory, store.categories[8].id);
     expect(open(), 8);
 
+    // On its way the lens opens each category it comes over, at once, before it is let go
+    // of. The bar is not told so until then: it would put its lens there, away from the
+    // finger.
+    final slid = await tester.startGesture(tester.getCenter(slots.at(8)));
+    Duration ms(int n) => Duration(milliseconds: n);
+    await slid.moveBy(Offset(-step / 2, 0), timeStamp: ms(100));
+    await slid.moveBy(Offset(-step / 2, 0), timeStamp: ms(200));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(store.lastCategory, store.categories[7].id);
+    expect(open(), 8);
+    await slid.moveBy(Offset(-step * 2, 0), timeStamp: ms(400));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(store.lastCategory, store.categories[5].id);
+    await slid.moveBy(Offset(step, 0), timeStamp: ms(600));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(store.lastCategory, store.categories[6].id);
+    // Let go of at rest (a flick carries the bar's lens one further).
+    await slid.moveBy(Offset.zero, timeStamp: ms(1500));
+    await slid.up(timeStamp: ms(1600));
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, store.categories[6].id);
+    expect(open(), 6);
+    expect(find.text(store.categories[6].name), findsOneWidget); // its page's title
+    // A finger that goes down the screen from the bar pulls the drawer, and opens nothing.
+    final pulled = await tester.startGesture(tester.getCenter(slots.at(2)));
+    await pulled.moveBy(const Offset(4, 30));
+    await pulled.moveBy(Offset(step, 0));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(store.lastCategory, store.categories[6].id);
+    await pulled.moveBy(const Offset(0, -30));
+    await pulled.up();
+    await tester.pumpAndSettle();
+    await tester.tap(slots.at(8));
+    await tester.pumpAndSettle();
+    expect(open(), 8);
+
     // A long press opens the category's menu.
     await tester.longPress(slots.at(2));
     await tester.pumpAndSettle();
@@ -1750,18 +1786,27 @@ void main() {
     expect(lens().position, closeTo(2, 0.01));
 
     // It keeps up with a finger that keeps moving, which tells where it is more than once a
-    // frame: by the time the finger is over the fourth category, so is the lens.
+    // frame: by the time the finger is over the fourth category, so is the lens. On its way
+    // it opens each category it comes over, at once, before it is let go of.
     final carried = await tester.startGesture(tester.getCenter(slots.at(0)));
     final way = tester.getCenter(slots.at(3)).dy - tester.getCenter(slots.at(0)).dy;
+    final opened = <String?>[];
     for (var i = 0; i < 60; i++) {
       await carried.moveBy(Offset(0, way / 120));
       await carried.moveBy(Offset(0, way / 120));
       await tester.pump(const Duration(milliseconds: 8));
+      if (opened.isEmpty || opened.last != store.lastCategory) opened.add(store.lastCategory);
     }
     expect(lens().position, greaterThan(2.6));
+    // From the third, which was open: the first, once the finger moved along the bar on
+    // it, and then each of the next as the lens came over it.
+    expect(opened, ['utility', for (final c in store.categories.take(4)) c.id]);
+    expect(find.text(store.categories[3].name), findsWidgets);
     await carried.up();
     await tester.pumpAndSettle();
     expect(store.lastCategory, store.categories[3].id);
+    expect(lens().position, closeTo(3, 0.01));
+    expect(lens().lift, 0);
     await tester.tap(slots.at(2));
     await tester.pumpAndSettle();
     expect(store.lastCategory, 'utility');
