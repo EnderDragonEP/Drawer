@@ -1340,6 +1340,10 @@ class QuickMenu extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () {
           final box = context.findRenderObject() as RenderBox?;
+          // Looked up now, not when the popup is built: it is built again whenever the store
+          // changes, and by then the title may be gone (moving the category bar from the
+          // menu puts the pages, and the title in them, in the tree anew).
+          final root = _stable(context);
           showPopup(
             context,
             anchor: box == null ? Rect.zero : box.localToGlobal(Offset.zero) & box.size,
@@ -1347,7 +1351,7 @@ class QuickMenu extends StatelessWidget {
               _QuickMenuRows(
                 store: store,
                 popup: popup,
-                root: _stable(context),
+                root: root,
                 currentCategory: currentCategory,
                 openCategory: openCategory,
               ),

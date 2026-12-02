@@ -839,6 +839,33 @@ void main() {
     expect(find.text('This folder is empty'), findsOneWidget);
   });
 
+  testWidgets('the quick menu moves the category bar, and closes without the title it opened from', (
+    tester,
+  ) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    // Bottom to a side and back puts the pages, and the title in them, in the tree anew: the
+    // menu that is still closing was opened from a title that is gone by then.
+    for (final to in [BarPosition.left, BarPosition.right, BarPosition.bottom, BarPosition.right]) {
+      await tester.tap(find.text('Communication'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Category bar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(to.label));
+      // While the menu closes, and after.
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ErrorWidget), findsNothing);
+      await tester.pumpAndSettle();
+      expect(store.barPosition, to);
+      expect(find.text('Category bar'), findsNothing); // closed
+      expect(find.text('Communication'), findsOneWidget);
+    }
+  });
+
   testWidgets('a folder opens next to its icon, or in the middle with Center folders', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
