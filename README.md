@@ -86,7 +86,7 @@ Internet; Personalization and Wearables to Settings; anything else to Utilities.
 belong there; new apps of that kind go there from then on.
 
 New apps are sorted as they are installed. A category you removed is not brought back.
-**⋯ › Reorder apps in categories** sorts everything again, into the categories in the bar.
+**⋯ › Reorder apps** sorts everything again, into the categories in the bar.
 
 ## Search by index
 

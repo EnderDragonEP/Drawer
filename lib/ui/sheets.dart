@@ -1045,10 +1045,10 @@ Future<void> showDrawerMenu(
                 Navigator.of(root)
                     .push(MaterialPageRoute<void>(builder: (_) => EditCategoriesPage(store: store)));
               }, trailing: GlassListTile.chevron),
-              _action(sheet, CupertinoIcons.wand_stars, 'Reorder apps in categories', () async {
+              _action(sheet, CupertinoIcons.wand_stars, 'Reorder apps', () async {
                 if (await confirm(
                   root,
-                  'Reorder apps in categories?',
+                  'Reorder apps?',
                   body: 'Every app outside a folder is sorted into a category again. Apps you moved by hand go back to where auto sorting puts them.',
                   yes: 'Reorder',
                   no: 'Cancel',
