@@ -553,8 +553,14 @@ Keep `--keep-app-running`: without it `flutter drive` uninstalls Drawer from the
 the test ends, and its settings, categories and wallpaper picture go with it.
 
 The test swipes between categories, opens the quick menu and the ⋯ menu, pulls the drawer down
-part way and opens an icon's popup, first over the real wallpaper and then over a picture of
-one (`--dart-define=PERF_ONLY=sheet`, say, times one of them alone). The
+part way, opens an icon's popup, drags the bar's lens along it and slides along the index
+strip; then, with the bar at the right, swipes and drags the lens again; and last scrolls and
+swipes a category of 40 folders it makes, with Glass folders on and off. All of it first over
+the real wallpaper and then over a picture of one (`--dart-define=PERF_ONLY=sheet`, say, times
+one of them alone). It runs on a copy of the drawer's saved state (`perf/` in its data
+folder), so nothing it changes is saved over the real one, and it prints each scenario's name
+as it starts (`perf: …`): if the drawer leaves the screen (a drag read as a pull to close),
+no more frames come and the test waits for ever, and the last name printed is where. The
 report gives each one's frame build and raster times, janky frames, how long a frame's drawing
 took to encode, and how many render passes and layers each frame took. Copy `build/*.timeline*.json` somewhere to compare a later
 run with it. Add `--dart-define=PERF_GLASS=balanced` (or `best`, `fast`) to time that glass

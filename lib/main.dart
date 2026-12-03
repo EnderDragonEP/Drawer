@@ -18,7 +18,10 @@ Future<void> main() async => runApp(drawerRoot(await startUp()));
 /// Everything main() does before it runs the app: the system bars, the saved state and the
 /// app list from last time, and the glass's shaders (liquid_glass_widgets'). The performance
 /// test starts the same way.
-Future<DrawerStore> startUp() async {
+///
+/// [state] is the file the drawer's state is kept in, when it is not the drawer's own: the
+/// performance test's copy of it, so that nothing the test does is saved over the real one.
+Future<DrawerStore> startUp({File? state}) async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
@@ -31,7 +34,7 @@ Future<DrawerStore> startUp() async {
   );
   IconCache.instance.size = iconSize;
 
-  final store = DrawerStore(file: File('${await Native.dataDir()}/drawer.json'));
+  final store = DrawerStore(file: state ?? File('${await Native.dataDir()}/drawer.json'));
   await store.load();
   store.refreshAccent();
   await store.loadCachedApps();
