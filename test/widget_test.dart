@@ -6,6 +6,7 @@ import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:drawer/ui/drawer_page.dart';
+import 'package:drawer/ui/folder_glass.dart';
 import 'package:drawer/ui/folder_view.dart';
 import 'package:drawer/ui/glass.dart';
 import 'package:drawer/ui/popup.dart';
@@ -1222,9 +1223,17 @@ void main() {
     await tester.pumpAndSettle();
     store.createFolder('phone', name: 'Chats', apps: ['com.whatsapp/.Main']);
     await tester.pumpAndSettle();
-    final glass = find.descendant(of: find.byType(FolderIcon), matching: find.byType(Glass));
+    // On the App page the glass is the app's own drawing of it, which reads nothing back:
+    // none of the package's glass, one surface a folder, which cost passes for each.
+    final glass = find.descendant(of: find.byType(FolderIcon), matching: find.byType(FolderGlass));
+    final packageGlass = find.descendant(of: find.byType(FolderIcon), matching: find.byType(Glass));
     expect(find.byType(FolderIcon), findsOneWidget);
     expect(glass, findsOneWidget);
+    expect(packageGlass, findsNothing);
+    // In the look of the glass around it: its settings, and dark or light as it is.
+    final look = GlassLook.of(tester.element(find.byType(FolderIcon)));
+    expect(tester.widget<FolderGlass>(glass).settings, look.settings());
+    expect(tester.widget<FolderGlass>(glass).dark, look.dark);
     final size = tester.getSize(find.byType(FolderIcon));
 
     // Turned off in Appearance, under the Liquid Glass slider.
@@ -1244,6 +1253,7 @@ void main() {
     // The same icon, as big, on a plain square.
     expect(find.byType(FolderIcon), findsOneWidget);
     expect(glass, findsNothing);
+    expect(packageGlass, findsNothing);
     expect(tester.getSize(find.byType(FolderIcon)), size);
     expect(find.text('Chats'), findsOneWidget);
 

@@ -100,8 +100,8 @@ class Appearance {
   /// transparent), to 1, tinted (more opaque, adding contrast to content and controls).
   final double tint;
 
-  /// Whether a folder's icon on the App page is on Liquid Glass. Off, it is on a plain tinted
-  /// square, which costs the GPU nothing.
+  /// Whether a folder's icon on the App page is on glass (the app's drawing of the package's:
+  /// see `lib/ui/folder_glass.dart`). Off, it is on a plain tinted square.
   final bool glassFolders;
   final GlassLevel level;
 

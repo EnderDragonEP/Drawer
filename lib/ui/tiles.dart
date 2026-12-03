@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
+import 'folder_glass.dart';
 import 'folder_view.dart';
 import 'glass.dart';
 import 'popup.dart';
@@ -92,9 +93,13 @@ class FolderIcon extends StatelessWidget {
   final List<AppInfo> apps;
   final double size;
 
-  /// On glass of its own. Off where the icon is on a glass panel already (a sheet, a menu):
-  /// glass on glass bends what is behind twice, so it is a plain tinted square there. And
-  /// off on the App page when Glass folders is turned off in Appearance.
+  /// On glass. Off where the icon is on a glass panel already (a sheet, a menu): glass on
+  /// glass bends what is behind twice, so it is a plain tinted square there. And off on the
+  /// App page when Glass folders is turned off in Appearance.
+  ///
+  /// On the App page the glass is the app's own drawing of it ([FolderGlass]), which costs
+  /// the GPU nothing however many folders there are; elsewhere (an icon being dragged) it
+  /// is the package's.
   final bool glass;
 
   @override
@@ -113,7 +118,21 @@ class FolderIcon extends StatelessWidget {
     );
     const padding = EdgeInsets.all(5);
     if (glass) {
-      return Glass(radius: size * 0.3, width: size, height: size, padding: padding, child: grid);
+      final scope = FolderGlassScope.maybeOf(context);
+      if (scope == null) {
+        return Glass(radius: size * 0.3, width: size, height: size, padding: padding, child: grid);
+      }
+      final look = GlassLook.of(context);
+      return SizedBox.square(
+        dimension: size,
+        child: FolderGlass(
+          scope: scope,
+          radius: size * 0.3,
+          settings: look.settings(),
+          dark: look.dark,
+          child: Padding(padding: padding, child: grid),
+        ),
+      );
     }
     return Container(
       width: size,

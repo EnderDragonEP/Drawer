@@ -204,10 +204,13 @@ screen.
   rename it, and drag inside it to reorder.
 - Long press a folder to rename it, move it to another category, or remove it (its apps go
   back into the category).
-- A folder's icon is a rounded square of Liquid Glass with its first four apps on it.
+- A folder's icon is a rounded square of glass with its first four apps on it.
   **⋯ › Settings › Appearance › Glass folders** (on by default) turns the glass off: the
-  icon is then on a plain tinted square, which costs the GPU nothing, for a page with many
-  folders. On a glass panel (the Add to folder sheet, a folder's menu) it always is.
+  icon is then on a plain tinted square. On a glass panel (the Add to folder sheet, a
+  folder's menu) it always is.
+  That glass is the app's own drawing of the package's (`lib/ui/folder_glass.dart`), which
+  costs the GPU nothing however many folders there are: see
+  [Rendering](#rendering-keeping-the-glass-fast-and-see-through).
 
 ## Importing from Smart Launcher
 
@@ -389,6 +392,7 @@ translated without touching it.
 | `lib/l10n/` | The app's text: `app_en.arb` (and translations beside it), `l10n.dart` (`tr`, the text in the language in use) and `labels.dart` (what the app's own kinds of things are called). `app_localizations*.dart` are generated |
 | `lib/ui/covering.dart` | Tells the App page while a sheet, menu or page moves over it, so it draws as one picture meanwhile |
 | `lib/ui/folder_view.dart` | An open folder |
+| `lib/ui/folder_glass.dart` | The glass of a folder's icon on the App page, drawn from the picture of the wallpaper |
 | `lib/appearance.dart` | The appearance settings, the app's tint (`Accent`) and themes, and the colours of text and of what is on glass |
 | `lib/ui/glass.dart` | Where the app's settings meet liquid_glass_widgets: its glass settings from the Liquid Glass slider, its quality tier from the glass quality, and `Glass`, its container set up that way |
 | `lib/ui/popup.dart` | The long press popup next to an icon, and the glass of menus and folders |
@@ -434,6 +438,7 @@ The glass and the controls are liquid_glass_widgets' (`GlassStyle.ios27`, its de
 | Glass coming in and going out (popups, folders, toasts) | `GlassMaterializeTransition` |
 | Category bar | Along the bottom: `GlassTabBar.bottom`. At a side: the app's layout on a strip of glass (`Glass`), with the package's pill and lens (`AnimatedGlassIndicator`), its lens optics (`IndicatorLensOptics`) and its jelly springs (`IndicatorJellyBuilder`); the bar's swelling and leaning are the app's |
 | The index strip, the popup and folder panels | `GlassContainer` (as `Glass`, in `lib/ui/glass.dart`) |
+| A folder's icon on the App page | The app's own (`FolderGlass`), in the look of the package's glass, with the package's settings; while it is dragged, `GlassContainer` |
 
 Where the package's widget does not do all that the app does, the app adds to it, or keeps a
 layout of its own on the package's glass:
@@ -540,6 +545,25 @@ each read ends the render pass and copies the screen, so what matters is how man
   the glass itself.
 - **Glass keeps what is on it to its bounds**: what must show past a glass surface (the index
   strip's letter bubble) is drawn beside the glass, not on it.
+- **A folder's icon is not a glass surface of the package's** (`FolderGlass` in
+  `lib/ui/folder_glass.dart`). As one, each cost two render passes and three or four layers
+  of its own, and a page of them added up: on a Galaxy S10 (1440 x 3040, 60 Hz), scrolling a
+  category of 40 folders over a picture of the wallpaper drew 31 frames with Best where the
+  same page with plain squares drew 92, at 95 passes a frame against 22 (78 against 110
+  frames with Balanced, 40 against 98 with Fast). Behind a folder's icon there is only ever
+  the wallpaper, of which the app has a picture, so its glass reads nothing back: it draws
+  the part of that picture that is behind it (from a small copy, which is as soft as the
+  glass makes it), in the colours the glass gives it, then the glass's own colour and its
+  rim. The colours are fitted to the package's glass over the same picture, and follow its
+  settings (the Liquid Glass slider, light or dark). It costs no pass: the same page now
+  draws 93 frames with Best, 109 with Balanced and 97 with Fast, as many as with plain
+  squares. What it leaves out is the bending of the picture along the rim, a point or two
+  at this size.
+  The picture is drawn where the icon is when it is painted, so it is painted again when
+  the icon moves over the wallpaper: with its list, its page, the page opening and a pull
+  on the drawer (each icon's glass is a layer of its own, so nothing else is). Without a
+  picture of the wallpaper it is the glass's colour and rim alone, as the package's glass
+  is there.
 
 ## Measuring performance (on a computer, with a phone or emulator over adb)
 
