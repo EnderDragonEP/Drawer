@@ -400,4 +400,4 @@ Claude Code was used in the development of this software.
 
 ## Third-party notices
 
-Drawer is built on Flutter and liquid_glass_widgets, among others. Their versions and licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), also linked from **⋯ › Settings › About**.
+Drawer is built on Flutter and liquid_glass_widgets, among others. Their versions and licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
