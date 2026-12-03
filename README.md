@@ -27,8 +27,6 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 | --- | --- | --- |
 | <img src=".asset/screenshot-popup.png" alt="The long-press popup of Notes: its name, package and version, then Add to folder, Move to category, Hide and Uninstall" width="260"> | <img src=".asset/screenshot-menu.png" alt="The ⋯ menu, a glass sheet: Add folder, Add category, the sorting capsules, Edit categories, Reorder apps, Hidden apps and Settings" width="260"> | <img src=".asset/screenshot-appearance.png" alt="Settings › Appearance: Light and Dark previews, Automatic, Material You, and a sample of Liquid Glass with its clear-to-tinted slider" width="260"> |
 
-The screenshots were taken on an Android emulator in dark mode, over an abstract wallpaper made for them. The apps are the emulator's own and a few open-source ones from F-Droid.
-
 ## Quick start
 
 1. Get Drawer onto your phone (Android 8.0 or later): download an APK from [Releases](https://github.com/EnderDragonEP/Drawer/releases) on the phone and open it. Android asks you to allow installing apps from where you opened it. Pick the APK for your phone:
