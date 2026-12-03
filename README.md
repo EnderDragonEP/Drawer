@@ -1,7 +1,6 @@
 <h1 align="center"><img src=".asset/banner.webp" alt="Drawer"></h1>
 
-An app drawer for Android that works like Smart Launcher 6's App page, with the Liquid Glass look of iOS 26 and 27. Drawer sorts your apps into categories for you, with a bar to switch between them, folders, search and an index of letters. The bars, menus and folders are glass that bends and blurs your wallpaper.
-There's no account and no internet. Drawer doesn't even ask Android for internet access, so it can't send anything anywhere.
+Drawer is an app drawer for Android that works alongside whichever launcher you use. It sorts your apps into categories for you, so any app is a tap or two away, and it wears iOS's Liquid Glass look. Built with Flutter, inspired by Smart Launcher 6.
 
 ## Features
 
