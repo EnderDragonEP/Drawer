@@ -2165,6 +2165,41 @@ void main() {
     expect(tester.getRect(slots.first).top, greaterThanOrEqualTo(0));
   });
 
+  testWidgets('the bar lights up under a finger, at a side as along the bottom', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    // The package's light (GlassGlow), whose layer says whether a finger is on it.
+    Finder light(Finder bar) => find.descendant(
+      of: bar,
+      matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'GlassGlowLayer'),
+    );
+    bool lit(Finder bar) =>
+        light(bar).evaluate().any((e) => ((e as StatefulElement).state as dynamic).dragging as bool);
+
+    for (final position in [BarPosition.bottom, BarPosition.right]) {
+      store.setBarPosition(position);
+      await tester.pumpAndSettle();
+      final bar = position == BarPosition.bottom ? find.byType(GlassTabBar) : find.byType(SideBar);
+      expect(light(bar), findsWidgets);
+      expect(lit(bar), isFalse);
+      final finger = await tester.startGesture(tester.getCenter(slots.at(2)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(lit(bar), isTrue, reason: '$position');
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(lit(bar), isFalse);
+      // The touch was still the bar's.
+      expect(store.lastCategory, store.categories[2].id);
+      await tester.tap(slots.at(0));
+      await tester.pumpAndSettle();
+    }
+    // At a side, it is kept to the strip of glass: as big as that, and in its place.
+    final side = light(find.byType(SideBar)).first;
+    final strip = find.descendant(of: find.byType(SideBar), matching: find.byType(Glass)).first;
+    expect(tester.getRect(side), tester.getRect(strip));
+  });
+
   testWidgets('swiping between pages moves the bar to the category swiped to', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));

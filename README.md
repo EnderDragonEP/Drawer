@@ -85,9 +85,13 @@ Kotlin files, and the one package is pure Dart and shaders.
     long as it is down, and springs to the open category when it lets go, which then opens
     nothing. A finger that goes on to another category opens that one. This is what the
     bottom bar does, as recorded with two fingers on both.
+  - A faint light follows the finger on the bar, kept to its strip of glass: the package's
+    `GlassGlow`, with the figures its tab bar gives it when left to its own (a light 1.6
+    times the bar's width across, softened by 16, white at 12% on dark glass and 15% on
+    light). It goes out while the lens is pulled out as the index strip.
   What the side bar does not do: the bottom bar draws the open category's icon over its
   lens, folded back at the rim, with a widget the package keeps to itself; at a side the
-  icon is under the lens. Nor the faint light the bottom bar has under a finger.
+  icon is under the lens.
   A bar at a side floats over the icons. At rest they are beside it, never under it; swiped
   to another category, they go all the way to that edge of the screen, under the bar, and
   show through its glass (blurred, with a picture of the wallpaper). The pages are as wide

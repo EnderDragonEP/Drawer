@@ -804,6 +804,13 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
                               ),
                             ),
                           ),
+                          // The faint light under a finger, as the bar along the bottom has:
+                          // over the strip of glass and its icons, and kept to its shape.
+                          Positioned.fromRect(
+                            key: const ValueKey('glow'),
+                            rect: track,
+                            child: _Glow(dimmed: gone > 0),
+                          ),
                         ],
                       ),
                     ),
@@ -939,6 +946,45 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// The light a finger makes on the bar: the package's (GlassGlow), with the figures the
+/// package's tab bar gives it when it is left to its own (`resolveTabBarInteractionGlow`, in
+/// its tab bar's layout): a wide, soft light, a little stronger on the light glass. Its
+/// layer is the strip of glass, so that its size goes with the strip's width as the tab
+/// bar's does with its height. It lets touches through to the bar under it, and goes out
+/// ([dimmed]) while the lens is pulled out of the bar.
+class _Glow extends StatelessWidget {
+  const _Glow({required this.dimmed});
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final theme = GlassThemeData.of(context).glowColorsFor(context);
+    return GlassGlow(
+      hitTestBehavior: HitTestBehavior.translucent,
+      clipper: const _Capsule(),
+      glowColor: dark ? const Color(0x1FFFFFFF) : const Color(0x26FFFFFF),
+      glowRadius: 1.6,
+      glowBlurRadius: 16,
+      glowSpreadRadius: theme.glowSpreadRadius,
+      glowOpacity: dimmed ? 0 : theme.glowOpacity,
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
+/// The strip of glass's shape: rounded at its ends as far as it is wide.
+class _Capsule extends CustomClipper<Path> {
+  const _Capsule();
+
+  @override
+  Path getClip(Size size) =>
+      Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.shortestSide / 2)));
+
+  @override
+  bool shouldReclip(_Capsule oldClipper) => false;
 }
 
 /// A value on a spring: it goes to its [target], a step at a time.
