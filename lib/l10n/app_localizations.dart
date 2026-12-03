@@ -760,12 +760,6 @@ abstract class AppLocalizations {
   /// **'Backup'**
   String get backup;
 
-  /// No description provided for @backupFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Your categories, folders, hidden apps and settings.'**
-  String get backupFooter;
-
   /// No description provided for @exportBackup.
   ///
   /// In en, this message translates to:

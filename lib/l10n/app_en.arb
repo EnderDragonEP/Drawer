@@ -244,7 +244,6 @@
   "hideFromRecents": "Hide from Recents",
   "hideFromRecentsDescription": "Keep Drawer out of Recents",
   "backup": "Backup",
-  "backupFooter": "Your categories, folders, hidden apps and settings.",
   "exportBackup": "Export backup",
   "importBackup": "Import backup",
   "importFromSmartLauncher": "Import from Smart Launcher",

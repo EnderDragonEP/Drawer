@@ -321,7 +321,7 @@ class SettingsPage extends StatelessWidget {
               icon: settingIcon(CupertinoIcons.rectangle_stack_fill, CupertinoColors.systemIndigo),
             ),
           ]),
-          section(header: tr.backup, footer: tr.backupFooter, [
+          section(header: tr.backup, [
             _link(
               settingIcon(CupertinoIcons.arrow_up_doc_fill, CupertinoColors.systemBlue),
               tr.exportBackup,

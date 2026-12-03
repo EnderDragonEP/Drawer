@@ -388,10 +388,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backup => 'Backup';
 
   @override
-  String get backupFooter =>
-      'Your categories, folders, hidden apps and settings.';
-
-  @override
   String get exportBackup => 'Export backup';
 
   @override
