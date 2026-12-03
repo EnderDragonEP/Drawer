@@ -4,7 +4,9 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
-These will be 0.1.0, the first version. There are no published builds yet, so you build the APK yourself (see [Build](README.md#build)). It needs Android 8.0 or later.
+## [0.1.0] - 2026-12-04
+
+The first version. It needs Android 8.0 or later, and the APK on [Releases](https://github.com/EnderDragonEP/Drawer/releases) is for 64-bit ARM phones.
 
 ### Added
 
@@ -36,4 +38,5 @@ These will be 0.1.0, the first version. There are no published builds yet, so yo
 - If Drawer crashes, it shows you the report at the next start, so you can copy it.
 - None of the app's text is in its code, so it's ready to be translated. It's in English only so far.
 
-[Unreleased]: https://github.com/EnderDragonEP/Drawer/commits/main
+[Unreleased]: https://github.com/EnderDragonEP/Drawer/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/EnderDragonEP/Drawer/releases/tag/v0.1.0
