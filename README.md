@@ -1,4 +1,4 @@
-# Drawer
+<h1 align="center"><img src=".asset/banner.webp" alt="Drawer"></h1>
 
 An app drawer for Android that works like Smart Launcher 6's App page, with the Liquid Glass look of iOS 26 and 27. Drawer sorts your apps into categories for you, with a bar to switch between them, folders, search and an index of letters. The bars, menus and folders are glass that bends and blurs your wallpaper.
 There's no account and no internet. Drawer doesn't even ask Android for internet access, so it can't send anything anywhere.
@@ -260,6 +260,8 @@ On the phone itself, in [Termux](https://termux.dev):
 
 The launcher icon is drawn by `python3 tool/make_icon.py` (with Pillow), which writes it into `android/app/src/main/res`. It's a 3×3 grid of rounded app tiles in rainbow order (the drawer, sorted by color) on a dark indigo gradient. It's an adaptive icon, with a monochrome layer for themed icons. Add `--preview sheet.png` to see it in several launcher shapes and sizes.
 
+The banner at the top of this README is drawn by `python3 tool/make_banner.py`, into `.asset/banner.webp`. It's a web page (the name, what Drawer is, and a slice of the App page over an abstract wallpaper) that headless Chrome or Edge takes a picture of, in the fonts the app uses. It needs Pillow, Flutter with `flutter pub get` run, and Chrome, Chromium or Edge (or `BROWSER` set to one). The text, the apps and the bar's icons are near the top of the script.
+
 ## Tests
 
 ```powershell
@@ -332,6 +334,7 @@ android/app/src/main/kotlin/dev/ender/drawer/
 test/                      the tests (flutter test)
 integration_test/          the performance run (with test_driver/ and tool/perf_report.dart)
 tool/make_icon.py          the launcher icon
+tool/make_banner.py        the banner at the top of this README
 build.sh                   builds the APK on the phone, in Termux
 THIRD_PARTY_NOTICES.md     the open-source components in the APK, and their licenses
 .asset/                    the pictures in this README
