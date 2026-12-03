@@ -3,6 +3,8 @@
 An app drawer for Android that works like Smart Launcher 6's App page, with the Liquid Glass look of iOS 26 and 27. Drawer sorts your apps into categories for you, with a bar to switch between them, folders, search and an index of letters. The bars, menus and folders are glass that bends and blurs your wallpaper.
 There's no account and no internet. Drawer doesn't even ask Android for internet access, so it can't send anything anywhere.
 
+<p align="center"><img src=".asset/screenshot-media.png" alt="Drawer's Media category: the title and a grid of app icons in the lower part of the screen, over a colorful wallpaper, with the glass category bar along the bottom and the index strip at the right" width="320"></p>
+
 > 💡 **Fun fact:** Smart Launcher asks its server which category each app belongs in. Drawer can't go online, so it works that out on the phone. It uses a list of well-known apps, the category each app gives Android, and telling words like "camera" or "bank" in an app's name.
 
 ## Features
@@ -19,6 +21,18 @@ There's no account and no internet. Drawer doesn't even ask Android for internet
 - 📥 **Import from Smart Launcher**: categories, folders, icon order and hidden apps from a Smart Launcher 6 backup.
 - 💼 **Work profile**: work apps are listed with the rest, with their badge.
 - 💾 **Backups**: export what you've set up to a file, and import it again.
+
+## Screenshots
+
+| 🫧 The lens, dragged along the bar | 📁 A folder | 🔤 The index strip, pulled out of the side bar |
+| --- | --- | --- |
+| <img src=".asset/screenshot-lens.png" alt="A finger drags the bar's lens from Media to Utilities. The lifted lens bends the icons under it, with rainbow edges, and Utilities is already open" width="260"> | <img src=".asset/screenshot-folder.png" alt="The Google folder open over its icon in Utilities: a glass panel with Calendar, Drive, Files and Maps" width="260"> | <img src=".asset/screenshot-index.png" alt="With the bar at the left, the strip of letters pulled out beside it, held on C, and every app starting with C below" width="260"> |
+
+| 📋 An app's popup | ⋯ The ⋯ menu | 🎨 Appearance |
+| --- | --- | --- |
+| <img src=".asset/screenshot-popup.png" alt="The long-press popup of Notes: its name, package and version, then Add to folder, Move to category, Hide and Uninstall" width="260"> | <img src=".asset/screenshot-menu.png" alt="The ⋯ menu, a glass sheet: Add folder, Add category, the sorting capsules, Edit categories, Reorder apps, Hidden apps and Settings" width="260"> | <img src=".asset/screenshot-appearance.png" alt="Settings › Appearance: Light and Dark previews, Automatic, Material You, and a sample of Liquid Glass with its clear-to-tinted slider" width="260"> |
+
+The screenshots were taken on an Android emulator in dark mode, over an abstract wallpaper made for them. The apps are the emulator's own and a few open-source ones from F-Droid.
 
 ## Quick start
 
@@ -41,7 +55,7 @@ There's no account and no internet. Drawer doesn't even ask Android for internet
 | Open the quick menu | Tap the category's name |
 | Close Drawer | Pull it down, or press Back |
 
-Closed, Drawer keeps running in the background, so it opens again at once. **Hide from Recents** (on by default) keeps it off the Recents screen once you leave it, just like a launcher's app page. Everything else is in **⋯**: Add folder, Add category, sorting, Edit categories, Reorder apps, Hidden apps and **Settings**.
+Pulling down to close is **Gesture support** in Settings (on by default). Closed, Drawer keeps running in the background, so it opens again at once. **Hide from Recents** (on by default) keeps it off the Recents screen once you leave it, just like a launcher's app page. Everything else is in **⋯**: Add folder, Add category, sorting, Edit categories, Reorder apps, Hidden apps and **Settings**.
 
 ## The category bar
 
@@ -163,6 +177,7 @@ Pinned shortcuts, web apps and archived apps aren't imported yet, because Drawer
 - [ ] Translations
 - [ ] Pinned shortcuts, web apps and archived apps
 - [ ] A smoother ⋯ menu on older phones
+- [ ] Podcast and video apps that don't declare a category, such as AntennaPod and NewPipe, sorted into Media rather than Utilities
 - [ ] Release builds: a signing key of its own, and APKs on Releases
 
 ## Where your stuff lives
@@ -319,6 +334,7 @@ integration_test/          the performance run (with test_driver/ and tool/perf_
 tool/make_icon.py          the launcher icon
 build.sh                   builds the APK on the phone, in Termux
 THIRD_PARTY_NOTICES.md     the open-source components in the APK, and their licenses
+.asset/                    the pictures in this README
 .claude/skills/            liquid_glass_widgets' guide for coding agents, as it ships with the version in pubspec.lock
 ```
 
