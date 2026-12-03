@@ -32,7 +32,7 @@ The screenshots were taken on an Android emulator in dark mode, over an abstract
 
 ## Quick start
 
-1. Get Drawer onto your phone (Android 8.0 or later): build the APK (see [Build](#build)), copy it to the phone and open it. Android asks you to allow installing apps from where you opened it. You can also install it over USB with `flutter install`.
+1. Get Drawer onto your phone (Android 8.0 or later): download the APK from [Releases](https://github.com/EnderDragonEP/Drawer/releases) on the phone and open it. Android asks you to allow installing apps from where you opened it. You can also build the APK yourself (see [Build](#build)), or install it over USB with `flutter install`.
 2. Drawer isn't a launcher, so keep your home screen as it is. Put Drawer's icon in the dock, or, if your launcher can open an app with a gesture (a swipe up, say), set that gesture to open Drawer.
 3. The first time Drawer opens, it:
    - sorts your apps into categories (see [Auto sorting](#auto-sorting));
@@ -162,7 +162,7 @@ Pinned shortcuts, web apps and archived apps aren't imported yet, because Drawer
 - The glass is heavy on older phones. On a Galaxy S10, a page of 40 glass folders scrolls at about a third of the frame rate of 40 plain ones. Turning **Glass folders** off helps, and so does **Balanced** quality, which ran better there than **Fast**. Making lots of small glass surfaces cheap is up to liquid_glass_widgets.
 - With gesture navigation, Android lets Drawer keep only 200 dp of a screen edge for the side bar, counted from the bottom. Above that, a swipe in from the edge is Back.
 - Drawer is in English only so far, though its text is ready to be translated (see [Translating](#translating)).
-- There are no published builds yet. You build the APK yourself, and it's signed with your computer's debug key (see [Updating](#updating)).
+- The APKs on Releases are for 64-bit ARM phones, which is nearly every recent phone. For an older 32-bit phone, build the APK yourself without `--target-platform` (see [Build](#build)).
 
 ## To do
 
@@ -174,7 +174,7 @@ Pinned shortcuts, web apps and archived apps aren't imported yet, because Drawer
 - [ ] Pinned shortcuts, web apps and archived apps
 - [ ] A smoother ⋯ menu on older phones
 - [ ] Podcast and video apps that don't declare a category, such as AntennaPod and NewPipe, sorted into Media rather than Utilities
-- [ ] Release builds: a signing key of its own, and APKs on Releases
+- [x] Release builds: a signing key of its own, and APKs on Releases
 
 ## Where your stuff lives
 
@@ -200,7 +200,7 @@ To move to a new phone, export a backup on the old one and import it on the new 
 
 Install the new APK over the old one, and Android keeps Drawer's data. **⋯ › Settings › About** shows the version you have, and [CHANGELOG.md](CHANGELOG.md) says what changed in each version. Drawer has no internet access, so it doesn't check for updates.
 
-The APK is signed with the debug key of the computer that built it (`~/.android/debug.keystore`, or `%USERPROFILE%\.android\debug.keystore` on Windows). Android only updates an app with an APK signed with the same key, so an APK built on another computer won't install over the old one ("App not installed"). Either copy `debug.keystore` between the computers you build on, or start over:
+Android only updates an app with an APK signed with the same key. The APKs on [Releases](https://github.com/EnderDragonEP/Drawer/releases) are signed with Drawer's release key. An APK you build yourself is signed with your computer's debug key instead (see [Build](#build)), so it won't install over a release, and a release won't install over it ("App not installed"). APKs built on two computers have different debug keys too, unless you copy `debug.keystore` between them (`~/.android/`, or `%USERPROFILE%\.android\` on Windows). To switch from one to the other:
 
 1. Export a backup.
 2. Uninstall Drawer.
@@ -243,6 +243,8 @@ flutter build apk --release --target-platform android-arm64
 ```
 
 That makes `build/app/outputs/flutter-apk/app-release.apk` for 64-bit ARM phones, which is nearly every recent phone. Without `--target-platform`, the APK carries the code for every kind of phone and is bigger.
+
+A release build is signed with Drawer's release key when `android/key.properties` says where the key is and gives its passwords (`storeFile`, `storePassword`, `keyAlias` and `keyPassword`). Without that file, it's signed with your computer's debug key. Neither the key nor that file is ever committed.
 
 On the phone itself, in [Termux](https://termux.dev):
 
