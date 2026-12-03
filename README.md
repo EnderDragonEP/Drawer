@@ -3,8 +3,6 @@
 An app drawer for Android that works like Smart Launcher 6's App page, with the Liquid Glass look of iOS 26 and 27. Drawer sorts your apps into categories for you, with a bar to switch between them, folders, search and an index of letters. The bars, menus and folders are glass that bends and blurs your wallpaper.
 There's no account and no internet. Drawer doesn't even ask Android for internet access, so it can't send anything anywhere.
 
-<p align="center"><img src=".asset/screenshot-media.png" alt="Drawer's Media category: the title and a grid of app icons in the lower part of the screen, over a colorful wallpaper, with the glass category bar along the bottom and the index strip at the right" width="320"></p>
-
 ## Features
 
 - 🗂️ **Automatic categories**: Communication, Internet, Games, Media, Utilities and Settings, sorted offline. New apps are sorted as they're installed.
