@@ -692,6 +692,121 @@ void main() {
     expect(down - up, greaterThan(200));
   });
 
+  testWidgets('Move icons down keeps the top fifth of an upright screen free, as Smart Launcher does', (
+    tester,
+  ) async {
+    // A phone held upright: 400 by 900, so a fifth of its height is 180.
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    void chats(int count) => store.setApps([
+      for (var i = 0; i < count; i++)
+        AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+    ]);
+    // The title bar (64 high), and the bar of categories under the page.
+    final title = find
+        .ancestor(
+          of: find.text('Communication'),
+          matching: find.byWidgetPredicate((w) => w is SizedBox && w.height == 64),
+        )
+        .first;
+    double top() => tester.getRect(title).top;
+    double y(String label) => tester.getRect(find.text(label)).top;
+    final bar = tester.getRect(find.byType(GlassTabBar)).top;
+    final list = find.byKey(const ValueKey('lowered list'));
+    // Back to the top of the list (a drag down past it would pull the drawer closed).
+    Future<void> toTheTop() async {
+      tester
+          .state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)))
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+    }
+
+    // A few apps: at the bottom, the title right above them. Nothing to scroll.
+    chats(6);
+    await tester.pumpAndSettle();
+    expect(top(), greaterThan(450));
+    // (An app's name is 66 below the top of its row: the icon, and the room around it.)
+    expect(y('Chat 0') - tester.getRect(title).bottom, 66);
+    expect(bar - tester.getRect(find.text('Chat 5')).bottom, lessThan(30));
+    final rest = top();
+    await tester.drag(list, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(top(), rest);
+
+    // As many as fit below the top fifth, but not on the whole page: they start a fifth of
+    // the way down, with the last row off the bottom, and scroll up into that fifth, title
+    // and all, until the last row is in. The title does not get to the top.
+    chats(32);
+    await tester.pumpAndSettle();
+    expect(top(), 180);
+    expect(y('Chat 0'), 180 + 64 + 66);
+    expect(tester.getRect(find.text('Chat 31')).bottom, greaterThan(bar));
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(top(), inExclusiveRange(0, 180));
+    expect(tester.getRect(find.text('Chat 31')).bottom, lessThan(bar));
+    expect(y('Chat 0') - tester.getRect(title).bottom, 66); // still right under it
+
+    // More than a page of them: the same start. Scrolled, the title goes up with them to
+    // the top, and stays there while they go on under it.
+    await toTheTop();
+    chats(80);
+    await tester.pumpAndSettle();
+    expect(top(), 180);
+    final finger = await tester.startGesture(tester.getCenter(list));
+    await finger.moveBy(const Offset(0, -20)); // the slop
+    await finger.moveBy(const Offset(0, -100));
+    await tester.pump();
+    expect(top(), 80);
+    expect(y('Chat 0'), 80 + 64 + 66);
+    await finger.moveBy(const Offset(0, -300));
+    await tester.pump();
+    expect(top(), 0);
+    expect(y('Chat 0'), lessThan(0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(top(), 0);
+    // The rows under the title are not drawn there, and not to be touched: a touch on the
+    // title is the title's.
+    final under = find.textContaining('Chat').evaluate().where((e) {
+      final r = tester.getRect(find.byWidget(e.widget));
+      return r.top < 64 && r.bottom > 0;
+    });
+    expect(under, isNotEmpty);
+    for (final e in under) {
+      expect(find.byWidget(e.widget).hitTestable(), findsNothing);
+    }
+    expect(find.text('Communication').hitTestable(), findsOneWidget);
+    // The title is still the title: its menu opens from where it is held.
+    await tester.tap(find.text('Communication'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sorting'), findsOneWidget);
+    await tester.tapAt(const Offset(390, 10));
+    await tester.pumpAndSettle();
+    // Back at the top of the list, it is a fifth of the way down again.
+    await toTheTop();
+    expect(top(), 180);
+
+    // Off: the list starts at the top of the page, as it did.
+    store.setMoveIconsDown(false);
+    await tester.pumpAndSettle();
+    expect(top(), 0);
+    expect(list, findsNothing);
+    // And with Stack apps from bottom the first row is at the bottom anyway.
+    store
+      ..setMoveIconsDown(true)
+      ..setStackFromBottom(true);
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+    expect(top(), 0);
+    expect(y('Chat 0'), greaterThan(600));
+  });
+
   testWidgets('Stack apps from bottom puts the first row at the bottom', (tester) async {
     final store = DrawerStore()..columns = 3;
     await tester.pumpWidget(drawer(store));

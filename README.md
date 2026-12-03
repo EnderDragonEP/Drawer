@@ -19,9 +19,25 @@ Kotlin files, and the one package is pure Dart and shaders.
   bottom, as in a category), and the keyboard's search key opens it. ✕ beside the field, or
   Back, leaves the search.
 - **Grid:** the category's apps and folders. Two settings work as in Smart Launcher. **Move
-  icons down** (on by default) puts a category that doesn't fill the screen at the bottom,
-  near your thumb. **Stack apps from bottom** (off by default) mirrors the grid: the first row
-  is at the bottom and the rows fill upward.
+  icons down** (on by default) keeps the icons within reach of your thumb: the top fifth of
+  the screen, which it does not reach, is left free.
+  - A category that fits below that sits at the bottom, its title right above its icons.
+  - A taller one starts a fifth of the way down, with its last rows off the bottom. Scroll,
+    and the title and the icons go up into that fifth together; once the title is at the
+    top it stays there, and the icons go on under it. Back at the top of the list, it is a
+    fifth of the way down again.
+  - Turned off, a short category is at the top of the page, and a long one starts there.
+
+  This is how Smart Launcher 6.6 does it, read from its app (its `DrawerPanel` gives the
+  grid a fifth of the screen's height, less the system bars, as padding above, to scroll
+  into, on an upright screen taller than 500 dp) and watched on a phone, with the setting on
+  and off. One thing is not as there: Smart Launcher puts a short category at the bottom
+  whether the setting is on or off, and Drawer only with it on. On a screen that lies on its
+  side, or is not taller than 500 dp, and with Stack apps from bottom, nothing is kept
+  free: a short category is at the bottom, and a long one fills the page (`_Lowered` in
+  `lib/ui/drawer_page.dart`).
+  **Stack apps from bottom** (off by default) mirrors the grid: the first row is at the
+  bottom and the rows fill upward.
 - **Category bar:** a glass bar of category icons along the bottom (or the left or right
   side, in ⋯ › Settings › Category bar position). The categories share its length, however
   many there are, so it never scrolls: their slots get narrower and their icons smaller. The

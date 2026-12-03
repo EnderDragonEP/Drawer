@@ -348,7 +348,8 @@ class _TileBody extends StatelessWidget {
 /// scrolls; [moveDown] then puts a grid that does not fill it at the bottom, near the thumb
 /// (else at the top). Without, it is only as tall as its rows, up to the height there is.
 /// [stackFromBottom] mirrors the rows: the first row is the bottom one, and a long grid starts
-/// scrolled to it.
+/// scrolled to it. Without [scrolls] it is as tall as its rows whatever the height there is,
+/// for a list that scrolls it along with what is above it.
 class ItemGrid extends StatelessWidget {
   const ItemGrid({
     super.key,
@@ -358,6 +359,7 @@ class ItemGrid extends StatelessWidget {
     this.fill = true,
     this.stackFromBottom = false,
     this.moveDown = false,
+    this.scrolls = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
   });
 
@@ -367,6 +369,7 @@ class ItemGrid extends StatelessWidget {
   final bool fill;
   final bool stackFromBottom;
   final bool moveDown;
+  final bool scrolls;
   final EdgeInsets padding;
 
   @override
@@ -393,6 +396,7 @@ class ItemGrid extends StatelessWidget {
             children: stackFromBottom ? rows.reversed.toList() : rows,
           ),
         );
+        if (!scrolls) return Padding(padding: padding, child: grid);
         // Sized to the grid, up to the height there is (a list taller than that scrolls).
         if (!fill) return SingleChildScrollView(reverse: stackFromBottom, padding: padding, child: grid);
         return SingleChildScrollView(

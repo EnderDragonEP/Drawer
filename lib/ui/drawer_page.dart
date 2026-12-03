@@ -1296,6 +1296,32 @@ class _Block extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The bottom bar keeps a margin of its own above itself.
+    final padding = EdgeInsets.fromLTRB(8, 0, 8, store.barPosition == BarPosition.bottom ? 6 : 12);
+    // Move icons down, as Smart Launcher has it: see [_Lowered]. On an upright screen that
+    // is tall enough for it (as there: taller than 500, and taller than wide). With Stack
+    // apps from bottom the first rows are at the bottom already.
+    final screen = MediaQuery.sizeOf(context);
+    if (store.moveIconsDown &&
+        !store.stackFromBottom &&
+        count > 0 &&
+        screen.height > 500 &&
+        screen.height > screen.width) {
+      final bars = MediaQuery.viewPaddingOf(context);
+      return _Lowered(
+        store: store,
+        title: title,
+        keepFree: ((screen.height - bars.top - bars.bottom) / 5).roundToDouble(),
+        grid: ItemGrid(
+          columns: store.columns,
+          count: count,
+          fill: false,
+          scrolls: false,
+          padding: padding,
+          tileBuilder: tileBuilder,
+        ),
+      );
+    }
     return Column(
       mainAxisAlignment: store.moveIconsDown ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
@@ -1315,8 +1341,7 @@ class _Block extends StatelessWidget {
                       count: count,
                       fill: false,
                       stackFromBottom: store.stackFromBottom,
-                      // The bottom bar keeps a margin of its own above itself.
-                      padding: EdgeInsets.fromLTRB(8, 0, 8, store.barPosition == BarPosition.bottom ? 6 : 12),
+                      padding: padding,
                       tileBuilder: tileBuilder,
                     ),
                   ),
@@ -1327,6 +1352,97 @@ class _Block extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A title bar and its grid with Move icons down, as Smart Launcher's app page has it (read
+/// from its layout and watched on a phone: its DrawerPanel gives the grid a fifth of the
+/// screen's height, less the system bars, as padding above, to scroll into).
+///
+/// The top fifth of the screen is out of the thumb's reach, so nothing starts there. A block
+/// that fits below it sits at the bottom, its title right above its icons. A taller one
+/// starts a fifth of the way down, with its last rows off the bottom; scrolled, title and
+/// icons go up into that fifth together, until the title is at the top. There it stays, and
+/// the icons go on under it.
+class _Lowered extends StatefulWidget {
+  const _Lowered({required this.store, required this.title, required this.keepFree, required this.grid});
+  final DrawerStore store;
+  final Widget title;
+
+  /// How much of the top is kept free of a list that is at rest.
+  final double keepFree;
+
+  /// The grid, as tall as its rows.
+  final Widget grid;
+
+  @override
+  State<_Lowered> createState() => _LoweredState();
+}
+
+class _LoweredState extends State<_Lowered> {
+  final _scroll = ScrollController();
+
+  /// How far the list is scrolled past the point where its title reached the top: the
+  /// title is held there, by as much, and the icons that have gone under it are not drawn.
+  double get _past => _scroll.hasClients ? max(0.0, _scroll.offset - widget.keepFree) : 0.0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, page) => SingleChildScrollView(
+        key: const ValueKey('lowered list'),
+        controller: _scroll,
+        // As tall as the page at least, with what is in it at its bottom; taller, when that
+        // does not fit, and then it scrolls.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: page.maxHeight),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              SizedBox(height: widget.keepFree),
+              WallpaperRegion(
+                store: widget.store,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedBuilder(
+                      animation: _scroll,
+                      child: widget.title,
+                      builder: (context, title) =>
+                          Transform.translate(offset: Offset(0, _past), child: title),
+                    ),
+                    ClipRect(clipper: _BelowTitle(this), child: widget.grid),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Keeps the icons that have scrolled under the title, which is held at the top, from being
+/// drawn (or touched) there.
+class _BelowTitle extends CustomClipper<Rect> {
+  _BelowTitle(this.list) : super(reclip: list._scroll);
+  final _LoweredState list;
+
+  @override
+  Rect getClip(Size size) {
+    final past = list._past;
+    // Nothing else is cut: not what a tile draws beyond the grid's edges.
+    return Rect.fromLTRB(-1000, past > 0 ? past : -1000, size.width + 1000, size.height + 1000);
+  }
+
+  @override
+  bool shouldReclip(_BelowTitle oldClipper) => oldClipper.list != list;
 }
 
 /// The bar of category icons along the bottom, the package's tab bar (GlassTabBar). The open
