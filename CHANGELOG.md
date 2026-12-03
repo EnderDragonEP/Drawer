@@ -6,7 +6,7 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [1.0.0] - 2026-12-04
 
-The first version. It needs Android 8.0 or later, and the APK on [Releases](https://github.com/EnderDragonEP/Drawer/releases) is for 64-bit ARM phones.
+The first version. It needs Android 8.0 or later. [Releases](https://github.com/EnderDragonEP/Drawer/releases) has an APK for each kind of phone (64-bit ARM, 32-bit ARM and x86_64), and a universal one for any of them.
 
 ### Added
 

@@ -32,7 +32,13 @@ The screenshots were taken on an Android emulator in dark mode, over an abstract
 
 ## Quick start
 
-1. Get Drawer onto your phone (Android 8.0 or later): download the APK from [Releases](https://github.com/EnderDragonEP/Drawer/releases) on the phone and open it. Android asks you to allow installing apps from where you opened it. You can also build the APK yourself (see [Build](#build)), or install it over USB with `flutter install`.
+1. Get Drawer onto your phone (Android 8.0 or later): download an APK from [Releases](https://github.com/EnderDragonEP/Drawer/releases) on the phone and open it. Android asks you to allow installing apps from where you opened it. Pick the APK for your phone:
+   - `arm64-v8a`: nearly every phone from the last several years;
+   - `armeabi-v7a`: older 32-bit phones;
+   - `x86_64`: emulators and some Chromebooks;
+   - `universal`: any of them, if you're not sure, though it's nearly three times as big.
+
+   You can also build the APK yourself (see [Build](#build)), or install it over USB with `flutter install`.
 2. Drawer isn't a launcher, so keep your home screen as it is. Put Drawer's icon in the dock, or, if your launcher can open an app with a gesture (a swipe up, say), set that gesture to open Drawer.
 3. The first time Drawer opens, it:
    - sorts your apps into categories (see [Auto sorting](#auto-sorting));
@@ -162,7 +168,6 @@ Pinned shortcuts, web apps and archived apps aren't imported yet, because Drawer
 - The glass is heavy on older phones. On a Galaxy S10, a page of 40 glass folders scrolls at about a third of the frame rate of 40 plain ones. Turning **Glass folders** off helps, and so does **Balanced** quality, which ran better there than **Fast**. Making lots of small glass surfaces cheap is up to liquid_glass_widgets.
 - With gesture navigation, Android lets Drawer keep only 200 dp of a screen edge for the side bar, counted from the bottom. Above that, a swipe in from the edge is Back.
 - Drawer is in English only so far, though its text is ready to be translated (see [Translating](#translating)).
-- The APKs on Releases are for 64-bit ARM phones, which is nearly every recent phone. For an older 32-bit phone, build the APK yourself without `--target-platform` (see [Build](#build)).
 
 ## To do
 
@@ -245,6 +250,15 @@ flutter build apk --release --target-platform android-arm64
 That makes `build/app/outputs/flutter-apk/app-release.apk` for 64-bit ARM phones, which is nearly every recent phone. Without `--target-platform`, the APK carries the code for every kind of phone and is bigger.
 
 A release build is signed with Drawer's release key when `android/key.properties` says where the key is and gives its passwords (`storeFile`, `storePassword`, `keyAlias` and `keyPassword`). Without that file, it's signed with your computer's debug key. Neither the key nor that file is ever committed.
+
+For a release on GitHub, build an APK for each kind of phone, and a universal one:
+
+```powershell
+flutter build apk --release --split-per-abi -P force-version-code-ignoring-abi=true
+flutter build apk --release
+```
+
+The first makes `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk` and `app-x86_64-release.apk`, and the second makes the universal `app-release.apk`. With `force-version-code-ignoring-abi`, all four have the version code in `pubspec.yaml`, so an update installs over any of them.
 
 On the phone itself, in [Termux](https://termux.dev):
 
