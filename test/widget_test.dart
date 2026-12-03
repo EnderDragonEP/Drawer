@@ -1746,12 +1746,22 @@ void main() {
     expect(store.appearance.blur, isFalse);
     expect(find.byTooltip('Remove picture'), findsOneWidget);
 
+    // The strength is there with Blur off too, as on iOS, but greyed out: it cannot be moved.
+    final strength = find.byKey(const ValueKey('blur strength'));
+    await reveal(tester, strength);
+    expect(tester.widget<GlassSlider>(strength).onChanged, isNull);
+    final before = store.appearance.blurAmount;
+    await tester.drag(strength, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(store.appearance.blurAmount, before);
+    expect(blurAmounts, isEmpty);
+
     // Blur on, then stronger: Android blurs the kept picture again, into a new file.
     await reveal(tester, find.text('Blur'));
     await tester.tap(find.text('Blur'));
     await tester.pumpAndSettle();
     expect(store.appearance.blur, isTrue);
-    final strength = find.byType(GlassSlider).last;
+    expect(tester.widget<GlassSlider>(strength).onChanged, isNotNull);
     await reveal(tester, strength);
     await tester.drag(strength, const Offset(60, 0));
     await tester.pumpAndSettle();

@@ -277,7 +277,8 @@ is liquid_glass_widgets' (see [Which widget draws what](#which-widget-draws-what
   At its first start Drawer asks for the picture, once: Capture, Choose a picture, or Not now
   (`DrawerStore.askForWallpaper`).
   The drawer draws the picture behind the glass. **Blur** shows a blurred copy instead
-  (Android blurs a small copy once; the slider blurs it again), and **Dark Appearance Dims
+  (Android blurs a small copy once; the slider under it blurs it again, and is greyed out
+  while Blur is off), and **Dark Appearance Dims
   Wallpaper** darkens it in dark mode. Without a picture the real wallpaper shows, toned down
   for light or dark by Android itself (`MainActivity.kt`), which keeps the colour for the
   next start so the drawer opens looking right before Flutter draws.

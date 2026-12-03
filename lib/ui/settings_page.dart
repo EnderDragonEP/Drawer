@@ -487,7 +487,8 @@ class AppearancePage extends StatelessWidget {
                 a.wallpaper == null ? null : (v) => set(a.copyWith(blur: v)),
                 description: tr.blurDescription,
               ),
-              if (a.wallpaper != null && a.blur) _BlurStrength(store: store),
+              // Always there, as iOS's sliders are: greyed out while Blur is off.
+              _BlurStrength(store: store, enabled: a.wallpaper != null && a.blur),
               toggle(tr.darkDimsWallpaper, a.dimInDark, (v) => set(a.copyWith(dimInDark: v))),
               toggle(
                 tr.askWhenWallpaperChanges,
@@ -905,8 +906,11 @@ class _GlassTint extends StatelessWidget {
 /// How strong the blur is, 0 to 100. The picture is blurred again (by Android, from the kept
 /// copy) when the finger lifts.
 class _BlurStrength extends StatefulWidget {
-  const _BlurStrength({required this.store});
+  const _BlurStrength({required this.store, required this.enabled});
   final DrawerStore store;
+
+  /// Whether it can be moved: with Blur on. Off, it shows the strength there will be.
+  final bool enabled;
 
   @override
   State<_BlurStrength> createState() => _BlurStrengthState();
@@ -918,30 +922,38 @@ class _BlurStrengthState extends State<_BlurStrength> {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
+    final on = widget.enabled;
+    // The slider dims itself when it cannot be moved; its drops go with it.
+    final drops = on ? palette.dim : palette.dim.withValues(alpha: palette.dim.a * 0.5);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(
         children: [
-          Icon(CupertinoIcons.drop, size: 18, color: palette.dim),
+          Icon(CupertinoIcons.drop, size: 18, color: drops),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: GlassSlider(
+                key: const ValueKey('blur strength'),
                 value: _value,
                 max: 100,
                 activeColor: palette.sliderOn,
-                onChanged: (v) => setState(() => _value = v),
-                onChangeEnd: (v) async {
-                  final store = widget.store;
-                  final amount = v.round();
-                  store.setAppearance(store.appearance.copyWith(blurAmount: amount));
-                  final path = await Native.blurPicture(amount).catchError((Object _) => null);
-                  if (path != null) store.setAppearance(store.appearance.copyWith(blurredWallpaper: path));
-                },
+                onChanged: on ? (v) => setState(() => _value = v) : null,
+                onChangeEnd: on
+                    ? (v) async {
+                        final store = widget.store;
+                        final amount = v.round();
+                        store.setAppearance(store.appearance.copyWith(blurAmount: amount));
+                        final path = await Native.blurPicture(amount).catchError((Object _) => null);
+                        if (path != null) {
+                          store.setAppearance(store.appearance.copyWith(blurredWallpaper: path));
+                        }
+                      }
+                    : null,
               ),
             ),
           ),
-          Icon(CupertinoIcons.drop_fill, size: 22, color: palette.dim),
+          Icon(CupertinoIcons.drop_fill, size: 22, color: drops),
         ],
       ),
     );
