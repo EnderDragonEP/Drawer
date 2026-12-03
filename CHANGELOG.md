@@ -1,0 +1,39 @@
+# Changelog
+
+What changed in each version of Drawer. A version's number is the one in `pubspec.yaml`, which **⋯ › Settings › About** shows. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+These will be 0.1.0, the first version. There are no published builds yet, so you build the APK yourself (see [Build](README.md#build)). It needs Android 8.0 or later.
+
+### Added
+
+- **Automatic categories**: the first time Drawer runs, it sorts your apps offline into six broad categories: Communication, Internet, Games, Media, Utilities and Settings. New apps are sorted as they're installed. You can add narrower built-in categories, such as Social, Photography, Music or Finance, and Drawer offers to move their apps in.
+- **Category bar**: along the bottom, or at the left or right side. It holds every category without scrolling, and it floats over the icons.
+  - The open category sits on a pill. When you open another one, the pill lifts off as a lens of Liquid Glass.
+  - Drag the lens along the bar to flip through the categories, or swipe sideways on the icons.
+  - **Categories label** shows each name under its icon.
+- **Search by index**: a strip of letters that shows every app under a letter, from all categories. With the bar at a side, you pull the strip out of the bar.
+- **Search**: the field sits right above the keyboard, and the results sit right above the field.
+- **Move icons down** (on by default) keeps the icons out of the top fifth of the screen, within reach of your thumb. Also **Stack apps from bottom**, **Columns** (3 to 7) and **Icon labels**.
+- **Sorting** for each category: by name, install time, usage, icon color, or a custom order that you drag into place.
+- **Folders**: Liquid Glass folder icons that open right next to themselves.
+- **An app's popup**, on a long press: its name, package and version, then App info, Add to folder, Move to category, Hide and Uninstall. Hidden apps are listed under **⋯ › Hidden apps**.
+- **Liquid Glass** bars, buttons, menus, sheets, dialogs and folders, from [liquid_glass_widgets](https://pub.dev/packages/liquid_glass_widgets).
+  - The glass blurs and bends a picture of your wallpaper, made with **Capture** or **Choose a picture**.
+  - Drawer asks for that picture the first time it opens, and again when your wallpaper changes.
+- **Appearance**:
+  - Light, Dark or Automatic, and Material You (on by default).
+  - A Liquid Glass slider from clear to tinted, as in iOS 27.
+  - Blur, Dark Appearance Dims Wallpaper, Glass quality (Best, Balanced or Fast) and Glass folders.
+  - Text on the wallpaper is white or black, to suit the part of the wallpaper behind it.
+- **Icon packs**: standard (ADW-style) packs, and generator packs such as Icon Pack Studio. A preview shows some of your apps in the pack you've chosen.
+- **Import from Smart Launcher**: categories, folders, icon order, hidden apps and launch counts, from a Smart Launcher 6 backup (`.slbk`).
+- **Backups**: export everything you've set up to a file, and import it again.
+- **Work profile**: work apps are listed with the rest, with their badge.
+- **Gesture support** (on by default) lets you pull the drawer down to close it. **Hide from Recents** (on by default) keeps it off the Recents screen once you leave it.
+- **About**, in Settings, with the version and the notices for the open-source components.
+- If Drawer crashes, it shows you the report at the next start, so you can copy it.
+- None of the app's text is in its code, so it's ready to be translated. It's in English only so far.
+
+[Unreleased]: https://github.com/EnderDragonEP/Drawer/commits/main

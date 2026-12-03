@@ -198,7 +198,7 @@ To move to a new phone, export a backup on the old one and import it on the new 
 
 ## Updating
 
-Install the new APK over the old one, and Android keeps Drawer's data. **⋯ › Settings › About** shows the version you have. Drawer has no internet access, so it doesn't check for updates.
+Install the new APK over the old one, and Android keeps Drawer's data. **⋯ › Settings › About** shows the version you have, and [CHANGELOG.md](CHANGELOG.md) says what changed in each version. Drawer has no internet access, so it doesn't check for updates.
 
 The APK is signed with the debug key of the computer that built it (`~/.android/debug.keystore`, or `%USERPROFILE%\.android\debug.keystore` on Windows). Android only updates an app with an APK signed with the same key, so an APK built on another computer won't install over the old one ("App not installed"). Either copy `debug.keystore` between the computers you build on, or start over:
 
@@ -333,6 +333,7 @@ tool/make_icon.py          the launcher icon
 tool/make_banner.py        the banner at the top of this README
 build.sh                   builds the APK on the phone, in Termux
 THIRD_PARTY_NOTICES.md     the open-source components in the APK, and their licenses
+CHANGELOG.md               what changed in each version
 .asset/                    the pictures in this README
 .claude/skills/            liquid_glass_widgets' guide for coding agents, as it ships with the version in pubspec.lock
 ```
