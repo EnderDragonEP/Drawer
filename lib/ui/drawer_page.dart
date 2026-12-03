@@ -13,7 +13,6 @@ import '../native.dart';
 import '../appearance.dart';
 import '../store.dart';
 import 'covering.dart';
-import 'folder_glass.dart';
 import 'glass.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
@@ -445,7 +444,6 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     _swap.dispose();
     _pull.dispose();
     _open.dispose();
-    _picture.dispose();
     store.removeListener(_onStore);
     _changes?.cancel();
     _reload?.cancel();
@@ -594,19 +592,11 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     _play(_swap);
   }
 
-  /// For the folder icons' glass ([FolderGlass]): a small copy of the picture of the
-  /// wallpaper, the box that picture fills, and what moves the icons over it besides their
-  /// own scrolling.
-  final _picture = BackdropPicture();
-  final _backdropKey = GlobalKey();
-  late final Listenable _moving = Listenable.merge([_enter, _swap, _settle, _pull]);
-
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     _sendWindowColor(brightness);
     _sendHideFromRecents();
-    _picture.show(store.appearance.background);
     final letter = store.searchByIndex ? _letter : null;
     // What is straight on the wallpaper (the status bar's icons, the title, icon labels) is
     // light or dark as the wallpaper behind it needs, when a picture of it tells; else as the
@@ -660,22 +650,15 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
             child: GlassBackdropGroup(
               child: OverWallpaper(
                 picture: store.appearance.background != null,
-                child: FolderGlassScope(
-                  picture: _picture,
-                  dim: store.appearance.pictureOverlay(brightness).a,
-                  backdrop: _backdropKey,
-                  motion: _moving,
-                  child: Stack(
-                    key: _backdropKey,
-                    fit: StackFit.expand,
-                    children: [
-                      ?_background(brightness),
-                      WallpaperTone(
-                        dark: tone,
-                        child: Builder(builder: _scaffold),
-                      ),
-                    ],
-                  ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ?_background(brightness),
+                    WallpaperTone(
+                      dark: tone,
+                      child: Builder(builder: _scaffold),
+                    ),
+                  ],
                 ),
               ),
             ),
