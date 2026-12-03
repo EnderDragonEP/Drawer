@@ -350,10 +350,11 @@ void main() {
     final open = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
     final screen = tester.getSize(find.byType(Scaffold).first);
 
-    // With the bar along the bottom: at the right of the icons, in the middle of their height,
-    // over their pages.
+    // With the bar along the bottom: at the right of the icons, over their pages, in the
+    // middle of the height above the bar (which lies over the pages too).
+    final bottomBar = tester.getRect(find.byKey(const ValueKey('bottom bar')));
     expect(tester.getRect(strip).left, greaterThanOrEqualTo(tester.getRect(open).right));
-    expect(tester.getRect(strip).center.dy, closeTo(tester.getRect(page).center.dy, 1));
+    expect(tester.getRect(strip).center.dy, closeTo((tester.getRect(page).top + bottomBar.top) / 2, 1));
     expect(tester.getRect(page).right, screen.width);
 
     for (final position in [BarPosition.right, BarPosition.left]) {
@@ -413,6 +414,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(strip, findsNothing);
     expect(tester.getRect(open).right, screen.width);
+  });
+
+  testWidgets('the bar along the bottom floats over the icons: a long list scrolls on under it', (
+    tester,
+  ) async {
+    // A phone held upright.
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    void chats(int count) => store.setApps([
+      for (var i = 0; i < count; i++)
+        AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+    ]);
+    final bar = find.byKey(const ValueKey('bottom bar'));
+    final pages = find.byType(PageView);
+    final shown = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
+    ScrollPosition list() => tester
+        .state<ScrollableState>(find.descendant(of: shown, matching: find.byType(Scrollable)).first)
+        .position;
+    Rect at(String label) => tester.getRect(find.text(label));
+    bool underBar(String label) =>
+        find.text(label).evaluate().isNotEmpty && at(label).overlaps(tester.getRect(bar));
+
+    // The pages run to the bottom of the page, under the bar, which is as tall as it takes.
+    expect(tester.getSize(bar).height, 82);
+    expect(tester.getRect(pages).bottom, tester.getRect(bar).bottom);
+
+    for (final down in [true, false]) {
+      store.setMoveIconsDown(down);
+      // Many apps: the list goes on under the bar, and at its end its last row is above it.
+      chats(60);
+      await tester.pumpAndSettle();
+      list().jumpTo(list().maxScrollExtent / 2);
+      await tester.pumpAndSettle();
+      final rows = [for (var i = 0; i < 60; i++) 'Chat $i'];
+      expect(rows.any(underBar), isTrue, reason: 'Move icons down: $down');
+      list().jumpTo(list().maxScrollExtent);
+      await tester.pumpAndSettle();
+      // The lowest name drawn, of the last row (in the order the drawer sorts names in).
+      final last = [
+        for (final r in rows)
+          if (find.text(r).evaluate().isNotEmpty) at(r).bottom,
+      ].reduce((a, b) => a > b ? a : b);
+      expect(last, lessThan(tester.getRect(bar).top));
+      expect(last, greaterThan(tester.getRect(bar).top - 40));
+      list().jumpTo(0);
+      await tester.pumpAndSettle();
+    }
+
+    // A few: right above the bar, as before.
+    store.setMoveIconsDown(true);
+    chats(6);
+    await tester.pumpAndSettle();
+    expect(at('Chat 5').bottom, lessThan(tester.getRect(bar).top));
+    expect(at('Chat 5').bottom, greaterThan(tester.getRect(bar).top - 40));
+    // The bar still takes its touches.
+    await tester.tap(slots.at(1));
+    await tester.pumpAndSettle();
+    expect(store.lastCategory, store.categories[1].id);
   });
 
   testWidgets('the index strip, and a bar at a side, float over the pages: swiped, their icons pass under', (
@@ -1820,8 +1883,9 @@ void main() {
     GlassIconButton glass() => tester.widget<GlassIconButton>(find.byType(GlassIconButton).first);
     GlassTabBar tabs() => tester.widget<GlassTabBar>(bar);
     GlassQuality? themed() => GlassTheme.of(tester.element(bar)).data.light.quality;
-    // All of the page's glass reads what is behind it together, once.
-    expect(find.ancestor(of: bar, matching: find.byType(GlassBackdropGroup)), findsOneWidget);
+    // The page's glass reads what is behind it together, once; the bar, which lies over the
+    // icons, has a group of its own inside that, so it reads them once they are painted.
+    expect(find.ancestor(of: bar, matching: find.byType(GlassBackdropGroup)), findsNWidgets(2));
     // No picture: the real wallpaper is outside Flutter. There is nothing to blur, so nothing
     // is read back, and the glass is not the one that samples what is behind it.
     expect(glass().settings!.blur, 0);

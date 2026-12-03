@@ -99,6 +99,11 @@ Kotlin files, and the one package is pure Dart and shaders.
   `lib/ui/drawer_page.dart`).
   With the bar along the bottom, the index strip at the right floats over the icons in the
   same way: the pages keep its width free at rest, and pass under it when swiped.
+  So does the bar along the bottom itself. The pages run to the bottom of the screen, under
+  it; a long list goes on under the bar, where its next row shows through the glass, so it
+  is plain that there is more, and at its end its last row rests above the bar. A category
+  that fits sits right above the bar, as before. The room is kept inside the list's
+  scrolling (`_BarBelow` in `lib/ui/drawer_page.dart`, the bar's 62 dp and its margins).
 - The drawer is drawn over your wallpaper and opens on the last category you used.
 - **Gesture support** (on by default): pull the drawer down to close it. Pull down at the top
   of a category, or on anything that doesn't scroll (the top bar, empty space, the category
@@ -531,8 +536,8 @@ each read ends the render pass and copies the screen, so what matters is how man
   field share one read, rather than each making its own (the tab bar joins a group it is in).
   The group is inside the fade that follows a pull down, since glass under a fade stays out
   of a group around both.
-- **A bar at a side reads for itself** (and so does the index strip at the right of the
-  icons, with the bar along the bottom), in a group of its own, one read more. A group reads
+- **The category bar reads for itself**, at a side or along the bottom (and so does the
+  index strip at the right of the icons), in a group of its own, one read more. A group reads
   when the first of its glass is painted, which on the App page is in the icons' pages (a
   title's buttons, a folder): before the icons painted after it. The bar lies over the
   pages, and in their group its glass would not blur the icons that pass under it.

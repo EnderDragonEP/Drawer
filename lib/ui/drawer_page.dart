@@ -742,10 +742,16 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     Widget grid([EdgeInsets lane = EdgeInsets.zero]) {
       final floating = store.searchByIndex && besideGrid;
       final room = floating ? lane + const EdgeInsets.only(right: _IndexStrip.width) : lane;
-      final pages = _arriving(
-        _swap,
-        from: const Offset(0, 20),
-        letter != null ? _swipeBack(Padding(padding: room, child: _letterResults(letter))) : _pager(room),
+      // The bar along the bottom lies over the pages too: they keep its height free at the
+      // end of their lists, inside their scrolling (see [_BarBelow]).
+      final below = besideGrid ? _CategoryBar.extent : 0.0;
+      final pages = _BarBelow(
+        extent: below,
+        child: _arriving(
+          _swap,
+          from: const Offset(0, 20),
+          letter != null ? _swipeBack(Padding(padding: room, child: _letterResults(letter))) : _pager(room),
+        ),
       );
       return _arriving(
         _enter,
@@ -758,7 +764,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                   Positioned.fill(child: pages),
                   Positioned(
                     top: 0,
-                    bottom: 0,
+                    // Above the bar, in the room the pages keep for it.
+                    bottom: below,
                     right: 0,
                     // Its glass reads for itself, once the pages are painted, as a bar at a
                     // side does (see [atSide]): it lies over their icons.
@@ -847,10 +854,19 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                     : _searching
                     ? _arriving(_swap, from: const Offset(0, 20), _searchResults())
                     : besideGrid
-                    ? Column(
+                    // The bar along the bottom floats over the pages, as one at a side does:
+                    // their icons scroll on under it, and show through its glass, which
+                    // reads for itself once they are painted (see [atSide]).
+                    ? Stack(
                         children: [
-                          Expanded(child: grid()),
-                          bar,
+                          Positioned.fill(child: grid()),
+                          Positioned(
+                            key: const ValueKey('bottom bar'),
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: GlassBackdropGroup(child: bar),
+                          ),
                         ],
                       )
                     : LayoutBuilder(builder: atSide),
@@ -1296,8 +1312,11 @@ class _Block extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The bottom bar keeps a margin of its own above itself.
-    final padding = EdgeInsets.fromLTRB(8, 0, 8, store.barPosition == BarPosition.bottom ? 6 : 12);
+    // The bottom bar keeps a margin of its own above itself. It lies over the page, so the
+    // end of the list keeps its height free besides ([_BarBelow]): at rest the last row is
+    // above it, and scrolled, the rows go on under it.
+    final below = _BarBelow.of(context);
+    final padding = EdgeInsets.fromLTRB(8, 0, 8, (store.barPosition == BarPosition.bottom ? 6 : 12) + below);
     // Move icons down, as Smart Launcher has it: see [_Lowered]. On an upright screen that
     // is tall enough for it (as there: taller than 500, and taller than wide). With Stack
     // apps from bottom the first rows are at the bottom already.
@@ -1311,6 +1330,7 @@ class _Block extends StatelessWidget {
       return _Lowered(
         store: store,
         title: title,
+        // Of the screen, not of the page under the bar: as much as with the bar at a side.
         keepFree: ((screen.height - bars.top - bars.bottom) / 5).roundToDouble(),
         grid: ItemGrid(
           columns: store.columns,
@@ -1333,7 +1353,10 @@ class _Block extends StatelessWidget {
               children: [
                 title,
                 if (count == 0)
-                  Builder(builder: empty)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: below),
+                    child: Builder(builder: empty),
+                  )
                 else
                   Flexible(
                     child: ItemGrid(
@@ -1352,6 +1375,20 @@ class _Block extends StatelessWidget {
       ],
     );
   }
+}
+
+/// How much of the bottom of the pages below is under the bar along the bottom (none with
+/// the bar at a side): their lists keep that much free at their end, inside their scrolling,
+/// so that at rest nothing is under the bar, and scrolled, the icons go on under it.
+class _BarBelow extends InheritedWidget {
+  const _BarBelow({required this.extent, required super.child});
+  final double extent;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_BarBelow>()?.extent ?? 0;
+
+  @override
+  bool updateShouldNotify(_BarBelow oldWidget) => extent != oldWidget.extent;
 }
 
 /// A title bar and its grid with Move icons down, as Smart Launcher's app page has it (read
@@ -1471,6 +1508,10 @@ class _CategoryBar extends StatefulWidget {
 
   /// How tall the bar is, as the package makes it.
   static const _height = 62.0;
+
+  /// How much of the bottom of the page the bar takes, with its margins: the room the
+  /// pages keep for it under the end of their lists.
+  static const extent = _height + 2 * _aboveAndBelow;
 
   @override
   State<_CategoryBar> createState() => _CategoryBarState();
