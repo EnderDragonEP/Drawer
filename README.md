@@ -5,8 +5,6 @@ There's no account and no internet. Drawer doesn't even ask Android for internet
 
 <p align="center"><img src=".asset/screenshot-media.png" alt="Drawer's Media category: the title and a grid of app icons in the lower part of the screen, over a colorful wallpaper, with the glass category bar along the bottom and the index strip at the right" width="320"></p>
 
-> 💡 **Fun fact:** Smart Launcher asks its server which category each app belongs in. Drawer can't go online, so it works that out on the phone. It uses a list of well-known apps, the category each app gives Android, and telling words like "camera" or "bank" in an app's name.
-
 ## Features
 
 - 🗂️ **Automatic categories**: Communication, Internet, Games, Media, Utilities and Settings, sorted offline. New apps are sorted as they're installed.
