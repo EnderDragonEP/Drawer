@@ -87,6 +87,8 @@ void main() {
   final launched = <String>[];
   final iconSizes = <double>{};
   final iconsAsked = <String>{};
+  // Every icon asked of Android, with the pack it was asked from (null: the app's own).
+  final iconsAskedWithPack = <(String, String?)>[];
   final iconColors = <String, int>{};
   final windowLooks = <Map<String, Object?>>[];
   final iconPacksAsked = <String?>[];
@@ -120,6 +122,7 @@ void main() {
     pickedText = null;
     launched.clear();
     iconsAsked.clear();
+    iconsAskedWithPack.clear();
     windowLooks.clear();
     iconPacksAsked.clear();
     IconCache.instance.setPack(null);
@@ -190,6 +193,7 @@ void main() {
           iconSizes.add(args['dp'] as double);
           iconPacksAsked.add(args['pack'] as String?);
           iconsAsked.add(args['component'] as String);
+          iconsAskedWithPack.add((args['component'] as String, args['pack'] as String?));
           final color = iconColors[args['component']];
           if (color == null) return null;
           // What Android sends: the icon's main colour, then the PNG (not decoded here).
@@ -1651,10 +1655,26 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    store.launches['com.whatsapp/.Main'] = 3;
     await tester.tap(find.text('Icon pack'));
     await tester.pumpAndSettle();
     expect(find.text('Icon Pack Studio'), findsOneWidget);
     expect(find.text('System icons'), findsOneWidget);
+    // At the top, a preview: the user's apps, the most launched first, then by name.
+    final page = find.byType(IconPackPage);
+    final preview = find.descendant(of: page, matching: find.byType(AppIcon));
+    expect(
+      [for (final e in preview.evaluate()) (e.widget as AppIcon).component],
+      ['com.whatsapp/.Main', 'com.android.chrome/.Main', 'org.mozilla.firefox/.Main', 'com.termux/.Main'],
+    );
+    expect(find.bySemanticsLabel('Preview'), findsOneWidget);
+    expect(tester.getRect(preview.first).bottom, lessThan(tester.getRect(find.text('System icons')).top));
+    // At the drawer's size, and each asked of Android with the pack chosen then (none).
+    expect(tester.getSize(preview.first), const Size.square(52));
+    expect(
+      iconsAskedWithPack.where((a) => a.$2 == null).map((a) => a.$1),
+      containsAll([for (final e in preview.evaluate()) (e.widget as AppIcon).component]),
+    );
     iconPacksAsked.clear();
     await tester.tap(find.text('Icon Pack Studio'));
     await tester.pumpAndSettle();
@@ -1662,6 +1682,12 @@ void main() {
     expect(iconPacksAsked, isNotEmpty);
     expect(iconPacksAsked.toSet(), {'ginlemon.iconpackstudio'});
     expect(store.iconPackLabel, 'Icon Pack Studio');
+    // The preview shows them in the new pack: each icon was asked of it.
+    final askedOfPack = <String>{
+      for (final (c, p) in iconsAskedWithPack)
+        if (p == 'ginlemon.iconpackstudio') c,
+    };
+    expect(askedOfPack, containsAll([for (final e in preview.evaluate()) (e.widget as AppIcon).component]));
     store.setIconPack(null);
   });
 

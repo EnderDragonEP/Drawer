@@ -324,6 +324,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get iconPack => 'Icon pack';
 
   @override
+  String get iconPackPreview => 'Preview';
+
+  @override
   String get systemIcons => 'System icons';
 
   @override

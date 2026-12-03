@@ -223,6 +223,10 @@
   },
   "appearance": "Appearance",
   "iconPack": "Icon pack",
+  "iconPackPreview": "Preview",
+  "@iconPackPreview": {
+    "description": "What a screen reader says for the row of app icons at the top of the Icon pack page, which shows them in the chosen pack."
+  },
   "systemIcons": "System icons",
   "layout": "Layout",
   "columns": "Columns",

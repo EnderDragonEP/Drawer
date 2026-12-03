@@ -634,6 +634,12 @@ abstract class AppLocalizations {
   /// **'Icon pack'**
   String get iconPack;
 
+  /// What a screen reader says for the row of app icons at the top of the Icon pack page, which shows them in the chosen pack.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get iconPackPreview;
+
   /// No description provided for @systemIcons.
   ///
   /// In en, this message translates to:

@@ -303,8 +303,10 @@ its blurred copy.
 
 ## Icon packs
 
-**⋯ › Settings › Icon pack** lists the installed icon packs. It reads them the way Smart
-Launcher does (`IconPacks.kt`):
+**⋯ › Settings › Icon pack** lists the installed icon packs, under a preview: five of your
+apps (the most launched, then by name) at the drawer's size, in the pack chosen now, so
+picking another shows them in that one. It reads the packs the way Smart Launcher does
+(`IconPacks.kt`):
 - **Standard (ADW-style) packs**, the kind most Play Store packs are: their `appfilter.xml`
   maps apps to the pack's icons. Apps the pack doesn't cover are drawn on its background
   image, shrunk, masked and overlaid, when the pack has those images.

@@ -58,16 +58,22 @@ class _AppIconState extends State<AppIcon> {
   @override
   void didUpdateWidget(AppIcon old) {
     super.didUpdateWidget(old);
-    if (old.component != widget.component || _pack != IconCache.instance.pack) _get();
+    // Another pack for the same app: its icon from the last one stays until the new one is
+    // there, rather than a gap for a moment.
+    if (old.component != widget.component || _pack != IconCache.instance.pack) {
+      _get(keep: old.component == widget.component);
+    }
   }
 
-  void _get() {
+  void _get({bool keep = false}) {
     _pack = IconCache.instance.pack;
-    _png = IconCache.instance.peek(widget.component);
-    if (_png != null) return;
+    final cached = IconCache.instance.peek(widget.component);
+    if (cached != null || !keep) _png = cached;
+    if (cached != null) return;
     final wanted = widget.component;
+    final pack = _pack;
     IconCache.instance.load(wanted).then((png) {
-      if (mounted && png != null && widget.component == wanted) setState(() => _png = png);
+      if (mounted && png != null && widget.component == wanted && _pack == pack) setState(() => _png = png);
     });
   }
 

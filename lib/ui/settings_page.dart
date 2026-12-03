@@ -12,6 +12,7 @@ import '../native.dart';
 import '../store.dart';
 import 'glass.dart';
 import 'sheets.dart';
+import 'tiles.dart';
 
 /// Opens Settings: pages as iOS's Settings app.
 Future<void> openSettings(BuildContext context, DrawerStore store) =>
@@ -994,9 +995,13 @@ class _IconPackPageState extends State<IconPackPage> {
                 : null,
             onTap: () => store.setIconPack(package, label: label),
           );
+          final preview = _previewApps(store);
           return SettingsScaffold(
             title: tr.iconPack,
             children: [
+              // A few of the user's own apps, in the pack that is chosen: picking another
+              // shows them in that one.
+              if (preview.isNotEmpty) section([_IconPreview(apps: preview)]),
               section(
                 footer: snap.connectionState == ConnectionState.done && packs.isEmpty ? tr.noIconPacks : null,
                 [
@@ -1008,6 +1013,42 @@ class _IconPackPageState extends State<IconPackPage> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// The apps the icon pack preview shows: the most launched, then the rest by name.
+List<AppInfo> _previewApps(DrawerStore store) {
+  final apps = store.visibleApps.where((a) => !a.paused).toList();
+  int launches(AppInfo a) => store.launches[a.component] ?? 0;
+  // A stable sort: those launched as often stay in name order.
+  final ordered = [for (final (i, a) in apps.indexed) (i, a)]
+    ..sort((x, y) => launches(y.$2) != launches(x.$2) ? launches(y.$2) - launches(x.$2) : x.$1 - y.$1);
+  return [for (final (_, a) in ordered.take(_IconPreview.count)) a];
+}
+
+/// A row of app icons, at the size they have in the drawer, in the icon pack chosen now.
+class _IconPreview extends StatelessWidget {
+  const _IconPreview({required this.apps});
+  final List<AppInfo> apps;
+
+  /// How many there are, at most: as many as fit across a phone at the drawer's size.
+  static const count = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: tr.iconPackPreview,
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [for (final a in apps) AppIcon(a.component, key: ValueKey(a.component))],
+          ),
+        ),
       ),
     );
   }
