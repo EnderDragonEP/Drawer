@@ -547,7 +547,7 @@ each read ends the render pass and copies the screen, so what matters is how man
   (78 against 110 frames with Balanced, 40 against 98 with Fast). It is left so: the glass
   is the package's, and making many small surfaces cheap is the package's to do. A drawing
   of the glass by the app, from the picture of the wallpaper, was as fast as plain squares
-  but was not the real glass (branch `folder-lens`). Until then, **Glass folders** in
+  but was not the real glass (commit `9752ddd`, since undone). Until then, **Glass folders** in
   Appearance turns the glass off for a drawer with many folders.
 
 ## Measuring performance (on a computer, with a phone or emulator over adb)
