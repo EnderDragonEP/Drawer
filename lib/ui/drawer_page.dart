@@ -640,25 +640,28 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           ),
           // The glass bends the picture of the wallpaper drawn behind the page (Android draws
           // the real wallpaper outside Flutter, where nothing can blur it). All of the page's
-          // glass reads what is behind it together, once: each read on its own would end the
-          // GPU's render pass and copy the screen (see glass.dart). The group is inside the
-          // fade above, which would keep glass under it out of a group around both.
+          // glass reads what is behind it together: each read on its own would end the GPU's
+          // render pass and copy the screen (see glass.dart). With the package's hoisting
+          // ([GlassBackdropGroup.hoisted]) the blur of all the group's glass is drawn
+          // together, right over the picture, and its bending shares one copy of the screen,
+          // however many title bars are on screen. Nothing may lie under that glass but the
+          // picture: what is painted between the two is not blurred by it. The bars, which
+          // the icons pass under, and each grid, which is cut off where it scrolls, are groups
+          // of their own for that ([overBottom], [atSide], [ItemGrid]). The group is inside
+          // the fade above, which would keep glass under it out of a group around both.
           child: SnapshotWidget(
             controller: _frozen,
             mode: SnapshotMode.permissive,
             autoresize: true,
-            child: GlassBackdropGroup(
-              child: OverWallpaper(
-                picture: store.appearance.background != null,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ?_background(brightness),
-                    WallpaperTone(
-                      dark: tone,
-                      child: Builder(builder: _scaffold),
-                    ),
-                  ],
+            child: OverWallpaper(
+              picture: store.appearance.background != null,
+              child: GlassBackdropGroup.hoisted(
+                backdrop: Positioned.fill(child: _background(brightness) ?? const SizedBox.shrink()),
+                overlay: Positioned.fill(
+                  child: WallpaperTone(
+                    dark: tone,
+                    child: Builder(builder: _scaffold),
+                  ),
                 ),
               ),
             ),
@@ -737,44 +740,67 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     /// away or in goes all the way to that edge of the screen, under the bar.
     ///
     /// With the bar along the bottom the index strip is at their right, and floats over
-    /// their pages in the same way: the pages keep the strip's width free at the right, and
-    /// pass under the strip when swiped.
+    /// their pages in the same way ([overBottom]): the pages keep the strip's width free at
+    /// the right, and pass under the strip when swiped.
     Widget grid([EdgeInsets lane = EdgeInsets.zero]) {
       final floating = store.searchByIndex && besideGrid;
       final room = floating ? lane + const EdgeInsets.only(right: _IndexStrip.width) : lane;
       // The bar along the bottom lies over the pages too: they keep its height free at the
       // end of their lists, inside their scrolling (see [_BarBelow]).
-      final below = besideGrid ? _CategoryBar.extent : 0.0;
-      final pages = _BarBelow(
-        extent: below,
-        child: _arriving(
-          _swap,
-          from: const Offset(0, 20),
-          letter != null ? _swipeBack(Padding(padding: room, child: _letterResults(letter))) : _pager(room),
-        ),
-      );
       return _arriving(
         _enter,
         from: const Offset(0, 36),
         scale: 0.95,
-        !floating
-            ? pages
-            : Stack(
-                children: [
-                  Positioned.fill(child: pages),
-                  Positioned(
-                    top: 0,
-                    // Above the bar, in the room the pages keep for it.
-                    bottom: below,
-                    right: 0,
-                    // Its glass reads for itself, once the pages are painted, as a bar at a
-                    // side does (see [atSide]): it lies over their icons.
-                    child: GlassBackdropGroup(child: strip(atLeft: false)),
-                  ),
-                ],
-              ),
+        _BarBelow(
+          extent: besideGrid ? _CategoryBar.extent : 0.0,
+          child: _arriving(
+            _swap,
+            from: const Offset(0, 20),
+            letter != null ? _swipeBack(Padding(padding: room, child: _letterResults(letter))) : _pager(room),
+          ),
+        ),
       );
     }
+
+    /// What floats over the icons' pages with the bar along the bottom: the index strip at
+    /// their right, and the bar. The two are one group of glass with the package's hoisting
+    /// ([GlassBackdropGroup.hoisted]): the package draws the blur of all the group's glass
+    /// together, where the group begins, and its bending from one copy of the screen, where
+    /// a group for each copied the screen for each. On a phone a copy of the whole screen is
+    /// most of what glass costs (see "Keeping the glass fast" in the README for what this
+    /// saved). The group comes after the pages, so the icons under its glass are in what it
+    /// reads. It has no backdrop of its own: the package would keep the pages' glass, were
+    /// they its backdrop, out of every group.
+    Widget overBottom() => GlassBackdropGroup.hoisted(
+      backdrop: const SizedBox.shrink(),
+      overlay: Positioned.fill(
+        child: Stack(
+          children: [
+            if (store.searchByIndex)
+              // The strip comes in with the icons, as a part of their page.
+              Positioned.fill(
+                child: _arriving(
+                  _enter,
+                  from: const Offset(0, 36),
+                  scale: 0.95,
+                  Stack(
+                    children: [
+                      Positioned(
+                        top: 0,
+                        // Above the bar, in the room the pages keep for it.
+                        bottom: _CategoryBar.extent,
+                        right: 0,
+                        child: strip(atLeft: false),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            Positioned(key: const ValueKey('bottom bar'), left: 0, right: 0, bottom: 0, child: bar),
+          ],
+        ),
+      ),
+    );
 
     /// The bar at a side: it floats over the icons' pages, in a lane at that edge. The pages
     /// are as wide as the screen and keep the lane free while they are at rest; swiped, they
@@ -860,13 +886,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                     ? Stack(
                         children: [
                           Positioned.fill(child: grid()),
-                          Positioned(
-                            key: const ValueKey('bottom bar'),
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: GlassBackdropGroup(child: bar),
-                          ),
+                          Positioned.fill(child: overBottom()),
                         ],
                       )
                     : LayoutBuilder(builder: atSide),

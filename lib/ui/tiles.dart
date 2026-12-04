@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassBackdropGroup;
 
 import '../native.dart';
 import '../appearance.dart';
@@ -396,10 +397,20 @@ class ItemGrid extends StatelessWidget {
         ];
         // Its own layer: scrolling then moves the painted grid instead of painting every tile
         // again on every frame (a SingleChildScrollView does not do this on its own).
+        //
+        // The folders' glass is a group of the grid's own, with the package's hoisting
+        // (GlassBackdropGroup.hoisted): their blur is drawn together and their bending shares
+        // one copy of the screen, where each folder copied it for itself. That blur is drawn
+        // where the group begins, which is here, inside what cuts the grid off where it
+        // scrolls: begun further up, a folder scrolled out of sight would leave its blur
+        // behind on the page.
         final grid = RepaintBoundary(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: stackFromBottom ? rows.reversed.toList() : rows,
+          child: GlassBackdropGroup.hoisted(
+            backdrop: const SizedBox.shrink(),
+            overlay: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: stackFromBottom ? rows.reversed.toList() : rows,
+            ),
           ),
         );
         if (!scrolls) return Padding(padding: padding, child: grid);

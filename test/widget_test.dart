@@ -1883,9 +1883,26 @@ void main() {
     GlassIconButton glass() => tester.widget<GlassIconButton>(find.byType(GlassIconButton).first);
     GlassTabBar tabs() => tester.widget<GlassTabBar>(bar);
     GlassQuality? themed() => GlassTheme.of(tester.element(bar)).data.light.quality;
-    // The page's glass reads what is behind it together, once; the bar, which lies over the
-    // icons, has a group of its own inside that, so it reads them once they are painted.
-    expect(find.ancestor(of: bar, matching: find.byType(GlassBackdropGroup)), findsNWidgets(2));
+    // The page's glass reads what is behind it together; the bar, which lies over the icons,
+    // has a group of its own inside that, so it reads them once they are painted.
+    Finder groupsOf(Finder glass) => find.ancestor(of: glass, matching: find.byType(GlassBackdropGroup));
+    expect(groupsOf(bar), findsNWidgets(2));
+    // The index strip beside the icons is in the bar's group, not one more of its own: the
+    // two read the screen together.
+    final strip = find.byKey(const ValueKey('index strip'));
+    expect(strip, findsOneWidget);
+    expect(groupsOf(strip), findsNWidgets(2));
+    expect(tester.element(groupsOf(strip).first), same(tester.element(groupsOf(bar).first)));
+    // Each grid is a group of its own too, for its folders' glass: begun inside what cuts the
+    // grid off where it scrolls.
+    final grids = find.byType(ItemGrid);
+    expect(grids, findsWidgets);
+    for (final grid in grids.evaluate()) {
+      expect(
+        find.descendant(of: find.byWidget(grid.widget), matching: find.byType(GlassBackdropGroup)),
+        findsOneWidget,
+      );
+    }
     // No picture: the real wallpaper is outside Flutter. There is nothing to blur, so nothing
     // is read back, and the glass is not the one that samples what is behind it.
     expect(glass().settings!.blur, 0);
