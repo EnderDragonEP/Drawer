@@ -211,7 +211,15 @@ class ItemTile extends StatelessWidget {
       );
     }
     return DragTarget<DragPayload>(
-      onWillAcceptWithDetails: (d) => _accepts(d.data),
+      onWillAcceptWithDetails: (d) {
+        final ok = _accepts(d.data);
+        if (ok) _over(d.data);
+        return ok;
+      },
+      onMove: (d) {
+        if (_accepts(d.data)) _over(d.data);
+      },
+      onLeave: (_) => IconMotion.leftFrom(item.key),
       onAcceptWithDetails: (d) => _drop(context, d.data),
       builder: (ctx, candidates, _) {
         final hovering = candidates.isNotEmpty;
@@ -278,12 +286,22 @@ class ItemTile extends StatelessWidget {
     );
   }
 
+  /// The icon in hand ([p]) is over this one. Held there in custom order, the others make room
+  /// for it here. An app held over a folder goes into it instead.
+  void _over(DragPayload p) {
+    final into = folderId == null && item is FolderItem && !p.isFolder;
+    final at = index;
+    if (at != null && !into && store.sort == SortMode.custom) IconMotion.cameOver(p.key, _grid, item.key, at);
+  }
+
   /// The drag has ended, and the icon was dropped where it went, or nowhere. Unless the finger
   /// never moved (its menu stays open instead), it then goes there from where it was let go
   /// of ([IconFlight]).
   void _ended() {
     folderRoute?.dragEnded();
     final from = _Lifted.icon();
+    // What took the drop has filled the gap, if there was one; else the others go back.
+    IconMotion.closeRoom();
     IconMotion.dragging.value = null;
     final overlay = _overlay;
     _overlay = null;

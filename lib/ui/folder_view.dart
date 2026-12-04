@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../l10n/labels.dart';
 import '../appearance.dart';
+import '../native.dart' show AppInfo;
 import '../store.dart';
 import 'glass.dart';
+import 'moving.dart';
 import 'popup.dart';
 import 'sheets.dart';
 import 'tiles.dart';
@@ -86,6 +88,8 @@ class FolderRoute extends RawDialogRoute<void> {
     final rect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
     if (rect.contains(position)) return;
     _closing = controller!.reverse();
+    // The room the folder's apps made for it goes with the folder.
+    IconMotion.closeRoom();
     changedInternalState();
   }
 
@@ -142,7 +146,7 @@ class FolderView extends StatelessWidget {
     final palette = Palette.of(context);
     final screen = MediaQuery.sizeOf(context);
     return ListenableBuilder(
-      listenable: store,
+      listenable: Listenable.merge([store, IconMotion.room]),
       builder: (context, _) {
         final folder = store.folders[folderId];
         if (folder == null) {
@@ -152,7 +156,20 @@ class FolderView extends StatelessWidget {
           });
           return const SizedBox.shrink();
         }
-        final apps = store.folderApps(folder);
+        final grid = 'folder:${folder.id}';
+        // With the app in hand where the others made room for it, if they did.
+        final apps = IconMotion.arranged<AppInfo>(
+          store.folderApps(folder),
+          grid,
+          (a) => a.component,
+          (_) => null,
+        );
+        // Where they did, for the app in hand ([p]).
+        int? gapFor(DragPayload p) {
+          final room = IconMotion.room.value;
+          return room != null && room.grid == grid && room.key == p.key ? room.index : null;
+        }
+
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(8),
@@ -164,93 +181,101 @@ class FolderView extends StatelessWidget {
                 radius: 34,
                 child: Material(
                   type: MaterialType.transparency,
-                  child: SizedBox(
-                    width: min(screen.width - 32, 420),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // The name in the middle (tap to rename), the add button top right.
-                          Row(
-                            children: [
-                              const SizedBox(width: 48),
-                              Expanded(
-                                child: Center(
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(12),
-                                    onTap: () async {
-                                      final name = await textPrompt(
-                                        context,
-                                        title: tr.folderName,
-                                        initial: folder.name,
-                                      );
-                                      if (name != null) store.renameFolder(folder.id, name);
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                      child: Text(
-                                        folder.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: palette.text,
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w500,
+                  // Let go of anywhere on the panel, an app goes where the others made room.
+                  child: DragTarget<DragPayload>(
+                    onWillAcceptWithDetails: (d) => gapFor(d.data) != null,
+                    onAcceptWithDetails: (d) {
+                      final gap = gapFor(d.data);
+                      if (gap != null) store.placeInFolder(folder.id, d.data.key, gap);
+                    },
+                    builder: (context, _, _) => SizedBox(
+                      width: min(screen.width - 32, 420),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // The name in the middle (tap to rename), the add button top right.
+                            Row(
+                              children: [
+                                const SizedBox(width: 48),
+                                Expanded(
+                                  child: Center(
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(12),
+                                      onTap: () async {
+                                        final name = await textPrompt(
+                                          context,
+                                          title: tr.folderName,
+                                          initial: folder.name,
+                                        );
+                                        if (name != null) store.renameFolder(folder.id, name);
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                        child: Text(
+                                          folder.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: palette.text,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w500,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              // Plain, not a glass button: no glass inside glass.
-                              IconButton(
-                                tooltip: tr.addApps,
-                                color: palette.accent,
-                                icon: const Icon(CupertinoIcons.plus),
-                                onPressed: () => _addApps(context, folder),
-                              ),
-                            ],
-                          ),
-                          if (apps.isEmpty)
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    tr.emptyFolderTitle,
-                                    style: TextStyle(color: palette.text, fontSize: 16),
-                                  ),
-                                  SizedBox(height: 6),
-                                  Text(
-                                    tr.emptyFolderBody,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: palette.dim),
-                                  ),
-                                ],
-                              ),
+                                // Plain, not a glass button: no glass inside glass.
+                                IconButton(
+                                  tooltip: tr.addApps,
+                                  color: palette.accent,
+                                  icon: const Icon(CupertinoIcons.plus),
+                                  onPressed: () => _addApps(context, folder),
+                                ),
+                              ],
                             ),
-                          if (apps.isNotEmpty)
-                            ConstrainedBox(
-                              constraints: BoxConstraints(maxHeight: screen.height * 0.55),
-                              child: ItemGrid(
-                                columns: 4,
-                                fill: false,
-                                padding: const EdgeInsets.all(4),
-                                count: apps.length,
-                                keys: [for (final a in apps) a.component],
-                                tileBuilder: (context, i, width) => ItemTile(
-                                  store: store,
-                                  item: AppItem(apps[i]),
-                                  width: width,
-                                  categoryId: folder.category,
-                                  folderId: folder.id,
-                                  folderRoute: route,
-                                  index: i,
+                            if (apps.isEmpty)
+                              Padding(
+                                padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      tr.emptyFolderTitle,
+                                      style: TextStyle(color: palette.text, fontSize: 16),
+                                    ),
+                                    SizedBox(height: 6),
+                                    Text(
+                                      tr.emptyFolderBody,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: palette.dim),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                        ],
+                            if (apps.isNotEmpty)
+                              ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: screen.height * 0.55),
+                                child: ItemGrid(
+                                  columns: 4,
+                                  fill: false,
+                                  padding: const EdgeInsets.all(4),
+                                  count: apps.length,
+                                  keys: [for (final a in apps) a.component],
+                                  tileBuilder: (context, i, width) => ItemTile(
+                                    store: store,
+                                    item: AppItem(apps[i]),
+                                    width: width,
+                                    categoryId: folder.category,
+                                    folderId: folder.id,
+                                    folderRoute: route,
+                                    index: i,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

@@ -66,15 +66,21 @@ abstract final class IconMotion {
 
   static Timer? _making;
   static String? _over;
+  static int? _overAt;
 
-  /// The icon in hand ([key]) has come over the icon [over], at [index] of [grid]: held there
-  /// for [holdToMakeRoom], the others make room for it there.
+  /// The icon in hand ([key]) is over the icon [over], at [index] of [grid]: held there for
+  /// [holdToMakeRoom], the others make room for it there. Told again as the finger moves on
+  /// it, which goes on with the same wait; but the icon may have slid to another place since
+  /// the finger came over it (making room), which starts another.
   static void cameOver(String key, String grid, String over, int index) {
+    if (_over == over && _overAt == index) return;
     _making?.cancel();
     _over = over;
+    _overAt = index;
     _making = Timer(holdToMakeRoom, () {
       _making = null;
       _over = null;
+      _overAt = null;
       if (dragging.value == key) room.value = DropPreview(key, grid, index);
     });
   }
@@ -85,6 +91,7 @@ abstract final class IconMotion {
     _making?.cancel();
     _making = null;
     _over = null;
+    _overAt = null;
   }
 
   /// The others go back to their places, and an icon held over another no longer makes room.
@@ -92,6 +99,7 @@ abstract final class IconMotion {
     _making?.cancel();
     _making = null;
     _over = null;
+    _overAt = null;
     room.value = null;
   }
 

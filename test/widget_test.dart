@@ -1581,6 +1581,161 @@ void main() {
     });
   });
 
+  group('the icons make room for one held over them', () {
+    List<String> phone(DrawerStore store) => [for (final i in store.items('phone')) i.label];
+
+    /// The drawer with four apps in Communication, Chat 0 to Chat 3, in [sort].
+    Future<(DrawerStore, List<Offset>)> chats(WidgetTester tester, {SortMode sort = SortMode.custom}) async {
+      final store = DrawerStore()..sort = sort;
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      store.setApps([
+        for (var i = 0; i < 4; i++)
+          AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+      ]);
+      await tester.pumpAndSettle();
+      return (store, [for (var i = 0; i < 4; i++) tester.getCenter(find.text('Chat $i'))]);
+    }
+
+    Future<TestGesture> pickUp(WidgetTester tester, String label) async {
+      final finger = await tester.startGesture(tester.getCenter(find.text(label)));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      await finger.moveBy(const Offset(0, -30));
+      await tester.pumpAndSettle();
+      return finger;
+    }
+
+    /// Holds the finger over [at] until the others have made room.
+    Future<void> holdOver(WidgetTester tester, TestGesture finger, Offset at) async {
+      await finger.moveTo(at);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    void inPlaces(WidgetTester tester, List<Offset> cells, List<String> labels) {
+      for (final (i, label) in labels.indexed) {
+        expect(tester.getCenter(find.text(label)), cells[i], reason: '$label in place $i');
+      }
+    }
+
+    testWidgets('before it is let go of, which puts it there', (tester) async {
+      final (store, cells) = await chats(tester);
+      final finger = await pickUp(tester, 'Chat 0');
+      await finger.moveTo(cells[2]);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(IconMotion.room.value, isNull); // passing over: not yet
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(IconMotion.room.value, const DropPreview('com.whatsapp0/.Main', 'category:phone', 2));
+      inPlaces(tester, cells, ['Chat 1', 'Chat 2', 'Chat 0', 'Chat 3']);
+      expect(phone(store), ['Chat 0', 'Chat 1', 'Chat 2', 'Chat 3']); // nothing moved yet
+      await finger.up();
+      await tester.pump();
+      expect(phone(store), ['Chat 1', 'Chat 2', 'Chat 0', 'Chat 3']);
+      expect(IconMotion.room.value, isNull);
+      inPlaces(tester, cells, ['Chat 1', 'Chat 2', 'Chat 0', 'Chat 3']); // where they were, no slide
+      await tester.pumpAndSettle();
+      inPlaces(tester, cells, ['Chat 1', 'Chat 2', 'Chat 0', 'Chat 3']);
+    });
+
+    testWidgets('follows the finger, and goes over the bar', (tester) async {
+      final (store, cells) = await chats(tester);
+      final finger = await pickUp(tester, 'Chat 0');
+      await holdOver(tester, finger, cells[2]);
+      inPlaces(tester, cells, ['Chat 1', 'Chat 2', 'Chat 0', 'Chat 3']);
+      await holdOver(tester, finger, cells[3]);
+      inPlaces(tester, cells, ['Chat 1', 'Chat 2', 'Chat 3', 'Chat 0']);
+      await holdOver(tester, finger, cells[0]);
+      inPlaces(tester, cells, ['Chat 0', 'Chat 1', 'Chat 2', 'Chat 3']);
+      await holdOver(tester, finger, cells[1]);
+      inPlaces(tester, cells, ['Chat 1', 'Chat 0', 'Chat 2', 'Chat 3']);
+      // Over the bar, the gap closes (without the category opening yet).
+      await finger.moveTo(tester.getCenter(slots.at(1)));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(IconMotion.room.value, isNull);
+      await finger.moveTo(const Offset(400, 120));
+      await tester.pumpAndSettle();
+      inPlaces(tester, cells, ['Chat 0', 'Chat 1', 'Chat 2', 'Chat 3']);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(phone(store), ['Chat 0', 'Chat 1', 'Chat 2', 'Chat 3']);
+    });
+
+    testWidgets('only in custom order', (tester) async {
+      final (store, cells) = await chats(tester, sort: SortMode.name);
+      final finger = await pickUp(tester, 'Chat 0');
+      await holdOver(tester, finger, cells[2]);
+      expect(IconMotion.room.value, isNull);
+      inPlaces(tester, cells, ['Chat 0', 'Chat 1', 'Chat 2', 'Chat 3']);
+      await finger.moveTo(const Offset(400, 120));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.sort, SortMode.name);
+    });
+
+    testWidgets('in an open folder', (tester) async {
+      final (store, _) = await chats(tester);
+      final folder = store.createFolder(
+        'phone',
+        name: 'Chats',
+        apps: ['com.whatsapp0/.Main', 'com.whatsapp1/.Main', 'com.whatsapp2/.Main'],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chats'));
+      await tester.pumpAndSettle();
+      List<String> inFolder() => [for (final a in store.folderApps(folder)) a.label];
+      final cells = [for (var i = 0; i < 3; i++) tester.getCenter(find.text('Chat $i'))];
+      final finger = await pickUp(tester, 'Chat 0');
+      await holdOver(tester, finger, cells[2]);
+      expect(IconMotion.room.value?.grid, 'folder:${folder.id}');
+      inPlaces(tester, cells, ['Chat 1', 'Chat 2', 'Chat 0']);
+      expect(inFolder(), ['Chat 0', 'Chat 1', 'Chat 2']);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(inFolder(), ['Chat 1', 'Chat 2', 'Chat 0']);
+      expect(find.byType(FolderView), findsOneWidget); // still open
+    });
+
+    testWidgets('of another category, whose page it opened', (tester) async {
+      final store = DrawerStore()..sort = SortMode.custom;
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final finger = await pickUp(tester, 'WhatsApp');
+      await finger.moveTo(tester.getCenter(slots.at(1))); // Internet
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      final chrome = tester.getCenter(find.text('Chrome')), firefox = tester.getCenter(find.text('Firefox'));
+      await holdOver(tester, finger, firefox);
+      expect(tester.getCenter(find.text('WhatsApp')), firefox); // in Firefox's place, faint
+      expect(tester.getCenter(find.text('Chrome')), chrome);
+      expect(tester.getCenter(find.text('Firefox')).dx, greaterThan(firefox.dx)); // moved over
+      expect(store.categoryOf('com.whatsapp/.Main'), 'phone');
+      await finger.moveTo(const Offset(400, 120));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect([for (final i in store.items('internet')) i.label], ['Chrome', 'WhatsApp', 'Firefox']);
+    });
+
+    testWidgets('at once when Android is asked for no animations', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final (store, cells) = await chats(tester);
+      final finger = await pickUp(tester, 'Chat 0');
+      await finger.moveTo(cells[2]);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      inPlaces(tester, cells, ['Chat 1', 'Chat 2', 'Chat 0', 'Chat 3']);
+      await finger.up();
+      await tester.pump();
+      expect(phone(store), ['Chat 1', 'Chat 2', 'Chat 0', 'Chat 3']);
+    });
+  });
+
   testWidgets('a category sorted by colour is in order at once, and stays so as icons load', (tester) async {
     // Kept from last time; the icons report the same colours when they load.
     iconColors['com.android.chrome/.Main'] = 0xFF2060FF; // blue
@@ -1805,6 +1960,30 @@ void main() {
       expect(store.categoryOf(whatsapp), 'phone');
       expect([for (final i in store.items('phone')) i.label], ['Chats', 'WhatsApp']);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('in custom order, the icons on the page make room for it', (tester) async {
+      final store = DrawerStore()..sort = SortMode.custom;
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      store.createFolder('internet', name: 'Browsers', apps: [chrome]);
+      await tester.tap(slots.at(1));
+      await tester.pumpAndSettle();
+      List<String> internet() => [for (final i in store.items('internet')) i.label];
+      expect(internet(), ['Browsers', 'Firefox']);
+
+      final finger = await carryOut(tester, 'Browsers', 'Chrome');
+      final firefox = tester.getCenter(find.text('Firefox'));
+      await finger.moveTo(firefox);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(IconMotion.room.value?.grid, 'category:internet');
+      expect(tester.getCenter(find.text('Firefox')).dx, greaterThan(firefox.dx)); // moved over
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.folderOf(chrome), isNull);
+      expect(internet(), ['Browsers', 'Chrome', 'Firefox']);
+      expect(find.byType(FolderView), findsNothing);
     });
 
     testWidgets('held over another category in the bar, goes there when dropped on its page', (tester) async {

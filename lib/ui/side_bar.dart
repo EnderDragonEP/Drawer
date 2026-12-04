@@ -1183,6 +1183,8 @@ class _CategorySlotState extends State<CategorySlot> {
     final c = widget.category;
     return DragTarget<DragPayload>(
       onWillAcceptWithDetails: (d) {
+        // Over the bar, the others go back to their places.
+        IconMotion.closeRoom();
         // Also over the icon's own category, which it may be carried back to, and which then
         // opens again, though the icon is not dropped there.
         _hold?.cancel();

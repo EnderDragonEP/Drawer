@@ -555,6 +555,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   void _setCurrent(String id) {
     if (_current == id) return;
+    // The room made for an icon in hand was on the page that is left.
+    IconMotion.closeRoom();
     _current = id;
     store.setLastCategory(id);
   }
@@ -678,22 +680,35 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     );
   }
 
-  /// Takes an icon from elsewhere dropped where nothing else on [page] takes it: an app
-  /// dragged out of an open folder (which has closed for it: `FolderRoute`), or an icon from
-  /// another category, held over this one in the bar to open it ([CategorySlot]). It goes to
-  /// the category on screen; out of a folder of that category, next to the folder. What is
-  /// held over the page does not build it again: it is the same [page] each time.
+  /// Takes an icon dropped where nothing else on [page] takes it, when the others have made
+  /// room for it: it goes there. Else an icon from elsewhere: an app dragged out of an open
+  /// folder (which has closed for it: `FolderRoute`), or an icon from another category, held
+  /// over this one in the bar to open it ([CategorySlot]). It goes to the category on screen;
+  /// out of a folder of that category, next to the folder. What is held over the page does
+  /// not build it again: it is the same [page] each time.
   Widget _dropFromElsewhere(Widget page) => DragTarget<DragPayload>(
     onWillAcceptWithDetails: (d) =>
-        _current != null && (d.data.folderId != null || store.categoryOfKey(d.data.key) != _current),
+        _current != null &&
+        (_gapFor(d.data) != null || d.data.folderId != null || store.categoryOfKey(d.data.key) != _current),
     onAcceptWithDetails: (d) {
       final here = _current!;
-      store.categoryOfKey(d.data.key) == here
-          ? store.removeFromFolder(d.data.key)
-          : store.moveToCategory(d.data.key, here);
+      final gap = _gapFor(d.data);
+      if (gap != null) {
+        store.placeAt(here, d.data.key, gap);
+      } else if (store.categoryOfKey(d.data.key) == here) {
+        store.removeFromFolder(d.data.key);
+      } else {
+        store.moveToCategory(d.data.key, here);
+      }
     },
     builder: (_, _, _) => page,
   );
+
+  /// Where the others made room for the icon in hand ([p]) on the page on screen, if they did.
+  int? _gapFor(DragPayload p) {
+    final room = IconMotion.room.value;
+    return room != null && room.key == p.key && room.grid == 'category:$_current' ? room.index : null;
+  }
 
   /// [context] is under the [WallpaperTone], for the text colours.
   Widget _scaffold(BuildContext context) {
@@ -1308,7 +1323,16 @@ class _CategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = store.items(categoryId);
+    return ValueListenableBuilder(
+      valueListenable: IconMotion.room,
+      builder: (context, _, _) => _block(
+        // With the icon in hand where the others made room for it, if they did here.
+        IconMotion.arranged(store.items(categoryId), 'category:$categoryId', (i) => i.key, store.itemOf),
+      ),
+    );
+  }
+
+  Widget _block(List<DrawerItem> items) {
     return _Block(
       store: store,
       title: title,
