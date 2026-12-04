@@ -276,11 +276,12 @@ class ItemTile extends StatelessWidget {
     } else if (it is FolderItem && !p.isFolder) {
       // Back on its own folder, an app stays in it.
       if (it.folder.id != from) store.addToFolder(it.folder.id, p.key);
-    } else if (from != null && category != null) {
-      // Out of its folder, onto an app: in custom order it takes the app's place, else the
-      // sorting puts it where it goes. Not asking to switch to custom order, as on the page:
-      // most of what is behind a folder is apps, so the question would come with nearly every
-      // app dragged out of one.
+    } else if (category != null && (from != null || store.categoryOfKey(p.key) != category)) {
+      // From elsewhere: out of a folder, or from another category (held over this one in the
+      // bar to open it). It comes to this category; in custom order it takes this icon's
+      // place, else the sorting puts it where it goes. Without asking first to switch to
+      // custom order, as a move within the category does: most of the page is icons, so the
+      // question would come with nearly every icon brought to it.
       store.categoryOfKey(p.key) == category
           ? store.removeFromFolder(p.key)
           : store.moveToCategory(p.key, category);

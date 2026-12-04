@@ -649,7 +649,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           // the icons pass under, and each grid, which is cut off where it scrolls, are groups
           // of their own for that ([overBottom], [atSide], [ItemGrid]). The group is inside
           // the fade above, which would keep glass under it out of a group around both.
-          child: _dropOutOfFolder(
+          child: _dropFromElsewhere(
             SnapshotWidget(
               controller: _frozen,
               mode: SnapshotMode.permissive,
@@ -673,12 +673,20 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     );
   }
 
-  /// Takes an app dragged out of an open folder (which has closed for it: `FolderRoute`)
-  /// and dropped where nothing else on [page] takes it: it leaves the folder, and goes next to
-  /// it. What is held over the page does not build it again: it is the same [page] each time.
-  Widget _dropOutOfFolder(Widget page) => DragTarget<DragPayload>(
-    onWillAcceptWithDetails: (d) => d.data.folderId != null,
-    onAcceptWithDetails: (d) => store.removeFromFolder(d.data.key),
+  /// Takes an icon from elsewhere dropped where nothing else on [page] takes it: an app
+  /// dragged out of an open folder (which has closed for it: `FolderRoute`), or an icon from
+  /// another category, held over this one in the bar to open it ([CategorySlot]). It goes to
+  /// the category on screen; out of a folder of that category, next to the folder. What is
+  /// held over the page does not build it again: it is the same [page] each time.
+  Widget _dropFromElsewhere(Widget page) => DragTarget<DragPayload>(
+    onWillAcceptWithDetails: (d) =>
+        _current != null && (d.data.folderId != null || store.categoryOfKey(d.data.key) != _current),
+    onAcceptWithDetails: (d) {
+      final here = _current!;
+      store.categoryOfKey(d.data.key) == here
+          ? store.removeFromFolder(d.data.key)
+          : store.moveToCategory(d.data.key, here);
+    },
     builder: (_, _, _) => page,
   );
 
@@ -1519,9 +1527,10 @@ class _BelowTitle extends CustomClipper<Rect> {
 /// narrower and what is in them smaller. (At a side of the screen the bar is the app's own:
 /// [SideBar].)
 ///
-/// Tap a category to open it, long press it to edit it, drop an icon on it to move it there.
-/// The bar knows taps and drags only, so the last two are the app's, on a slot laid over each
-/// category ([CategorySlot]) that lets every other touch through to the bar.
+/// Tap a category to open it, long press it to edit it, drop an icon on it to move it there,
+/// or hold an icon over it to open it. The bar knows taps and drags only, so the last three
+/// are the app's, on a slot laid over each category ([CategorySlot]) that lets every other
+/// touch through to the bar.
 ///
 /// Dragged along the bar, the lens opens each category it comes over, at once, as the side
 /// bar's does. The package's bar tells only where a drag ends, so the app follows the finger
@@ -1670,7 +1679,12 @@ class _CategoryBarState extends State<_CategoryBar> {
                   children: [
                     for (final c in categories)
                       Expanded(
-                        child: CategorySlot(store: store, category: c),
+                        child: CategorySlot(
+                          store: store,
+                          category: c,
+                          open: c.id == current,
+                          onOpen: () => onOpen(c.id),
+                        ),
                       ),
                   ],
                 ),

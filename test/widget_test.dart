@@ -1060,6 +1060,155 @@ void main() {
     expect(find.text('Move to category'), findsOneWidget); // lifted without moving: it stays
   });
 
+  group('an icon held over a category in the bar', () {
+    const whatsapp = 'com.whatsapp/.Main';
+    const empty = Offset(400, 120); // on the page, away from its icons
+    int open(WidgetTester tester) => tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex;
+
+    /// Picks [app] up and starts dragging it, the finger still down.
+    Future<TestGesture> carry(WidgetTester tester, String app) async {
+      final finger = await tester.startGesture(tester.getCenter(find.text(app)));
+      await tester.pump(const Duration(milliseconds: 600)); // a long press: the menu, held
+      await tester.pumpAndSettle();
+      await finger.moveBy(const Offset(0, -60)); // dragging: the menu closes
+      await tester.pumpAndSettle();
+      return finger;
+    }
+
+    /// Carries [app] over the category [slot] in the bar, and holds it there until it opens.
+    Future<TestGesture> bringTo(WidgetTester tester, String app, int slot) async {
+      final finger = await carry(tester, app);
+      await finger.moveTo(tester.getCenter(slots.at(slot)));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      return finger;
+    }
+
+    testWidgets('opens it after a moment, to be dropped on its page', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+
+      final finger = await carry(tester, 'WhatsApp');
+      await finger.moveTo(tester.getCenter(slots.at(1))); // Internet
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(open(tester), 0); // not yet
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(open(tester), 1);
+      expect(find.text('Chrome'), findsOneWidget);
+      expect(store.categoryOf(whatsapp), 'phone'); // still in hand
+      await finger.moveTo(empty);
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.categoryOf(whatsapp), 'internet');
+      expect(open(tester), 1);
+      expect(find.text('WhatsApp'), findsOneWidget);
+    });
+
+    testWidgets('dropped on it at once, moves there and leaves the page as it is', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+
+      final finger = await carry(tester, 'WhatsApp');
+      await finger.moveTo(tester.getCenter(slots.at(1)));
+      await tester.pump(const Duration(milliseconds: 200));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.categoryOf(whatsapp), 'internet');
+      expect(open(tester), 0);
+      await tester.pump(const Duration(seconds: 1)); // nothing is left to go off
+      await tester.pumpAndSettle();
+      expect(open(tester), 0);
+    });
+
+    testWidgets("then onto an icon, takes its place in custom order, and doesn't ask to switch to it", (
+      tester,
+    ) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      List<String> internet() => [for (final i in store.items('internet')) i.label];
+
+      expect(store.sort, SortMode.name);
+      var finger = await bringTo(tester, 'WhatsApp', 1);
+      await finger.moveTo(tester.getCenter(find.text('Firefox')));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(GlassDialog), findsNothing);
+      expect(store.sort, SortMode.name);
+      expect(internet(), ['Chrome', 'Firefox', 'WhatsApp']); // by name
+
+      store.moveToCategory(whatsapp, 'phone');
+      store.useCustomOrder();
+      await tester.tap(slots.at(0));
+      await tester.pumpAndSettle();
+      finger = await bringTo(tester, 'WhatsApp', 1);
+      await finger.moveTo(tester.getCenter(find.text('Firefox')));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(internet(), ['Chrome', 'WhatsApp', 'Firefox']); // in Firefox's place
+    });
+
+    testWidgets('then onto a folder, goes into it', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final folder = store.createFolder('internet', name: 'Browsers', apps: ['com.android.chrome/.Main']);
+      await tester.pumpAndSettle();
+
+      final finger = await bringTo(tester, 'WhatsApp', 1);
+      await finger.moveTo(tester.getCenter(find.text('Browsers')));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.folderOf(whatsapp), folder);
+      expect(store.categoryOf(whatsapp), 'internet');
+    });
+
+    testWidgets('carried back over its own category, opens that again, and changes nothing there', (
+      tester,
+    ) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+
+      final finger = await bringTo(tester, 'WhatsApp', 1);
+      expect(open(tester), 1);
+      await finger.moveTo(tester.getCenter(slots.at(0)));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(open(tester), 0);
+      await finger.moveTo(empty);
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.categoryOf(whatsapp), 'phone');
+      expect(store.sort, SortMode.name);
+      expect(find.byType(GlassDialog), findsNothing);
+    });
+
+    testWidgets('opens it with the bar at a side too', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      store.setBarPosition(BarPosition.right);
+      await tester.pumpAndSettle();
+
+      final finger = await bringTo(tester, 'WhatsApp', 1);
+      expect(find.text('Chrome'), findsOneWidget);
+      await finger.moveTo(empty);
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.categoryOf(whatsapp), 'internet');
+    });
+  });
+
   testWidgets('Settings in the menu holds the layout options', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
@@ -1440,6 +1589,27 @@ void main() {
       expect(store.categoryOf(whatsapp), 'phone');
       expect([for (final i in store.items('phone')) i.label], ['Chats', 'WhatsApp']);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('held over another category in the bar, goes there when dropped on its page', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      store.createFolder('phone', name: 'Chats', apps: [whatsapp]);
+      await tester.pumpAndSettle();
+
+      final finger = await carryOut(tester, 'Chats', 'WhatsApp');
+      await finger.moveTo(tester.getCenter(slots.at(1))); // Internet
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text('Chrome'), findsOneWidget);
+      await finger.moveTo(const Offset(400, 120));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsNothing);
+      expect(store.folderOf(whatsapp), isNull);
+      expect(store.categoryOf(whatsapp), 'internet');
     });
 
     testWidgets('moves to a category in the bar', (tester) async {

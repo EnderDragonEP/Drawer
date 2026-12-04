@@ -27,8 +27,8 @@ import 'tiles.dart';
 /// off as a lens of clear glass, which goes under the finger and follows it along the bar.
 /// Dragged along the bar, the lens opens each category it comes over, at once; a finger that
 /// only comes down and lets go (a tap) opens the category it is on as it lets go. A finger
-/// held still opens that category's menu, and an icon dropped on a category moves there
-/// ([CategorySlot]).
+/// held still opens that category's menu. An icon dropped on a category moves there, and one
+/// held over it a moment opens it ([CategorySlot]).
 ///
 /// The bar moves as the package's tab bar does, which is the bar along the bottom: it swells
 /// a little under a finger and springs back when let go of, leans after a finger that drags
@@ -658,7 +658,13 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
                     selected: c.id == widget.current && widget.letter == null,
                     label: c.name,
                     onTap: () => widget.onOpen(c.id),
-                    child: CategorySlot(store: store, category: c, menu: false),
+                    child: CategorySlot(
+                      store: store,
+                      category: c,
+                      open: c.id == widget.current,
+                      onOpen: () => widget.onOpen(c.id),
+                      menu: false,
+                    ),
                   ),
                 ),
             ],
@@ -1116,25 +1122,81 @@ class TabFace extends StatelessWidget {
 }
 
 /// Over a category in the bar: takes an icon dropped on it (lighting up while one is held
-/// over it), one dragged out of a folder too, and, with [menu], a long press, which opens the category's menu (the side bar
-/// tells a finger held still by itself). It draws nothing else and does not stop touches:
-/// taps and drags reach the bar under it.
-class CategorySlot extends StatelessWidget {
-  const CategorySlot({super.key, required this.store, required this.category, this.menu = true});
+/// over it), one dragged out of a folder too. An icon held over it for [holdToOpen] opens
+/// the category ([onOpen]), to be dropped where it goes on the category's page. With [menu],
+/// it takes a long press too, which opens the category's menu (the side bar tells a finger
+/// held still by itself). It draws nothing else and does not stop touches: taps and drags
+/// reach the bar under it.
+class CategorySlot extends StatefulWidget {
+  const CategorySlot({
+    super.key,
+    required this.store,
+    required this.category,
+    required this.open,
+    required this.onOpen,
+    this.menu = true,
+  });
   final DrawerStore store;
   final Category category;
+
+  /// Whether its category is the one on screen.
+  final bool open;
+
+  /// Opens its category.
+  final VoidCallback onOpen;
   final bool menu;
+
+  /// How long an icon is held over a category before the category opens: long enough that
+  /// passing over the bar, or dropping the icon straight on it, does not.
+  static const holdToOpen = Duration(milliseconds: 500);
+
+  @override
+  State<CategorySlot> createState() => _CategorySlotState();
+}
+
+class _CategorySlotState extends State<CategorySlot> {
+  /// Runs while an icon is held over the slot, to open its category.
+  Timer? _hold;
+
+  void _held() {
+    _hold = null;
+    if (widget.open) return;
+    HapticFeedback.selectionClick();
+    widget.onOpen();
+  }
+
+  void _letGo() {
+    _hold?.cancel();
+    _hold = null;
+  }
+
+  @override
+  void dispose() {
+    _letGo();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = category;
+    final store = widget.store;
+    final c = widget.category;
     return DragTarget<DragPayload>(
-      // An app dragged out of a folder may come back to the folder's own category: it then
-      // only leaves the folder.
-      onWillAcceptWithDetails: (d) => d.data.folderId != null || store.categoryOfKey(d.data.key) != c.id,
-      onAcceptWithDetails: (d) => store.categoryOfKey(d.data.key) == c.id
-          ? store.removeFromFolder(d.data.key)
-          : store.moveToCategory(d.data.key, c.id),
+      onWillAcceptWithDetails: (d) {
+        // Also over the icon's own category, which it may be carried back to, and which then
+        // opens again, though the icon is not dropped there.
+        _hold?.cancel();
+        _hold = Timer(CategorySlot.holdToOpen, _held);
+        // An app dragged out of a folder may come back to the folder's own category: it then
+        // only leaves the folder.
+        return d.data.folderId != null || store.categoryOfKey(d.data.key) != c.id;
+      },
+      onLeave: (_) => _letGo(),
+      onAcceptWithDetails: (d) {
+        _letGo();
+        store.categoryOfKey(d.data.key) == c.id
+            ? store.removeFromFolder(d.data.key)
+            : store.moveToCategory(d.data.key, c.id);
+      },
       builder: (context, candidates, _) {
         final light = IgnorePointer(
           child: AnimatedContainer(
@@ -1148,7 +1210,7 @@ class CategorySlot extends StatelessWidget {
             ),
           ),
         );
-        if (!menu) return light;
+        if (!widget.menu) return light;
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           // The bar says what each category is; the same menu is in Edit categories.
