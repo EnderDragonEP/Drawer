@@ -2,298 +2,260 @@
 """Draws the banner at the top of the README, .asset/banner.webp.
 
     python3 tool/make_banner.py                  # from the project folder
-    python3 tool/make_banner.py --html page/     # also keep the page it is drawn from
+    python3 tool/make_banner.py --serial emulator-5554
 
-The banner is a web page: Drawer's icon, name and what it is, beside a slice of its App
-page (a category's title bar, a grid of icons and the glass category bar with its lens
-lifted) over an abstract wallpaper. Chrome or Edge, headless, takes a picture of it. The
-fonts are the ones the app uses: Roboto and Material Icons from the Flutter SDK, and
-Cupertino Icons from the pub cache. The icon is drawn by make_icon.py.
+The banner is a page of the app's own widgets, tool/banner.dart: Drawer's name and what it
+is, beside a slice of its App page (a category's title bar, a grid of icons and the glass
+category bar with its lens lifted) over an abstract wallpaper. Its glass is the real one,
+liquid_glass_widgets', which is a shader that runs on a device's GPU. So this script builds
+that page as an app, runs it on an Android emulator or phone, and takes a picture of the
+screen. It then draws Drawer's icon (make_icon.py's) beside the name and rounds the corners.
+What the banner says and shows is at the top of tool/banner.dart.
 
-Needs Pillow, Flutter (with `flutter pub get` run) and Chrome, Chromium or Edge; set
-BROWSER to the browser's path if it is somewhere else.
+On the device, the page is an app of its own (dev.ender.drawer.banner), beside Drawer, and
+is removed again. While the script runs, the display is set to 1.5 pixels a dp and turned
+on its side, which is put back afterwards; a launcher may rearrange its home screen for
+that, so an emulator is the device to use. A phone is used only when --serial names it.
+
+Needs Pillow, Flutter (with `flutter pub get` run), adb, and a running emulator or a
+connected phone whose screen is at least 1920 x 720 pixels.
 """
 
 import argparse
+import io
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from make_icon import TILES, composite, masked  # noqa: E402
+from make_icon import composite, masked  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / ".asset/banner.webp"
 
-# The page's size in CSS pixels. It is drawn at twice that and saved at 1.5 times (1920 x
-# 720): sharp on a phone's or a laptop's screen. A PNG of it is over a megabyte, so it is
-# saved as WebP, which keeps the gradients smooth in a tenth of that.
+# The page's size in dp (tool/banner.dart), and the pixels a dp it is drawn and saved at:
+# 1920 x 720, sharp on a phone's or a laptop's screen. A PNG of it is over a megabyte, so
+# it is saved as WebP, which keeps the gradients smooth in a tenth of that.
 WIDTH, HEIGHT = 1280, 480
-SCALE = 2
-SAVED = 1.5
+SCALE = 1.5
+DENSITY = round(160 * SCALE)  # Android's name for 1.5 pixels a dp
 
-# Material Icons and Cupertino Icons code points, as Flutter's Icons and CupertinoIcons
-# have them.
-MATERIAL = {
-    "phone": 0xE4A2,
-    "public": 0xE4F0,
-    "play_circle_outline": 0xE4CE,
-    "build_outlined": 0xEF06,
-    "settings_outlined": 0xF36E,
-    "podcasts": 0xE4D7,
-    "photo_camera": 0xE4B6,
-    "landscape": 0xE365,
-    "music_note": 0xE415,
-    "movie": 0xE40D,
-    "graphic_eq": 0xE2E3,
-    "menu_book": 0xE3DD,
-    "headphones": 0xE2FF,
-    "category_outlined": 0xEF37,
-    "folder": 0xE2A3,
-    "lock_outline": 0xE3B1,
-}
-CUPERTINO = {"search": 0xF4A5, "ellipsis": 0xF46A, "chevron_down": 0xF5D5}
+# Where tool/banner.dart keeps room for Drawer's icon, and how round the banner's corners are.
+ICON = (76, 92, 108)  # left, top, size
+CORNER = 28
 
-# The open category's apps: a name, an icon and a colour each, the colours of Drawer's own
-# icon (the drawer, sorted by colour).
-APPS = [
-    ("Podcasts", "podcasts"),
-    ("Camera", "photo_camera"),
-    ("Gallery", "landscape"),
-    ("Music", "music_note"),
-    ("Videos", "movie"),
-    ("Recorder", "graphic_eq"),
-    ("Books", "menu_book"),
-    ("Radio", "headphones"),
-]
-APP_COLOURS = [TILES[i] for i in (0, 1, 2, 3, 4, 5, 6, 7)]
+# The page as an app: Drawer's id with a suffix (android/app/build.gradle.kts).
+SUFFIX = ".banner"
+APP = "dev.ender.drawer" + SUFFIX
+ACTIVITY = APP + "/dev.ender.drawer.MainActivity"
+# Around the page on the screen (tool/banner.dart): its edges are found by it.
+SURROUND = (255, 0, 255)
 
-BAR = ["phone", "public", "play_circle_outline", "build_outlined", "settings_outlined"]
-OPEN = 2  # Media
-
-CHIPS = [
-    ("category_outlined", "Auto sorting"),
-    ("folder", "Folders"),
-    ("lock_outline", "No internet access"),
-]
+PLATFORMS = {"x86_64": "android-x64", "arm64-v8a": "android-arm64", "armeabi-v7a": "android-arm"}
 
 
-def m(name):
-    return f'<i class="m">&#x{MATERIAL[name]:x};</i>'
+def tool(name, *places):
+    """The path of a command line tool: on the PATH, or in one of [places]."""
+    found = shutil.which(name)
+    if found:
+        return found
+    for place in places:
+        for file in (Path(place) / name, Path(place) / (name + ".exe")):
+            if file.is_file():
+                return str(file)
+    sys.exit(f"No {name} found: put it on the PATH.")
 
 
-def c(name):
-    return f'<i class="c">&#x{CUPERTINO[name]:x};</i>'
+def sdk_places():
+    homes = [os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT")]
+    if os.environ.get("LOCALAPPDATA"):
+        homes.append(Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk")
+    homes += [Path.home() / "Android/Sdk", Path.home() / "Library/Android/sdk"]
+    return [Path(home) / "platform-tools" for home in homes if home]
 
 
-def page():
-    apps = "\n".join(
-        f'<div class="app"><div class="disc" style="--a:{colour}">{m(icon)}</div><span>{label}</span></div>'
-        for (label, icon), colour in zip(APPS, APP_COLOURS)
-    )
-    bar = "\n".join(
-        f'<div class="slot{" open" if i == OPEN else ""}">{m(icon)}</div>' for i, icon in enumerate(BAR)
-    )
-    chips = "\n".join(f'<span class="chip glass">{m(icon)}{label}</span>' for icon, label in CHIPS)
-    return f"""<!doctype html>
-<html><head><meta charset="utf-8"><style>
-@font-face {{ font-family: Roboto; font-weight: 400; src: url(roboto-regular.ttf); }}
-@font-face {{ font-family: Roboto; font-weight: 500; src: url(roboto-medium.ttf); }}
-@font-face {{ font-family: Roboto; font-weight: 700; src: url(roboto-bold.ttf); }}
-@font-face {{ font-family: MaterialIcons; src: url(materialicons-regular.otf); }}
-@font-face {{ font-family: CupertinoIcons; src: url(CupertinoIcons.ttf); }}
-html, body {{ margin: 0; background: transparent; }}
-* {{ box-sizing: border-box; }}
-i {{ font-style: normal; line-height: 1; display: inline-block; }}
-.m {{ font-family: MaterialIcons; }}
-.c {{ font-family: CupertinoIcons; }}
-.banner {{
-  position: relative; width: {WIDTH}px; height: {HEIGHT}px; overflow: hidden;
-  border-radius: 28px; font-family: Roboto; color: white;
-  background:
-    radial-gradient(55% 75% at 6% 0%, #1f7a74 0%, transparent 70%),
-    radial-gradient(45% 70% at 52% 18%, #4b2b9c 0%, transparent 70%),
-    radial-gradient(50% 75% at 96% 105%, #c26a35 0%, transparent 70%),
-    radial-gradient(45% 60% at 26% 108%, #8f3a44 0%, transparent 70%),
-    linear-gradient(160deg, #10283a 0%, #24145a 50%, #3b1c4c 100%);
-}}
-/* Out-of-focus lights in the wallpaper, for the glass to blur and bend. */
-.orb {{ position: absolute; border-radius: 50%; filter: blur(10px); }}
-.glass {{
-  background: rgba(255, 255, 255, .11);
-  backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid rgba(255, 255, 255, .20);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 8px 24px rgba(0, 0, 0, .18);
-}}
+class Device:
+    def __init__(self, adb, serial):
+        self.adb, self.serial = adb, serial
 
-.left {{ position: absolute; left: 76px; top: 92px; width: 560px; }}
-.brand {{ display: flex; align-items: center; gap: 26px; }}
-.brand img {{ width: 108px; height: 108px; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .35)); }}
-.brand h1 {{ margin: 0; font-size: 100px; font-weight: 700; letter-spacing: -2px; line-height: 1;
-  text-shadow: 0 4px 24px rgba(0, 0, 0, .25); }}
-.tag {{ margin: 30px 0 0; font-size: 30px; font-weight: 500; line-height: 1.3; }}
-.sub {{ margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: rgba(255, 255, 255, .72); }}
-.chips {{ display: flex; gap: 12px; margin-top: 30px; }}
-.chip {{ display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px 0 14px;
-  border-radius: 21px; font-size: 17px; font-weight: 500; }}
-.chip .m {{ font-size: 21px; opacity: .9; }}
+    def run(self, *args, check=True, binary=False):
+        done = subprocess.run([self.adb, "-s", self.serial, *args], capture_output=True, check=False)
+        if check and done.returncode != 0:
+            sys.exit(f"adb {' '.join(args)} failed:\n{done.stderr.decode(errors='replace').strip()}")
+        return done.stdout if binary else done.stdout.decode(errors="replace").strip()
 
-.app-page {{ position: absolute; left: 704px; top: 58px; width: 508px; }}
-.title {{ display: flex; align-items: center; height: 60px; }}
-.title h2 {{ margin: 0; font-size: 44px; font-weight: 700; letter-spacing: -.5px; }}
-.title .chevron {{ font-size: 22px; margin: 8px 0 0 12px; opacity: .7; }}
-.title .buttons {{ margin-left: auto; display: flex; gap: 14px; }}
-.round {{ width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 26px; }}
-.grid {{ display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 14px; margin-top: 22px; }}
-.app {{ display: flex; flex-direction: column; align-items: center; gap: 9px; }}
-.disc {{ width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center;
-  background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--a), white 22%), var(--a) 55%, color-mix(in srgb, var(--a), black 18%));
-  box-shadow: 0 6px 16px rgba(0, 0, 0, .28), inset 0 1px 1px rgba(255, 255, 255, .45);
-  font-size: 34px; }}
-.app span {{ font-size: 16px; color: rgba(255, 255, 255, .95); text-shadow: 0 1px 6px rgba(0, 0, 0, .4); }}
-
-.bar {{ position: relative; margin-top: 26px; height: 64px; border-radius: 32px;
-  display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 14px; }}
-.slot {{ display: grid; place-items: center; font-size: 29px; color: rgba(255, 255, 255, .95); }}
-.slot.open {{ color: #5aa8ff; position: relative; z-index: 2; }}
-/* Under the lens: bigger, its edges split into colours. */
-.slot.open .m {{ transform: scale(1.4);
-  text-shadow: -1.5px 0 rgba(255, 90, 130, .6), 1.5px 0 rgba(90, 220, 255, .65), 0 0 14px rgba(90, 168, 255, .4); }}
-/* The pill, lifted off the bar as a lens over the open category. */
-.lens {{ position: absolute; z-index: 1; top: -11px; height: 86px; width: 128px; border-radius: 43px;
-  left: calc(14px + (100% - 28px) / 5 * {OPEN + 0.5} - 64px);
-  /* Clear, as the app's is: it bends what is under it rather than tinting it. */
-  background: rgba(255, 255, 255, .035);
-  backdrop-filter: blur(.6px) saturate(1.15) brightness(1.06);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .30), 0 2px 6px rgba(0, 0, 0, .16),
-    inset 0 1.5px .5px rgba(255, 255, 255, .75), inset 0 -1.5px 1px rgba(255, 255, 255, .35),
-    inset 0 0 10px rgba(255, 255, 255, .12); }}
-.lens::before {{
-  /* Its edge splits the light, as thick glass does. */
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2.5px;
-  background: conic-gradient(from 210deg, #ff7a7a, #ffd36b, #8dff9c, #6fe3ff, #8f86ff, #ff86e1, #ff7a7a);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude; opacity: .45; filter: blur(.7px); }}
-.lens::after {{
-  /* Light caught along its top. */
-  content: ""; position: absolute; left: 18%; right: 18%; top: 5px; height: 16px; border-radius: 8px;
-  background: linear-gradient(rgba(255, 255, 255, .35), rgba(255, 255, 255, 0)); filter: blur(2px); }}
-</style></head><body>
-<div class="banner">
-  <div class="orb" style="left:640px; top:-60px; width:230px; height:230px; background:#7a4fd6; opacity:.55"></div>
-  <div class="orb" style="left:930px; top:40px; width:170px; height:170px; background:#d0704f; opacity:.75"></div>
-  <div class="orb" style="left:690px; top:250px; width:150px; height:150px; background:#2f9e8c; opacity:.7"></div>
-  <div class="orb" style="left:1090px; top:330px; width:200px; height:200px; background:#e0913f; opacity:.5"></div>
-  <div class="orb" style="left:850px; top:360px; width:160px; height:160px; background:#9d4fd0; opacity:.6"></div>
-  <div class="orb" style="left:-80px; top:330px; width:260px; height:260px; background:#b4544a; opacity:.35"></div>
-
-  <div class="left">
-    <div class="brand"><img src="icon.png" alt=""><h1>Drawer</h1></div>
-    <p class="tag">Your apps, sorted for you,<br>in Liquid Glass.</p>
-    <p class="sub">An app drawer for Android that works with any launcher.</p>
-    <div class="chips">{chips}</div>
-  </div>
-
-  <div class="app-page">
-    <div class="title">
-      <h2>Media</h2><span class="chevron">{c("chevron_down")}</span>
-      <div class="buttons"><div class="round glass">{c("search")}</div><div class="round glass">{c("ellipsis")}</div></div>
-    </div>
-    <div class="grid">{apps}</div>
-    <div class="bar glass">{bar}<div class="lens"></div></div>
-  </div>
-</div>
-</body></html>
-"""
+    def shell(self, command, check=True):
+        return self.run("shell", command, check=check)
 
 
-def flutter_fonts():
+def device(adb, serial):
+    """The device to draw on: [serial], or the one emulator that is running."""
+    listed = subprocess.run([adb, "devices"], capture_output=True, text=True, check=True).stdout
+    ready = [line.split()[0] for line in listed.splitlines()[1:] if line.split()[1:2] == ["device"]]
+    if serial:
+        if serial not in ready:
+            sys.exit(f"{serial} is not connected (adb devices: {', '.join(ready) or 'none'}).")
+        return Device(adb, serial)
+    emulators = [s for s in ready if s.startswith("emulator-")]
+    if len(emulators) == 1:
+        return Device(adb, emulators[0])
+    if emulators:
+        sys.exit(f"Several emulators are running ({', '.join(emulators)}): name one with --serial.")
+    if ready:
+        sys.exit(
+            f"No emulator is running. To draw on a phone ({', '.join(ready)}), name it with --serial:"
+            " its display's density is changed while the script runs."
+        )
+    sys.exit("No device: start an Android emulator (or connect a phone and name it with --serial).")
+
+
+def build(target, platform):
+    """Builds tool/banner.dart as an app, and returns its APK, moved to [target]."""
     flutter = shutil.which("flutter")
     if not flutter:
-        sys.exit("Flutter is not on the PATH: its Roboto and Material Icons are needed.")
-    fonts = Path(flutter).resolve().parent.parent / "bin/cache/artifacts/material_fonts"
-    if not fonts.is_dir():
-        sys.exit(f"No {fonts}: run `flutter precache` first.")
-    return [fonts / n for n in ("roboto-regular.ttf", "roboto-medium.ttf", "roboto-bold.ttf", "materialicons-regular.otf")]
+        sys.exit("Flutter is not on the PATH.")
+    print("Building the page (tool/banner.dart)...", flush=True)
+    done = subprocess.run(
+        [flutter, "build", "apk", "--release", "-t", "tool/banner.dart", "--target-platform", platform]
+        + ["-P", f"idSuffix={SUFFIX}"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    built = ROOT / "build/app/outputs/flutter-apk/app-release.apk"
+    if done.returncode != 0 or not built.is_file():
+        sys.exit(f"The build failed:\n{done.stdout[-3000:]}\n{done.stderr[-3000:]}")
+    # Not left where Drawer's own APK is built: it is not Drawer.
+    built.with_name(built.name + ".sha1").unlink(missing_ok=True)
+    return Path(shutil.move(built, target))
 
 
-def cupertino_font():
-    lock = (ROOT / "pubspec.lock").read_text()
-    version = re.search(r"\n  cupertino_icons:\n(?:    .*\n)*?    version: \"([^\"]+)\"", lock).group(1)
-    caches = [os.environ.get("PUB_CACHE"), Path.home() / "AppData/Local/Pub/Cache", Path.home() / ".pub-cache"]
-    for cache in caches:
-        if cache:
-            font = Path(cache) / f"hosted/pub.dev/cupertino_icons-{version}/assets/CupertinoIcons.ttf"
-            if font.is_file():
-                return font
-    sys.exit(f"No cupertino_icons {version} in the pub cache: run `flutter pub get` first.")
+def screenshot(phone):
+    """The page on the device's screen, as a picture of the screen."""
+    width, height = (int(v) for v in phone.shell("wm size").splitlines()[-1].split()[-1].split("x"))
+    if max(width, height) < WIDTH * SCALE or min(width, height) < HEIGHT * SCALE:
+        sys.exit(f"The screen is {width} x {height}: too small for {WIDTH * SCALE:.0f} x {HEIGHT * SCALE:.0f}.")
+    phone.shell("input keyevent KEYCODE_WAKEUP")
+    # What to put back: a density that was set on the device already (or its own), and
+    # which way up the screen was.
+    set_before = [line.split()[-1] for line in phone.shell("wm density").splitlines() if "Override" in line]
+    turning = {name: phone.shell(f"settings get system {name}") for name in ("accelerometer_rotation", "user_rotation")}
+    phone.shell(f"wm density {DENSITY}")
+    # On its side, whichever way the device is held. (At this density Android takes a phone
+    # for a tablet, where an app's own wish to be on its side is not heard.)
+    phone.shell("settings put system accelerometer_rotation 0")
+    phone.shell("settings put system user_rotation 1")
+    time.sleep(2)
+    try:
+        phone.run("logcat", "-c", check=False)
+        phone.shell(f"am start -n {ACTIVITY}")
+        print("Drawing it...", flush=True)
+        # The page says when its glass has settled (tool/banner.dart).
+        until = time.monotonic() + 90
+        while "banner: ready" not in phone.run("logcat", "-d", "-s", "flutter:I", check=False):
+            if time.monotonic() > until:
+                sys.exit("The page did not come up on the device.")
+            time.sleep(1)
+        return Image.open(io.BytesIO(phone.run("exec-out", "screencap", "-p", binary=True))).convert("RGB")
+    finally:
+        phone.shell(f"am force-stop {APP}", check=False)
+        phone.shell(f"wm density {set_before[0] if set_before else 'reset'}", check=False)
+        for name, value in reversed(turning.items()):
+            if value.isdigit():
+                phone.shell(f"settings put system {name} {value}", check=False)
 
 
-def browser():
-    if os.environ.get("BROWSER"):
-        return os.environ["BROWSER"]
-    for name in ("google-chrome", "chromium", "chromium-browser", "chrome", "microsoft-edge", "msedge"):
-        if shutil.which(name):
-            return shutil.which(name)
-    for path in (
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ):
-        if Path(path).is_file():
-            return path
-    sys.exit("No Chrome, Chromium or Edge found: set BROWSER to one.")
+def page_of(screen):
+    """The page, cut out of the picture of the [screen]: all that is not the colour around it."""
+    def around(x, y):
+        return all(abs(a - b) <= 8 for a, b in zip(screen.getpixel((x, y)), SURROUND))
+
+    # From the middle of the screen, which is on the page, out to the colour around it.
+    cx, cy = screen.width // 2, screen.height // 2
+    if around(cx, cy):
+        sys.exit("The page is not in the middle of the screen.")
+    left, right, top, bottom = cx, cx, cy, cy
+    while left > 0 and not around(left - 1, cy):
+        left -= 1
+    while right < screen.width - 1 and not around(right + 1, cy):
+        right += 1
+    while top > 0 and not around(cx, top - 1):
+        top -= 1
+    while bottom < screen.height - 1 and not around(cx, bottom + 1):
+        bottom += 1
+    page = screen.crop((left, top, right + 1, bottom + 1))
+    size = (round(WIDTH * SCALE), round(HEIGHT * SCALE))
+    if page.size != size:
+        sys.exit(f"The page on the screen is {page.size}, not {size}.")
+    return page.convert("RGBA")
 
 
-def render(out, keep_html=None):
+def px(dp):
+    return round(dp * SCALE)
+
+
+def with_icon(page):
+    """Drawer's icon in the room kept for it, over its shadow."""
+    left, top, size = (px(v) for v in ICON)
+    icon = masked(composite(432 * 3), "rounded").resize((size, size), Image.LANCZOS)
+    # Its shadow: 10 dp below, soft, at 35%.
+    shadow = Image.new("RGBA", page.size, (0, 0, 0, 0))
+    shadow.paste((0, 0, 0, 255), (left, top + px(10)), icon.getchannel("A"))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(px(11)))
+    shadow.putalpha(shadow.getchannel("A").point(lambda a: round(a * 0.35)))
+    page = Image.alpha_composite(page, shadow)
+    page.alpha_composite(icon, (left, top))
+    return page
+
+
+def rounded(page):
+    """The page with round corners, see-through outside them."""
+    smooth = 4  # drawn this much larger, then scaled down, for smooth edges
+    mask = Image.new("L", (page.width * smooth, page.height * smooth), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, mask.width - 1, mask.height - 1), px(CORNER) * smooth, fill=255
+    )
+    page.putalpha(ImageChops.multiply(page.getchannel("A"), mask.resize(page.size, Image.LANCZOS)))
+    return page
+
+
+def render(out, serial=None, keep_shot=None):
+    adb = tool("adb", *sdk_places())
+    phone = device(adb, serial)
+    abi = phone.shell("getprop ro.product.cpu.abi")
+    if abi not in PLATFORMS:
+        sys.exit(f"{phone.serial} is a {abi} device, which Flutter does not build for.")
     with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        for font in [*flutter_fonts(), cupertino_font()]:
-            shutil.copy(font, tmp / font.name)
-        masked(composite(432 * 3), "rounded").resize((108 * SCALE, 108 * SCALE), Image.LANCZOS).save(tmp / "icon.png")
-        html = tmp / "banner.html"
-        html.write_text(page(), encoding="utf-8")
-        if keep_html:
-            shutil.copytree(tmp, Path(keep_html), dirs_exist_ok=True)
-        shot = tmp / "shot.png"
-        subprocess.run(
-            [
-                browser(),
-                "--headless=new",
-                "--hide-scrollbars",
-                "--default-background-color=00000000",
-                f"--window-size={WIDTH},{HEIGHT}",
-                f"--force-device-scale-factor={SCALE}",
-                "--virtual-time-budget=3000",
-                f"--user-data-dir={tmp / 'profile'}",
-                f"--screenshot={shot}",
-                html.as_uri(),
-            ],
-            check=True,
-            capture_output=True,
-        )
-        image = Image.open(shot).convert("RGBA")
-        if image.size != (WIDTH * SCALE, HEIGHT * SCALE):
-            sys.exit(f"The browser drew {image.size}, not {(WIDTH * SCALE, HEIGHT * SCALE)}.")
-        image = image.resize((round(WIDTH * SAVED), round(HEIGHT * SAVED)), Image.LANCZOS)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        if out.suffix.lower() == ".webp":
-            image.save(out, quality=92, method=6)
-        else:
-            image.save(out, optimize=True)
+        apk = build(Path(tmp) / "banner.apk", PLATFORMS[abi])
+        phone.run("install", "-r", str(apk))
+        try:
+            screen = screenshot(phone)
+        finally:
+            phone.run("uninstall", APP, check=False)
+    if keep_shot:
+        screen.save(keep_shot)
+    image = rounded(with_icon(page_of(screen)))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.suffix.lower() == ".webp":
+        image.save(out, quality=92, method=6)
+    else:
+        image.save(out, optimize=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=OUT, help=f"where to save it (default {OUT.relative_to(ROOT)})")
-    parser.add_argument("--html", help="also keep the page and its files in this folder")
+    parser.add_argument("--serial", help="the device to draw on, as `adb devices` lists it (default: the running emulator)")
+    parser.add_argument("--screen", type=Path, help="also keep the picture of the whole screen here (a PNG)")
     args = parser.parse_args()
-    render(args.out, args.html)
+    render(args.out, args.serial, args.screen)
     print(f"Wrote {args.out} ({args.out.stat().st_size // 1024} KB)")

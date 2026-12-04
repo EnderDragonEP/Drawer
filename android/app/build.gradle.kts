@@ -37,6 +37,9 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // tool/make_banner.py builds the README's banner (tool/banner.dart) as an app of its
+        // own, with an id of its own, so that it can be put on a device beside Drawer.
+        (project.findProperty("idSuffix") as String?)?.let { applicationIdSuffix = it }
     }
 
     signingConfigs {

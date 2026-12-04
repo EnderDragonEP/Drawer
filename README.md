@@ -21,7 +21,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 
 | 🫧 The lens, dragged along the bar | 📁 A folder | 🔤 The index strip, pulled out of the side bar |
 | --- | --- | --- |
-| <img src=".asset/screenshot-lens.png" alt="A finger drags the bar's lens from Media to Utilities. The lifted lens bends the icons under it, with rainbow edges, and Utilities is already open" width="260"> | <img src=".asset/screenshot-folder.png" alt="The Google folder open over its icon in Utilities: a glass panel with Calendar, Drive, Files and Maps" width="260"> | <img src=".asset/screenshot-index.png" alt="With the bar at the left, the strip of letters pulled out beside it, held on C, and every app starting with C below" width="260"> |
+| <img src=".asset/screenshot-lens.png" alt="A finger drags the bar's lens from Media to Utilities. The lifted lens bends the icons under it, with rainbow edges, and Utilities is already open" width="260"> | <img src=".asset/screenshot-folder.png" alt="The Google folder open over its icon in Utilities: a glass panel with Calendar, Drive, Files and Maps" width="260"> | <img src=".asset/screenshot-index.png" alt="With the bar at the right, the strip of letters pulled out beside it, held on C, and every app starting with C below" width="260"> |
 
 | 📋 An app's popup | ⋯ The ⋯ menu | 🎨 Appearance |
 | --- | --- | --- |
@@ -268,7 +268,7 @@ On the phone itself, in [Termux](https://termux.dev):
 
 The launcher icon is drawn by `python3 tool/make_icon.py` (with Pillow), which writes it into `android/app/src/main/res`. It's a 3×3 grid of rounded app tiles in rainbow order (the drawer, sorted by color) on a dark indigo gradient. It's an adaptive icon, with a monochrome layer for themed icons. Add `--preview sheet.png` to see it in several launcher shapes and sizes.
 
-The banner at the top of this README is drawn by `python3 tool/make_banner.py`, into `.asset/banner.webp`. It's a web page (the name, what Drawer is, and a slice of the App page over an abstract wallpaper) that headless Chrome or Edge takes a picture of, in the fonts the app uses. It needs Pillow, Flutter with `flutter pub get` run, and Chrome, Chromium or Edge (or `BROWSER` set to one). The text, the apps and the bar's icons are near the top of the script.
+The banner at the top of this README is drawn by `python3 tool/make_banner.py`, into `.asset/banner.webp`. It's a page of the app's own widgets, `tool/banner.dart` (the name, what Drawer is, and a slice of the App page over an abstract wallpaper), so its glass is the real Liquid Glass, with the Liquid Glass slider at its clearest: the chips, the round buttons and the bar bend the wallpaper's lights under them, and the bar's lens is lifted. That glass only runs on a device, so the script builds the page as an app of its own beside Drawer, runs it on a running Android emulator, takes a picture of the screen and removes it again. It needs Pillow, Flutter with `flutter pub get` run, and adb. While it runs, it turns the screen on its side and changes its density, then puts both back, so use an emulator; a phone is only used when `--serial` names it. The text, the apps and the bar's icons are near the top of `tool/banner.dart`.
 
 ## Tests
 
@@ -342,7 +342,7 @@ android/app/src/main/kotlin/dev/ender/drawer/
 test/                      the tests (flutter test)
 integration_test/          the performance run (with test_driver/ and tool/perf_report.dart)
 tool/make_icon.py          the launcher icon
-tool/make_banner.py        the banner at the top of this README
+tool/make_banner.py        the banner at the top of this README, drawn from tool/banner.dart on an emulator
 build.sh                   builds the APK on the phone, in Termux
 THIRD_PARTY_NOTICES.md     the open-source components in the APK, and their licenses
 CHANGELOG.md               what changed in each version
