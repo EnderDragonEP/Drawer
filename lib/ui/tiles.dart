@@ -1,5 +1,7 @@
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassBackdropGroup;
 
@@ -8,6 +10,7 @@ import '../appearance.dart';
 import '../store.dart';
 import 'folder_view.dart';
 import 'glass.dart';
+import 'moving.dart';
 import 'popup.dart';
 import 'sheets.dart';
 
@@ -382,21 +385,27 @@ class _TileBody extends StatelessWidget {
 /// [stackFromBottom] mirrors the rows: the first row is the bottom one, and a long grid starts
 /// scrolled to it. Without [scrolls] it is as tall as its rows whatever the height there is,
 /// for a list that scrolls it along with what is above it.
-class ItemGrid extends StatelessWidget {
+///
+/// With [keys], the keys of its items in their order, the icons slide to their new places
+/// when the order changes, and new ones grow in; the grid's height follows, on the same
+/// spring, when it gains or loses a row ([IconSprings.slide]).
+class ItemGrid extends StatefulWidget {
   const ItemGrid({
     super.key,
     required this.columns,
     required this.tileBuilder,
     required this.count,
+    this.keys,
     this.fill = true,
     this.stackFromBottom = false,
     this.moveDown = false,
     this.scrolls = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-  });
+  }) : assert(keys == null || keys.length == count);
 
   final int columns;
   final int count;
+  final List<String>? keys;
   final Widget Function(BuildContext, int index, double width) tileBuilder;
   final bool fill;
   final bool stackFromBottom;
@@ -405,21 +414,156 @@ class ItemGrid extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
+  State<ItemGrid> createState() => _ItemGridState();
+}
+
+class _ItemGridState extends State<ItemGrid> with SingleTickerProviderStateMixin {
+  /// How far the last change has gone: 0 when it came, 1 once every icon is in its place.
+  late final _slide = AnimationController.unbounded(vsync: this, value: 1);
+
+  /// Where each icon that moved was drawn when the order changed, from its new place, in
+  /// cells (a column across, a row down).
+  Map<String, Offset> _from = const {};
+
+  /// The icons that came in with the change, which grow in.
+  Set<String> _grown = const {};
+
+  /// How many rows were drawn when the order changed, and how many there are.
+  double _rowsFrom = 0;
+  int _rows = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _rows = _rowsOf(widget.count);
+    _rowsFrom = _rows.toDouble();
+  }
+
+  int _rowsOf(int count) => (count / widget.columns).ceil();
+
+  @override
+  void didUpdateWidget(ItemGrid old) {
+    super.didUpdateWidget(old);
+    final before = old.keys, after = widget.keys;
+    final rows = _rowsOf(widget.count);
+    if (before == null || after == null || listEquals(before, after)) {
+      if (rows != _rows) _rest(rows);
+      return;
+    }
+    final was = {for (final (i, k) in before.indexed) k: i};
+    final kept = after.where(was.containsKey).length;
+    // Another grid's icons (another category in this page's place), another number of
+    // columns, or no motion asked for: in place at once.
+    if (old.columns != widget.columns || kept * 2 < before.length || stillIcons) {
+      _rest(rows);
+      return;
+    }
+    final t = _slide.value;
+    final columns = widget.columns;
+    Offset cell(int i) => Offset((i % columns).toDouble(), (i ~/ columns).toDouble());
+    // The icon on its way to its place after a drop goes there at once: it is not drawn
+    // until it is there.
+    final landing = IconMotion.landing.value;
+    final from = <String, Offset>{};
+    for (final (i, k) in after.indexed) {
+      final j = was[k];
+      if (j == null || k == landing) continue;
+      // From where it is drawn now: its old place, and what was left of a slide under way.
+      final at = cell(j) - cell(i) + (_from[k] ?? Offset.zero) * (1 - t);
+      if (at != Offset.zero) from[k] = at;
+    }
+    final grown = {
+      for (final k in after)
+        if (!was.containsKey(k) && k != landing) k,
+    };
+    if (from.isEmpty && grown.isEmpty && rows == _rows) return;
+    _rowsFrom = _rowsFrom + (_rows - _rowsFrom) * t;
+    _rows = rows;
+    _from = from;
+    _grown = grown;
+    _slide.value = 0;
+    IconMotion.sliding.value++;
+    IconSprings.run(_slide, IconSprings.slide, 1).whenCompleteOrCancel(() => IconMotion.sliding.value--);
+  }
+
+  /// Puts every icon in its place at once.
+  void _rest(int rows) {
+    _slide.stop();
+    _slide.value = 1;
+    _from = const {};
+    _grown = const {};
+    _rows = rows;
+    _rowsFrom = rows.toDouble();
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  /// [tile] sliding from where the order change found it, or growing in.
+  Widget _sliding(String key, Widget tile, {required bool up, required bool rtl}) {
+    final from = _from[key];
+    final grows = _grown.contains(key);
+    return AnimatedBuilder(
+      key: ValueKey(key),
+      animation: _slide,
+      child: tile,
+      builder: (context, tile) {
+        final left = 1 - _slide.value;
+        final at = from == null ? Offset.zero : from * left;
+        return FractionalTranslation(
+          // In cells, which are as big as the tiles: across as the text goes, down unless the
+          // rows go up.
+          translation: Offset(rtl ? -at.dx : at.dx, up ? -at.dy : at.dy),
+          child: Transform.scale(scale: grows ? (1 - left).clamp(0.0, 1.0) : 1, child: tile),
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final columns = widget.columns;
+    final count = widget.count;
+    final keys = widget.keys;
+    final padding = widget.padding;
+    final up = widget.stackFromBottom;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return LayoutBuilder(
       builder: (context, box) {
         final width = ((box.maxWidth - padding.horizontal) / columns).floorToDouble();
-        final rows = [
-          for (var start = 0; start < count; start += columns)
-            SizedBox(
-              width: width * columns,
-              child: Row(
-                children: [
-                  for (var i = start; i < start + columns && i < count; i++) tileBuilder(context, i, width),
-                ],
-              ),
-            ),
-        ];
+        // One run of tiles in rows, each tile under its item's key, so that a tile (and a drag
+        // it holds) stays with its item when the order changes. With Stack apps from bottom,
+        // the first row is the bottom one.
+        final wrap = SizedBox(
+          width: width * columns,
+          child: Wrap(
+            verticalDirection: up ? VerticalDirection.up : VerticalDirection.down,
+            children: [
+              for (var i = 0; i < count; i++)
+                keys == null
+                    ? widget.tileBuilder(context, i, width)
+                    : _sliding(keys[i], widget.tileBuilder(context, i, width), up: up, rtl: rtl),
+            ],
+          ),
+        );
+        // As tall as the rows it had when the order changed, and on to those it has: what is
+        // above or below it goes along.
+        final rows = AnimatedBuilder(
+          animation: _slide,
+          child: wrap,
+          builder: (context, wrap) {
+            final drawn = _rowsFrom + (_rows - _rowsFrom) * _slide.value;
+            return Align(
+              alignment: up ? Alignment.bottomCenter : Alignment.topCenter,
+              widthFactor: 1,
+              heightFactor: _rows == 0 ? null : max(0.0, drawn / _rows),
+              child: wrap,
+            );
+          },
+        );
         // Its own layer: scrolling then moves the painted grid instead of painting every tile
         // again on every frame (a SingleChildScrollView does not do this on its own).
         //
@@ -430,25 +574,19 @@ class ItemGrid extends StatelessWidget {
         // scrolls: begun further up, a folder scrolled out of sight would leave its blur
         // behind on the page.
         final grid = RepaintBoundary(
-          child: GlassBackdropGroup.hoisted(
-            backdrop: const SizedBox.shrink(),
-            overlay: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: stackFromBottom ? rows.reversed.toList() : rows,
-            ),
-          ),
+          child: GlassBackdropGroup.hoisted(backdrop: const SizedBox.shrink(), overlay: rows),
         );
-        if (!scrolls) return Padding(padding: padding, child: grid);
+        if (!widget.scrolls) return Padding(padding: padding, child: grid);
         // Sized to the grid, up to the height there is (a list taller than that scrolls).
-        if (!fill) return SingleChildScrollView(reverse: stackFromBottom, padding: padding, child: grid);
+        if (!widget.fill) return SingleChildScrollView(reverse: up, padding: padding, child: grid);
         return SingleChildScrollView(
           // Reversed, a long grid starts at its end: the bottom, where the first row is.
-          reverse: stackFromBottom,
+          reverse: up,
           padding: padding,
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: box.maxHeight - padding.vertical),
             child: Column(
-              mainAxisAlignment: moveDown ? MainAxisAlignment.end : MainAxisAlignment.start,
+              mainAxisAlignment: widget.moveDown ? MainAxisAlignment.end : MainAxisAlignment.start,
               children: [grid],
             ),
           ),

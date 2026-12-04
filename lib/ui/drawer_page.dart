@@ -14,6 +14,7 @@ import '../appearance.dart';
 import '../store.dart';
 import 'covering.dart';
 import 'glass.dart';
+import 'moving.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
 import 'side_bar.dart';
@@ -364,7 +365,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         !_settle.isAnimating &&
         _pull.value == 0 &&
         !_paging &&
-        !store.away.value;
+        !store.away.value &&
+        // Its icons sliding to new places (one hidden from a popup that is closing) are seen.
+        IconMotion.sliding.value == 0;
   }
 
   void _onMoved(AnimationStatus _) => _freeze();
@@ -395,6 +398,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     store.addListener(_onStore);
+    IconMotion.sliding.addListener(_freeze);
     _enter.addStatusListener(_onMoved);
     _swap.addStatusListener(_onMoved);
     _settle.addStatusListener(_onMoved);
@@ -445,6 +449,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     _pull.dispose();
     _open.dispose();
     store.removeListener(_onStore);
+    IconMotion.sliding.removeListener(_freeze);
     _changes?.cancel();
     _reload?.cancel();
     _pages?.dispose();
@@ -1326,6 +1331,7 @@ class _CategoryGrid extends StatelessWidget {
         );
       },
       count: items.length,
+      keys: [for (final i in items) i.key],
       tileBuilder: (context, i, width) =>
           ItemTile(store: store, item: items[i], width: width, categoryId: categoryId),
     );
@@ -1342,12 +1348,16 @@ class _Block extends StatelessWidget {
     required this.empty,
     required this.count,
     required this.tileBuilder,
+    this.keys,
   });
   final DrawerStore store;
   final Widget title;
   final WidgetBuilder empty;
   final int count;
   final Widget Function(BuildContext, int index, double width) tileBuilder;
+
+  /// The keys of the items, for their icons to slide when the order changes ([ItemGrid]).
+  final List<String>? keys;
 
   @override
   Widget build(BuildContext context) {
@@ -1374,6 +1384,7 @@ class _Block extends StatelessWidget {
         grid: ItemGrid(
           columns: store.columns,
           count: count,
+          keys: keys,
           fill: false,
           scrolls: false,
           padding: padding,
@@ -1401,6 +1412,7 @@ class _Block extends StatelessWidget {
                     child: ItemGrid(
                       columns: store.columns,
                       count: count,
+                      keys: keys,
                       fill: false,
                       stackFromBottom: store.stackFromBottom,
                       padding: padding,

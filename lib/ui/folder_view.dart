@@ -238,6 +238,7 @@ class FolderView extends StatelessWidget {
                                 fill: false,
                                 padding: const EdgeInsets.all(4),
                                 count: apps.length,
+                                keys: [for (final a in apps) a.component],
                                 tileBuilder: (context, i, width) => ItemTile(
                                   store: store,
                                   item: AppItem(apps[i]),

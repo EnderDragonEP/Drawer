@@ -1365,6 +1365,72 @@ void main() {
     expect(grid.debugSymmetricPaintCount, 0); // the tiles were not painted again
   });
 
+  group('icons slide to their new places', () {
+    const chrome = 'com.android.chrome/.Main', firefox = 'org.mozilla.firefox/.Main';
+
+    Future<DrawerStore> internet(WidgetTester tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      await tester.tap(slots.at(1));
+      await tester.pumpAndSettle();
+      return store;
+    }
+
+    testWidgets('when the order changes', (tester) async {
+      final store = await internet(tester);
+      final chromeAt = tester.getCenter(find.text('Chrome'));
+      final firefoxAt = tester.getCenter(find.text('Firefox'));
+      expect(chromeAt.dx, lessThan(firefoxAt.dx));
+      store.useCustomOrder();
+      store.reorder('internet', firefox, chrome);
+      await tester.pump();
+      // Just after the change, each is still where it was.
+      expect(tester.getCenter(find.text('Chrome')).dx, moreOrLessEquals(chromeAt.dx, epsilon: 1));
+      expect(tester.getCenter(find.text('Firefox')).dx, moreOrLessEquals(firefoxAt.dx, epsilon: 1));
+      await tester.pump(const Duration(milliseconds: 120));
+      final between = tester.getCenter(find.text('Chrome')).dx;
+      expect(between, greaterThan(chromeAt.dx + 5));
+      expect(between, lessThan(firefoxAt.dx - 5));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(find.text('Chrome')), firefoxAt);
+      expect(tester.getCenter(find.text('Firefox')), chromeAt);
+    });
+
+    testWidgets('and the title above them follows a row that goes', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      store.setApps([
+        for (var i = 0; i < 5; i++)
+          AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+      ]);
+      await tester.pumpAndSettle();
+      expect(store.moveIconsDown, isTrue);
+      final title = tester.getCenter(find.text('Communication')).dy;
+      store.hide('com.whatsapp4/.Main'); // the second row's only icon
+      await tester.pump();
+      expect(tester.getCenter(find.text('Communication')).dy, moreOrLessEquals(title, epsilon: 1));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(find.text('Communication')).dy, greaterThan(title + 40)); // a row lower
+    });
+
+    testWidgets('at once when Android is asked for no animations', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final store = await internet(tester);
+      final chromeAt = tester.getCenter(find.text('Chrome'));
+      final firefoxAt = tester.getCenter(find.text('Firefox'));
+      store.useCustomOrder();
+      store.reorder('internet', firefox, chrome);
+      await tester.pump();
+      expect(tester.getCenter(find.text('Chrome')), firefoxAt);
+      expect(tester.getCenter(find.text('Firefox')), chromeAt);
+    });
+  });
+
   testWidgets('a category sorted by colour is in order at once, and stays so as icons load', (tester) async {
     // Kept from last time; the icons report the same colours when they load.
     iconColors['com.android.chrome/.Main'] = 0xFF2060FF; // blue
