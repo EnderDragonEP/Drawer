@@ -7,9 +7,9 @@ import '../l10n/labels.dart';
 import '../appearance.dart';
 import 'glass.dart';
 
-/// A small menu card next to a rectangle on screen (the icon that was long pressed), as Smart
-/// Launcher's icon popup: above the icon when there is room, else below, centred on it and
-/// kept on screen. It grows out of the icon.
+/// A small menu card next to a rectangle on screen (the icon that was long pressed): above
+/// the icon when there is room, else below, centred on it and kept on screen. It grows out
+/// of the icon.
 ///
 /// [children] gets the popup's context: pop it to close the popup. With [hold], the popup
 /// opens while the finger is still down (see [MenuHold]).

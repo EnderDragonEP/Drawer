@@ -1348,9 +1348,9 @@ class _Block extends StatelessWidget {
     // above it, and scrolled, the rows go on under it.
     final below = _BarBelow.of(context);
     final padding = EdgeInsets.fromLTRB(8, 0, 8, (store.barPosition == BarPosition.bottom ? 6 : 12) + below);
-    // Move icons down, as Smart Launcher has it: see [_Lowered]. On an upright screen that
-    // is tall enough for it (as there: taller than 500, and taller than wide). With Stack
-    // apps from bottom the first rows are at the bottom already.
+    // Move icons down: see [_Lowered]. On an upright screen that is tall enough for it
+    // (taller than 500, and taller than wide). With Stack apps from bottom the first rows
+    // are at the bottom already.
     final screen = MediaQuery.sizeOf(context);
     if (store.moveIconsDown &&
         !store.stackFromBottom &&
@@ -1422,9 +1422,8 @@ class _BarBelow extends InheritedWidget {
   bool updateShouldNotify(_BarBelow oldWidget) => extent != oldWidget.extent;
 }
 
-/// A title bar and its grid with Move icons down, as Smart Launcher's app page has it (read
-/// from its layout and watched on a phone: its DrawerPanel gives the grid a fifth of the
-/// screen's height, less the system bars, as padding above, to scroll into).
+/// A title bar and its grid with Move icons down: the grid has a fifth of the screen's
+/// height, less the system bars, as padding above, to scroll into.
 ///
 /// The top fifth of the screen is out of the thumb's reach, so nothing starts there. A block
 /// that fits below it sits at the bottom, its title right above its icons. A taller one
