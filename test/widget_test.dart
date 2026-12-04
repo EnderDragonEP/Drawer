@@ -759,9 +759,7 @@ void main() {
     expect(down - up, greaterThan(200));
   });
 
-  testWidgets('Move icons down keeps the top fifth of an upright screen free, as Smart Launcher does', (
-    tester,
-  ) async {
+  testWidgets('Move icons down keeps the top fifth of an upright screen free', (tester) async {
     // A phone held upright: 400 by 900, so a fifth of its height is 180.
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
@@ -2659,7 +2657,7 @@ void main() {
     expect(find.text('Empty'), findsNothing);
   });
 
-  group('capturing the wallpaper, as Smart Launcher does', () {
+  group('capturing the wallpaper', () {
     Future<DrawerStore> appearancePage(WidgetTester tester) async {
       final store = DrawerStore();
       await tester.pumpWidget(drawer(store));
