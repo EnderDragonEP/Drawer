@@ -4,6 +4,12 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
+### Fixed
+
+- In Settings, the line under a row that opens a page (Appearance, the Backup rows, GitHub repository) starts after the row's icon, as it does under the other rows.
+- In Settings, the title of **Category bar position** is the same size and weight as the titles around it, and lines up with them.
+- Material You's description says "colors", spelled as in the rest of the app.
+
 ## [1.0.0] - 2026-12-04
 
 The first version. It needs Android 8.0 or later. [Releases](https://github.com/EnderDragonEP/Drawer/releases) has an APK for each kind of phone (64-bit ARM, 32-bit ARM and x86_64), and a universal one for any of them.
