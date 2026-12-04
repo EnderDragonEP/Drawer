@@ -1462,6 +1462,21 @@ void main() {
         .widget<Opacity>(find.ancestor(of: find.text(label), matching: find.byType(Opacity)).first)
         .opacity;
 
+    /// How much of the icon of the tile of [component] is drawn.
+    double iconShown(WidgetTester tester, String component) => tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: find.byType(ItemTile),
+                  matching: find.byWidgetPredicate((w) => w is AppIcon && w.component == component),
+                ),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+
     Future<TestGesture> pickUp(WidgetTester tester, String label) async {
       final finger = await tester.startGesture(tester.getCenter(find.text(label)));
       await tester.pump(const Duration(milliseconds: 600));
@@ -1504,12 +1519,13 @@ void main() {
       await finger.up();
       await tester.pump();
       expect(IconMotion.landing.value, firefox);
-      expect(shown(tester, 'Firefox'), 0); // waiting for its icon
+      expect(iconShown(tester, firefox), 0); // waiting for its icon
+      expect(shown(tester, 'Firefox'), 1); // its label in its place
       expect(flight(firefox).center.dy, lessThan(letGo.dy)); // still in hand's place, above
       await tester.pumpAndSettle();
       expect(flying(firefox), isEmpty);
       expect(IconMotion.landing.value, isNull);
-      expect(shown(tester, 'Firefox'), 1);
+      expect(iconShown(tester, firefox), 1);
       expect([for (final i in store.items('internet')) i.label], ['Firefox', 'Chrome']);
       expect(tester.getRect(find.byType(AppIcon).first), chromeAt); // Firefox, in Chrome's place
     });

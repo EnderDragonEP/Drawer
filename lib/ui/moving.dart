@@ -60,6 +60,13 @@ abstract final class IconMotion {
 
   /// How many grids are sliding their icons now.
   static final sliding = ValueNotifier<int>(0);
+  static final _sliding = <Object>{};
+
+  /// Says whether [grid] is sliding its icons now.
+  static void slidingIn(Object grid, bool now) {
+    now ? _sliding.add(grid) : _sliding.remove(grid);
+    sliding.value = _sliding.length;
+  }
 
   /// How long an icon is held over another before the others make room for it there.
   static const holdToMakeRoom = Duration(milliseconds: 250);
@@ -237,6 +244,7 @@ class _FlightState extends State<_Flight> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    if (IconFlight._flying == this) IconFlight._flying = null;
     _progress.dispose();
     super.dispose();
   }

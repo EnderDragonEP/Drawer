@@ -199,7 +199,13 @@ class ItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = Palette.onWallpaper(context);
     final glassFolder = store.appearance.glassFolders;
-    final body = _TileBody(item: item, width: width, showLabel: store.showLabels, glassFolder: glassFolder);
+    final body = _TileBody(
+      item: item,
+      width: width,
+      showLabel: store.showLabels,
+      glassFolder: glassFolder,
+      lands: true,
+    );
     if (!draggable) {
       return Builder(
         builder: (ctx) => InkWell(
@@ -222,8 +228,10 @@ class ItemTile extends StatelessWidget {
       onLeave: (_) => IconMotion.leftFrom(item.key),
       onAcceptWithDetails: (d) => _drop(context, d.data),
       builder: (ctx, candidates, _) {
-        final hovering = candidates.isNotEmpty;
-        final intoFolder = hovering && item is FolderItem && !candidates.first!.isFolder;
+        final intoFolder = candidates.isNotEmpty && item is FolderItem && !candidates.first!.isFolder;
+        // Lit up under an icon dropped on it to take its place; in custom order the others
+        // make room for it instead, which shows where it goes. A folder lights up for an app.
+        final hovering = candidates.isNotEmpty && (intoFolder || store.sort != SortMode.custom);
         return LongPressDraggable<DragPayload>(
           data: DragPayload(item.key, folderId: folderId),
           hapticFeedbackOnStart: true,
@@ -412,39 +420,54 @@ Rect? _iconOn(RenderObject? box) {
   );
 }
 
-/// A tile's icon and label: faint while its item is in hand (wherever the tile is), and not
-/// drawn while the item is on its way to it after a drop, the tile telling where it is
-/// ([IconFlight.claim]).
+/// A tile's icon and label, faint while its item is in hand (wherever the tile is).
 class _Shown extends StatelessWidget {
   const _Shown({required this.itemKey, required this.child});
   final String itemKey;
   final Widget child;
 
-  static final _motion = Listenable.merge([IconMotion.dragging, IconMotion.landing]);
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: IconMotion.dragging,
+      child: child,
+      builder: (context, dragging, child) => Opacity(opacity: dragging == itemKey ? 0.25 : 1, child: child),
+    );
+  }
+}
+
+/// A tile's icon, not drawn while it is on its way there after a drop: the tile tells where it
+/// is ([IconFlight.claim]), and the icon flies onto its label, which waits in its place.
+class _Landing extends StatelessWidget {
+  const _Landing({required this.itemKey, required this.child});
+  final String itemKey;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _motion,
+    return ValueListenableBuilder(
+      valueListenable: IconMotion.landing,
       child: child,
-      builder: (context, child) {
-        final landing = IconMotion.landing.value == itemKey;
-        if (landing) {
+      builder: (context, landing, child) {
+        final here = landing == itemKey;
+        if (here) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted) IconFlight.claim(itemKey, () => _iconOn(context.findRenderObject()));
+            if (context.mounted) IconFlight.claim(itemKey, () => _drawn(context.findRenderObject()));
           });
         }
-        return Opacity(
-          opacity: landing
-              ? 0
-              : IconMotion.dragging.value == itemKey
-              ? 0.25
-              : 1,
-          child: child,
-        );
+        return Opacity(opacity: here ? 0 : 1, child: child);
       },
     );
   }
+}
+
+/// Where [box] is drawn on the screen.
+Rect? _drawn(RenderObject? box) {
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  return Rect.fromPoints(
+    box.localToGlobal(Offset.zero),
+    box.localToGlobal(box.size.bottomRight(Offset.zero)),
+  );
 }
 
 /// The icon in hand. It grows as it is picked up ([IconSprings.lift]), and tells where it is
@@ -495,6 +518,7 @@ class _TileBody extends StatelessWidget {
     required this.width,
     required this.showLabel,
     required this.glassFolder,
+    this.lands = false,
   });
   final DrawerItem item;
   final double width;
@@ -503,9 +527,16 @@ class _TileBody extends StatelessWidget {
   /// Whether a folder's icon is on Liquid Glass (Appearance › Glass folders).
   final bool glassFolder;
 
+  /// A tile's, whose icon a dropped one flies into ([_Landing]); not the icon in hand.
+  final bool lands;
+
   @override
   Widget build(BuildContext context) {
     final it = item;
+    final icon = switch (it) {
+      AppItem(:final app) => AppIcon(app.component, paused: app.paused),
+      FolderItem(:final apps) => FolderIcon(apps, glass: glassFolder),
+    };
     return SizedBox(
       width: width,
       child: Padding(
@@ -513,10 +544,7 @@ class _TileBody extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            switch (it) {
-              AppItem(:final app) => AppIcon(app.component, paused: app.paused),
-              FolderItem(:final apps) => FolderIcon(apps, glass: glassFolder),
-            },
+            lands ? _Landing(itemKey: it.key, child: icon) : icon,
             if (showLabel) ...[
               const SizedBox(height: 6),
               Text(
@@ -587,6 +615,9 @@ class _ItemGridState extends State<ItemGrid> with SingleTickerProviderStateMixin
   double _rowsFrom = 0;
   int _rows = 0;
 
+  /// Counts the slides, to tell the last one's end from an earlier one's.
+  int _slides = 0;
+
   @override
   void initState() {
     super.initState();
@@ -637,12 +668,17 @@ class _ItemGridState extends State<ItemGrid> with SingleTickerProviderStateMixin
     _from = from;
     _grown = grown;
     _slide.value = 0;
-    IconMotion.sliding.value++;
-    IconSprings.run(_slide, IconSprings.slide, 1).whenCompleteOrCancel(() => IconMotion.sliding.value--);
+    final slide = ++_slides;
+    IconMotion.slidingIn(this, true);
+    IconSprings.run(_slide, IconSprings.slide, 1).whenCompleteOrCancel(() {
+      if (slide == _slides) IconMotion.slidingIn(this, false);
+    });
   }
 
   /// Puts every icon in its place at once.
   void _rest(int rows) {
+    _slides++;
+    IconMotion.slidingIn(this, false);
     _slide.stop();
     _slide.value = 1;
     _from = const {};
@@ -653,6 +689,8 @@ class _ItemGridState extends State<ItemGrid> with SingleTickerProviderStateMixin
 
   @override
   void dispose() {
+    _slides++;
+    IconMotion.slidingIn(this, false);
     _slide.dispose();
     super.dispose();
   }
