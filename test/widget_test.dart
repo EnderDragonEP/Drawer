@@ -8,6 +8,7 @@ import 'package:drawer/store.dart';
 import 'package:drawer/ui/drawer_page.dart';
 import 'package:drawer/ui/folder_view.dart';
 import 'package:drawer/ui/glass.dart';
+import 'package:drawer/ui/moving.dart';
 import 'package:drawer/ui/popup.dart';
 import 'package:drawer/ui/settings_page.dart';
 import 'package:drawer/ui/sheets.dart';
@@ -113,6 +114,10 @@ void main() {
   var browser = true;
 
   setUp(() {
+    // What the tiles follow while an icon is moved, as no drag left it.
+    IconMotion.closeRoom();
+    IconMotion.dragging.value = null;
+    IconMotion.landing.value = null;
     systemColors = {};
     excluded.clear();
     hiddenFromRecents.clear();
@@ -1431,6 +1436,151 @@ void main() {
     });
   });
 
+  group('a dropped icon goes where it went', () {
+    const firefox = 'org.mozilla.firefox/.Main', whatsapp = 'com.whatsapp/.Main';
+
+    /// The icon of [component] in hand or on its way after a drop: not a tile's, nor the
+    /// smaller one of the long press menu.
+    Iterable<Element> flying(String component) => find
+        .byWidgetPredicate((w) => w is AppIcon && w.component == component && w.size == iconSize)
+        .evaluate()
+        .where((e) => e.findAncestorWidgetOfExactType<ItemTile>() == null);
+
+    /// Where [e] is drawn on the screen, at the size it is drawn.
+    Rect drawnRect(Element e) {
+      final box = e.renderObject! as RenderBox;
+      return Rect.fromPoints(
+        box.localToGlobal(Offset.zero),
+        box.localToGlobal(box.size.bottomRight(Offset.zero)),
+      );
+    }
+
+    Rect flight(String component) => drawnRect(flying(component).single);
+
+    /// How much of the tile of [label] is drawn.
+    double shown(WidgetTester tester, String label) => tester
+        .widget<Opacity>(find.ancestor(of: find.text(label), matching: find.byType(Opacity)).first)
+        .opacity;
+
+    Future<TestGesture> pickUp(WidgetTester tester, String label) async {
+      final finger = await tester.startGesture(tester.getCenter(find.text(label)));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      await finger.moveBy(const Offset(0, -60));
+      await tester.pumpAndSettle();
+      return finger;
+    }
+
+    testWidgets('grows as it is picked up, and is faint in its place meanwhile', (tester) async {
+      await tester.pumpWidget(drawer(DrawerStore()));
+      await tester.pumpAndSettle();
+      final tile = tester.getRect(find.byType(AppIcon).first);
+      final finger = await tester.startGesture(tester.getCenter(find.text('WhatsApp')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+      final start = flight(whatsapp).width;
+      await tester.pumpAndSettle();
+      expect(start, lessThan(tile.width * 1.05)); // it grows from its own size
+      expect(flight(whatsapp).width, moreOrLessEquals(tile.width * 1.1, epsilon: 0.5));
+      expect(shown(tester, 'WhatsApp'), 0.25);
+      await finger.moveBy(const Offset(0, -60));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(shown(tester, 'WhatsApp'), 1);
+    });
+
+    testWidgets('into its place, where its tile shows once it is there', (tester) async {
+      final store = DrawerStore()..sort = SortMode.custom;
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      await tester.tap(slots.at(1)); // Internet
+      await tester.pumpAndSettle();
+      final chromeAt = tester.getRect(find.byType(AppIcon).first);
+      final finger = await pickUp(tester, 'Firefox');
+      await finger.moveTo(tester.getCenter(find.text('Chrome')));
+      await tester.pump(const Duration(milliseconds: 100));
+      final letGo = tester.getCenter(find.text('Chrome'));
+      await finger.up();
+      await tester.pump();
+      expect(IconMotion.landing.value, firefox);
+      expect(shown(tester, 'Firefox'), 0); // waiting for its icon
+      expect(flight(firefox).center.dy, lessThan(letGo.dy)); // still in hand's place, above
+      await tester.pumpAndSettle();
+      expect(flying(firefox), isEmpty);
+      expect(IconMotion.landing.value, isNull);
+      expect(shown(tester, 'Firefox'), 1);
+      expect([for (final i in store.items('internet')) i.label], ['Firefox', 'Chrome']);
+      expect(tester.getRect(find.byType(AppIcon).first), chromeAt); // Firefox, in Chrome's place
+    });
+
+    testWidgets('into a folder, shrinking into its icon', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final folder = store.createFolder('internet', name: 'Browsers', apps: ['com.android.chrome/.Main']);
+      await tester.tap(slots.at(1));
+      await tester.pumpAndSettle();
+      final into = tester.getCenter(find.byType(FolderIcon));
+      final finger = await pickUp(tester, 'Firefox');
+      await finger.moveTo(tester.getCenter(find.text('Browsers')));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pump();
+      final start = flight(firefox);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      final late = flight(firefox);
+      expect((late.center - into).distance, lessThan((start.center - into).distance));
+      expect(late.width, lessThan(start.width));
+      await tester.pumpAndSettle();
+      expect(flying(firefox), isEmpty);
+      expect(store.folderOf(firefox), folder);
+    });
+
+    testWidgets('back to its place when let go of where nothing takes it', (tester) async {
+      await tester.pumpWidget(drawer(DrawerStore()));
+      await tester.pumpAndSettle();
+      final home = tester.getRect(find.byType(AppIcon).first);
+      final finger = await pickUp(tester, 'WhatsApp');
+      await finger.moveTo(const Offset(400, 120));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pump();
+      final start = flight(whatsapp);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      expect(
+        (flight(whatsapp).center - home.center).distance,
+        lessThan((start.center - home.center).distance),
+      );
+      await tester.pumpAndSettle();
+      expect(flying(whatsapp), isEmpty);
+      expect(shown(tester, 'WhatsApp'), 1);
+      expect(tester.getRect(find.byType(AppIcon).first), home);
+    });
+
+    testWidgets('at once when Android is asked for no animations', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final finger = await pickUp(tester, 'WhatsApp');
+      await finger.moveTo(tester.getCenter(slots.at(1)));
+      await tester.pump(const Duration(milliseconds: 100));
+      await finger.up();
+      await tester.pump();
+      expect(IconMotion.landing.value, isNull);
+      expect(flying(whatsapp), isEmpty);
+      expect(store.categoryOf(whatsapp), 'internet');
+    });
+  });
+
   testWidgets('a category sorted by colour is in order at once, and stays so as icons load', (tester) async {
     // Kept from last time; the icons report the same colours when they load.
     iconColors['com.android.chrome/.Main'] = 0xFF2060FF; // blue
@@ -1751,8 +1901,8 @@ void main() {
       await finger.moveTo(tester.getCenter(find.byType(FolderIcon)));
       await tester.pumpAndSettle();
       // Over the folder, which grows to take it in: not over the panel.
-      final grown = find.ancestor(of: find.byType(FolderIcon), matching: find.byType(AnimatedScale));
-      expect(tester.widget<AnimatedScale>(grown.first).scale, greaterThan(1));
+      final swell = find.ancestor(of: find.byType(FolderIcon), matching: find.byType(SpringBuilder));
+      expect(tester.widget<SpringBuilder>(swell.first).value, greaterThan(1));
       await finger.up();
       await tester.pumpAndSettle();
       expect(find.byType(FolderView), findsNothing);

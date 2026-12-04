@@ -15,6 +15,7 @@ import '../categories.dart';
 import '../native.dart';
 import '../store.dart';
 import 'glass.dart';
+import 'moving.dart';
 import 'sheets.dart';
 import 'tiles.dart';
 
@@ -1193,6 +1194,9 @@ class _CategorySlotState extends State<CategorySlot> {
       onLeave: (_) => _letGo(),
       onAcceptWithDetails: (d) {
         _letGo();
+        // The icon goes into the category.
+        final box = context.findRenderObject();
+        IconFlight.into = box is RenderBox && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
         store.categoryOfKey(d.data.key) == c.id
             ? store.removeFromFolder(d.data.key)
             : store.moveToCategory(d.data.key, c.id);

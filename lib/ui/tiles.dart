@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassBackdropGroup;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassBackdropGroup, SpringBuilder;
 
 import '../native.dart';
 import '../appearance.dart';
@@ -152,6 +152,11 @@ Offset _downAt = Offset.zero;
 /// The menu a long press opened while the finger is still down; null when none.
 MenuHold? _held;
 
+/// Whether the icon in hand has been moved (and its menu closed for it), and the overlay its
+/// drag is drawn on.
+bool _moved = false;
+OverlayState? _overlay;
+
 /// A tile in a grid: tap to open, long press for its menu, long press and drag to move.
 class ItemTile extends StatelessWidget {
   const ItemTile({
@@ -207,25 +212,28 @@ class ItemTile extends StatelessWidget {
         return LongPressDraggable<DragPayload>(
           data: DragPayload(item.key, folderId: folderId),
           hapticFeedbackOnStart: true,
-          feedback: Material(
-            type: MaterialType.transparency,
-            child: Transform.scale(
-              scale: 1.1,
+          maxSimultaneousDrags: 1,
+          feedback: _Lifted(
+            child: Material(
+              type: MaterialType.transparency,
               child: _TileBody(item: item, width: width, showLabel: false, glassFolder: glassFolder),
             ),
           ),
-          childWhenDragging: Opacity(opacity: 0.25, child: body),
           // The menu opens as soon as the long press is recognised, finger still down. It stays
           // open when the finger lifts; moving the finger closes it and drags the item.
           onDragStarted: () {
             _held = MenuHold();
+            _moved = false;
+            _overlay = Overlay.maybeOf(ctx);
             _menu(ctx, hold: _held);
             folderRoute?.dragStarted();
+            IconMotion.dragging.value = item.key;
           },
           onDragUpdate: (d) {
             if (_held != null && (d.globalPosition - _downAt).distance > 20) {
               _held!.cancel();
               _held = null;
+              _moved = true;
             }
             // Dragged out of its folder's panel, the app leaves the folder: it closes.
             if (_held == null) folderRoute?.dragged(d.globalPosition);
@@ -235,8 +243,8 @@ class ItemTile extends StatelessWidget {
             _held = null;
           },
           // These two are called even if the tile is gone by then.
-          onDragCompleted: () => folderRoute?.dragEnded(),
-          onDraggableCanceled: (_, _) => folderRoute?.dragEnded(),
+          onDragCompleted: _ended,
+          onDraggableCanceled: (_, _) => _ended(),
           child: Listener(
             onPointerDown: (e) => _downAt = e.position,
             child: InkWell(
@@ -248,10 +256,12 @@ class ItemTile extends StatelessWidget {
                   color: hovering ? palette.text.withValues(alpha: intoFolder ? 0.25 : 0.1) : null,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: AnimatedScale(
-                  duration: const Duration(milliseconds: 120),
-                  scale: intoFolder ? 1.12 : 1,
-                  child: body,
+                // A folder swells under an app held over it.
+                child: SpringBuilder(
+                  value: intoFolder ? 1.12 : 1,
+                  spring: IconSprings.swell,
+                  child: _Shown(itemKey: item.key, child: body),
+                  builder: (context, scale, body) => Transform.scale(scale: scale, child: body),
                 ),
               ),
             ),
@@ -260,6 +270,28 @@ class ItemTile extends StatelessWidget {
       },
     );
   }
+
+  /// The drag has ended, and the icon was dropped where it went, or nowhere. Unless the finger
+  /// never moved (its menu stays open instead), it then goes there from where it was let go
+  /// of ([IconFlight]).
+  void _ended() {
+    folderRoute?.dragEnded();
+    final from = _Lifted.icon();
+    IconMotion.dragging.value = null;
+    final overlay = _overlay;
+    _overlay = null;
+    if (!_moved || from == null || overlay == null || !overlay.mounted || stillIcons) {
+      IconFlight.into = null;
+      return;
+    }
+    IconFlight.start(overlay: overlay, key: item.key, icon: _icon(), size: iconSize, from: from);
+  }
+
+  /// The tile's icon, without its label.
+  Widget _icon() => switch (item) {
+    AppItem(:final app) => AppIcon(app.component, paused: app.paused),
+    FolderItem(:final apps) => FolderIcon(apps, glass: store.appearance.glassFolders),
+  };
 
   bool _accepts(DragPayload p) {
     if (p.key == item.key) return false;
@@ -277,7 +309,8 @@ class ItemTile extends StatelessWidget {
     if (folder != null) {
       if (await confirmCustomOrder(context, store)) store.moveInFolder(folder, p.key, it.key);
     } else if (it is FolderItem && !p.isFolder) {
-      // Back on its own folder, an app stays in it.
+      // Back on its own folder, an app stays in it. Either way it goes into the folder's icon.
+      IconFlight.into = _iconOn(context.findRenderObject());
       if (it.folder.id != from) store.addToFolder(it.folder.id, p.key);
     } else if (category != null && (from != null || store.categoryOfKey(p.key) != category)) {
       // From elsewhere: out of a folder, or from another category (held over this one in the
@@ -332,6 +365,93 @@ class ItemTile extends StatelessWidget {
     final topLeft = box.localToGlobal(Offset((box.size.width - iconSize) / 2, 8)) * ratio;
     return topLeft & Size.square(iconSize * ratio);
   }
+}
+
+/// Where the icon of a tile's body ([box], laid out as [_TileBody] is) is on the screen.
+Rect? _iconOn(RenderObject? box) {
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  final w = box.size.width;
+  return Rect.fromPoints(
+    box.localToGlobal(Offset((w - iconSize) / 2, 8)),
+    box.localToGlobal(Offset((w + iconSize) / 2, 8 + iconSize)),
+  );
+}
+
+/// A tile's icon and label: faint while its item is in hand (wherever the tile is), and not
+/// drawn while the item is on its way to it after a drop, the tile telling where it is
+/// ([IconFlight.claim]).
+class _Shown extends StatelessWidget {
+  const _Shown({required this.itemKey, required this.child});
+  final String itemKey;
+  final Widget child;
+
+  static final _motion = Listenable.merge([IconMotion.dragging, IconMotion.landing]);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _motion,
+      child: child,
+      builder: (context, child) {
+        final landing = IconMotion.landing.value == itemKey;
+        if (landing) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) IconFlight.claim(itemKey, () => _iconOn(context.findRenderObject()));
+          });
+        }
+        return Opacity(
+          opacity: landing
+              ? 0
+              : IconMotion.dragging.value == itemKey
+              ? 0.25
+              : 1,
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+/// The icon in hand. It grows as it is picked up ([IconSprings.lift]), and tells where it is
+/// when it is let go of.
+class _Lifted extends StatefulWidget {
+  const _Lifted({required this.child});
+  final Widget child;
+
+  static _LiftedState? _shown;
+
+  /// Where the icon in hand is on the screen.
+  static Rect? icon() => _iconOn(_shown?._body.currentContext?.findRenderObject());
+
+  @override
+  State<_Lifted> createState() => _LiftedState();
+}
+
+class _LiftedState extends State<_Lifted> with SingleTickerProviderStateMixin {
+  static const _up = 1.1;
+  final _body = GlobalKey();
+  late final _scale = AnimationController.unbounded(vsync: this, value: stillIcons ? _up : 1);
+
+  @override
+  void initState() {
+    super.initState();
+    _Lifted._shown = this;
+    if (!stillIcons) IconSprings.run(_scale, IconSprings.lift, _up);
+  }
+
+  @override
+  void dispose() {
+    if (_Lifted._shown == this) _Lifted._shown = null;
+    _scale.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _scale,
+    child: KeyedSubtree(key: _body, child: widget.child),
+    builder: (context, body) => Transform.scale(scale: _scale.value, child: body),
+  );
 }
 
 class _TileBody extends StatelessWidget {
