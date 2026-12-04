@@ -1333,7 +1333,7 @@ class _CategoryGrid extends StatelessWidget {
       count: items.length,
       keys: [for (final i in items) i.key],
       tileBuilder: (context, i, width) =>
-          ItemTile(store: store, item: items[i], width: width, categoryId: categoryId),
+          ItemTile(store: store, item: items[i], width: width, categoryId: categoryId, index: i),
     );
   }
 }

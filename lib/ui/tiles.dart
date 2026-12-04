@@ -167,6 +167,7 @@ class ItemTile extends StatelessWidget {
     this.categoryId,
     this.folderId,
     this.folderRoute,
+    this.index,
     this.draggable = true,
     this.onOpened,
   });
@@ -183,7 +184,13 @@ class ItemTile extends StatelessWidget {
 
   /// The route of that open folder, which closes when the app is dragged out of it.
   final FolderRoute? folderRoute;
+
+  /// Where the tile is in its grid: an icon dropped on it, in custom order, goes there.
+  final int? index;
   final bool draggable;
+
+  /// The grid the tile is in, as a [DropPreview] names it.
+  String get _grid => folderId != null ? 'folder:$folderId' : 'category:$categoryId';
 
   /// Called after the tile's app was launched.
   final VoidCallback? onOpened;
@@ -306,24 +313,34 @@ class ItemTile extends StatelessWidget {
     final it = item;
     final from = p.folderId;
     final category = categoryId;
-    if (folder != null) {
-      if (await confirmCustomOrder(context, store)) store.moveInFolder(folder, p.key, it.key);
-    } else if (it is FolderItem && !p.isFolder) {
+    final at = index;
+    if (folder == null && it is FolderItem && !p.isFolder) {
       // Back on its own folder, an app stays in it. Either way it goes into the folder's icon.
       IconFlight.into = _iconOn(context.findRenderObject());
       if (it.folder.id != from) store.addToFolder(it.folder.id, p.key);
-    } else if (category != null && (from != null || store.categoryOfKey(p.key) != category)) {
-      // From elsewhere: out of a folder, or from another category (held over this one in the
-      // bar to open it). It comes to this category; in custom order it takes this icon's
-      // place, else the sorting puts it where it goes. Without asking first to switch to
-      // custom order, as a move within the category does: most of the page is icons, so the
-      // question would come with nearly every icon brought to it.
-      store.categoryOfKey(p.key) == category
-          ? store.removeFromFolder(p.key)
-          : store.moveToCategory(p.key, category);
-      if (store.sort == SortMode.custom) store.reorder(category, p.key, it.key);
+      return;
+    }
+    if (at == null) return;
+    // In custom order, where the others made room for it, if they did here: let go of
+    // anywhere in the grid, it goes there. Else in this icon's place, as shown on screen.
+    final room = IconMotion.room.value;
+    final place = room != null && room.grid == _grid && room.key == p.key ? room.index : at;
+    if (folder != null) {
+      if (await confirmCustomOrder(context, store)) store.placeInFolder(folder, p.key, place);
     } else if (category != null) {
-      if (await confirmCustomOrder(context, store)) store.reorder(category, p.key, it.key);
+      if (store.sort == SortMode.custom) {
+        store.placeAt(category, p.key, place);
+      } else if (from != null || store.categoryOfKey(p.key) != category) {
+        // From elsewhere: out of a folder, or from another category (held over this one in
+        // the bar to open it). The sorting puts it where it goes, without asking first to
+        // switch to custom order, as a move within the category does: most of the page is
+        // icons, so the question would come with nearly every icon brought to it.
+        store.categoryOfKey(p.key) == category
+            ? store.removeFromFolder(p.key)
+            : store.moveToCategory(p.key, category);
+      } else if (await confirmCustomOrder(context, store)) {
+        store.placeAt(category, p.key, at);
+      }
     }
   }
 

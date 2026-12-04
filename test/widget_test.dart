@@ -1886,7 +1886,7 @@ void main() {
       await finger.up();
       await tester.pumpAndSettle();
       expect(store.folderOf(chrome), isNull);
-      expect(internet(), ['Browsers', 'Firefox', 'Chrome']); // in Firefox's place, as on the page
+      expect(internet(), ['Browsers', 'Chrome', 'Firefox']); // in Firefox's place
     });
 
     testWidgets('stays in it when dropped back on the folder', (tester) async {

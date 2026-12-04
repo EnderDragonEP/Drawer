@@ -102,6 +102,56 @@ void main() {
     expect(labels(s, 'internet'), ['Brave', 'Chrome']);
   });
 
+  test('an icon put at a place in custom order', () {
+    // In its own category: as shown, with it at that place.
+    s.placeAt('internet', firefox.component, 0);
+    expect(s.sort, SortMode.custom);
+    expect(labels(s, 'internet'), ['Firefox', 'Brave', 'Chrome']);
+    s.placeAt('internet', firefox.component, 2);
+    expect(labels(s, 'internet'), ['Brave', 'Chrome', 'Firefox']);
+
+    // From another category, and past the end.
+    s.placeAt('internet', whatsapp.component, 1);
+    expect(labels(s, 'internet'), ['Brave', 'WhatsApp', 'Chrome', 'Firefox']);
+    expect(labels(s, 'phone'), isEmpty);
+    s.placeAt('utility', whatsapp.component, 99);
+    expect(labels(s, 'utility'), ['Termux', 'WhatsApp']);
+    expect(labels(s, 'internet'), ['Brave', 'Chrome', 'Firefox']);
+
+    // Out of a folder, and a folder itself.
+    final f = s.createFolder('internet', name: 'Browsers', apps: [chrome.component]);
+    expect(labels(s, 'internet'), ['Brave', 'Browsers', 'Firefox']);
+    s.placeAt('internet', chrome.component, 0);
+    expect(f.apps, isEmpty);
+    expect(labels(s, 'internet'), ['Chrome', 'Brave', 'Browsers', 'Firefox']);
+    s.placeAt('utility', f.key, 0);
+    expect(f.category, 'utility');
+    expect(labels(s, 'utility'), ['Browsers', 'Termux', 'WhatsApp']);
+    expect(labels(s, 'internet'), ['Chrome', 'Brave', 'Firefox']);
+  });
+
+  test("an app put at a place in its folder, the hidden ones keeping theirs", () {
+    final f = s.createFolder(
+      'internet',
+      name: 'Browsers',
+      apps: [chrome.component, firefox.component, brave.component],
+    );
+    List<String> shown() => [for (final a in s.folderApps(f)) a.label];
+    s.useCustomOrder();
+    expect(f.apps, [brave.component, chrome.component, firefox.component]); // as it showed
+    s.hide(chrome.component);
+    expect(shown(), ['Brave', 'Firefox']);
+
+    s.placeInFolder(f.id, brave.component, 1);
+    expect(shown(), ['Firefox', 'Brave']);
+    expect(f.apps, [chrome.component, firefox.component, brave.component]);
+    s.placeInFolder(f.id, brave.component, 0);
+    expect(shown(), ['Brave', 'Firefox']);
+    expect(f.apps, [chrome.component, brave.component, firefox.component]);
+    s.unhide(chrome.component);
+    expect(shown(), ['Chrome', 'Brave', 'Firefox']);
+  });
+
   test('in automatic orders, folders come first', () {
     s.createFolder('internet', name: 'Zzz', apps: [chrome.component]);
     expect(labels(s, 'internet'), ['Zzz', 'Brave', 'Firefox']);

@@ -825,6 +825,35 @@ class DrawerStore extends ChangeNotifier {
     _changed();
   }
 
+  /// Puts an app or a folder ([key]) at [index] among the icons of a category, in custom order:
+  /// from the same category, from another one, or out of a folder.
+  void placeAt(String categoryId, String key, int index) {
+    useCustomOrder();
+    final keys = [for (final i in items(categoryId)) i.key]..remove(key);
+    final from = categoryOfKey(key);
+    if (key.startsWith('folder:')) {
+      folders[key.substring(7)]!.category = categoryId;
+    } else {
+      folderOf(key)?.apps.remove(key);
+      assigned[key] = categoryId;
+    }
+    if (from != null && from != categoryId) order[from]?.remove(key);
+    keys.insert(index.clamp(0, keys.length), key);
+    order[categoryId] = keys;
+    _changed();
+  }
+
+  /// The icon of [key] (an app's component, or a folder's key), as a category shows it; null
+  /// for an app that does not show (hidden, or gone).
+  DrawerItem? itemOf(String key) {
+    if (key.startsWith('folder:')) {
+      final f = folders[key.substring(7)];
+      return f == null ? null : FolderItem(f, folderApps(f));
+    }
+    final app = apps[key];
+    return app == null || !_visible(key) ? null : AppItem(app);
+  }
+
   /// Moves an app or a folder to another category (at the end of it).
   void moveToCategory(String key, String categoryId) {
     final from = categoryOfKey(key);
@@ -926,14 +955,20 @@ class DrawerStore extends ChangeNotifier {
     _changed();
   }
 
-  void moveInFolder(String folderId, String component, String targetComponent) {
-    if (component == targetComponent) return;
+  /// Puts an app at [index] among the apps of a folder that show, in custom order. Hidden apps
+  /// keep their places among them.
+  void placeInFolder(String folderId, String component, int index) {
     useCustomOrder();
     final f = folders[folderId]!;
-    final to = f.apps.indexOf(targetComponent);
-    if (to < 0) return;
+    if (folderOf(component) != f) _putInFolder(f, component);
     f.apps.remove(component);
-    f.apps.insert(to, component);
+    final shown = [
+      for (final (i, c) in f.apps.indexed)
+        if (_visible(c)) i,
+    ];
+    final i = index < 0 ? 0 : index;
+    final at = i < shown.length ? shown[i] : (shown.isEmpty ? f.apps.length : shown.last + 1);
+    f.apps.insert(at, component);
     _changed();
   }
 

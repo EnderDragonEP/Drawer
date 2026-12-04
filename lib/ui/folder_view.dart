@@ -246,6 +246,7 @@ class FolderView extends StatelessWidget {
                                   categoryId: folder.category,
                                   folderId: folder.id,
                                   folderRoute: route,
+                                  index: i,
                                 ),
                               ),
                             ),
