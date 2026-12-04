@@ -73,7 +73,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyCategoryTitle => 'This category is empty';
 
   @override
-  String get emptyCategoryBody => 'Drag icons onto this category\'s icon to fill it, or remove it.';
+  String get emptyCategoryBody =>
+      'Drag icons onto this category\'s icon to fill it, or remove it.';
 
   @override
   String get quickMenu => 'Quick menu';
@@ -127,7 +128,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String appCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count apps', one: '1 app');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count apps',
+      one: '1 app',
+    );
     return '$_temp0';
   }
 
@@ -191,7 +197,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String itemCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count items', one: '1 item');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
     return '$_temp0';
   }
 
@@ -236,7 +247,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reorderQuestion => 'Reorder apps?';
 
   @override
-  String get reorderBody => 'Sorts every app outside a folder into categories again. Apps you moved go back.';
+  String get reorderBody =>
+      'Sorts every app outside a folder into categories again. Apps you moved go back.';
 
   @override
   String get reorder => 'Reorder';
@@ -426,7 +438,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liquidGlass => 'Liquid Glass';
 
   @override
-  String get liquidGlassFooter => 'Clear is more see-through. Tinted adds contrast.';
+  String get liquidGlassFooter =>
+      'Clear is more see-through. Tinted adds contrast.';
 
   @override
   String get glassOpacity => 'Glass opacity, from clear to tinted';
@@ -460,7 +473,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseAPictureInstead => 'Choose a picture instead';
 
   @override
-  String get chooseAPictureDescription => 'A screenshot or your wallpaper image';
+  String get chooseAPictureDescription =>
+      'A screenshot or your wallpaper image';
 
   @override
   String get chooseAPicture => 'Choose a picture';
@@ -478,7 +492,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get askWhenWallpaperChanges => 'Ask when the wallpaper changes';
 
   @override
-  String get askWhenWallpaperChangesDescription => 'Offer to capture the new one';
+  String get askWhenWallpaperChangesDescription =>
+      'Offer to capture the new one';
 
   @override
   String get glassQuality => 'Glass quality';
@@ -500,7 +515,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallpaperCaptured => 'Wallpaper captured';
 
   @override
-  String get wallpaperCaptureFailed => 'Couldn’t capture the wallpaper. Try again.';
+  String get wallpaperCaptureFailed =>
+      'Couldn’t capture the wallpaper. Try again.';
 
   @override
   String get pictureFailed => 'Could not use that picture.';
@@ -522,7 +538,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dontAskAgain => 'Don\'t ask again';
 
   @override
-  String get noIconPacks => 'No icon packs installed. Get one from the Play Store.';
+  String get noIconPacks =>
+      'No icon packs installed. Get one from the Play Store.';
 
   @override
   String get iconPackStyles => 'Styles each icon (Icon Pack Studio)';
@@ -537,7 +554,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importBackupQuestion => 'Import a backup?';
 
   @override
-  String get importBackupBody => 'It replaces your categories, folders, hidden apps and settings.';
+  String get importBackupBody =>
+      'It replaces your categories, folders, hidden apps and settings.';
 
   @override
   String get pickBackup => 'Pick backup';
