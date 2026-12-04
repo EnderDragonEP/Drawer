@@ -649,18 +649,20 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           // the icons pass under, and each grid, which is cut off where it scrolls, are groups
           // of their own for that ([overBottom], [atSide], [ItemGrid]). The group is inside
           // the fade above, which would keep glass under it out of a group around both.
-          child: SnapshotWidget(
-            controller: _frozen,
-            mode: SnapshotMode.permissive,
-            autoresize: true,
-            child: OverWallpaper(
-              picture: store.appearance.background != null,
-              child: GlassBackdropGroup.hoisted(
-                backdrop: Positioned.fill(child: _background(brightness) ?? const SizedBox.shrink()),
-                overlay: Positioned.fill(
-                  child: WallpaperTone(
-                    dark: tone,
-                    child: Builder(builder: _scaffold),
+          child: _dropOutOfFolder(
+            SnapshotWidget(
+              controller: _frozen,
+              mode: SnapshotMode.permissive,
+              autoresize: true,
+              child: OverWallpaper(
+                picture: store.appearance.background != null,
+                child: GlassBackdropGroup.hoisted(
+                  backdrop: Positioned.fill(child: _background(brightness) ?? const SizedBox.shrink()),
+                  overlay: Positioned.fill(
+                    child: WallpaperTone(
+                      dark: tone,
+                      child: Builder(builder: _scaffold),
+                    ),
                   ),
                 ),
               ),
@@ -670,6 +672,15 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       ),
     );
   }
+
+  /// Takes an app dragged out of an open folder (which has closed for it: `FolderRoute`)
+  /// and dropped where nothing else on [page] takes it: it leaves the folder, and goes next to
+  /// it. What is held over the page does not build it again: it is the same [page] each time.
+  Widget _dropOutOfFolder(Widget page) => DragTarget<DragPayload>(
+    onWillAcceptWithDetails: (d) => d.data.folderId != null,
+    onAcceptWithDetails: (d) => store.removeFromFolder(d.data.key),
+    builder: (_, _, _) => page,
+  );
 
   /// [context] is under the [WallpaperTone], for the text colours.
   Widget _scaffold(BuildContext context) {

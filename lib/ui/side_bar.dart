@@ -1116,7 +1116,7 @@ class TabFace extends StatelessWidget {
 }
 
 /// Over a category in the bar: takes an icon dropped on it (lighting up while one is held
-/// over it), and, with [menu], a long press, which opens the category's menu (the side bar
+/// over it), one dragged out of a folder too, and, with [menu], a long press, which opens the category's menu (the side bar
 /// tells a finger held still by itself). It draws nothing else and does not stop touches:
 /// taps and drags reach the bar under it.
 class CategorySlot extends StatelessWidget {
@@ -1129,8 +1129,12 @@ class CategorySlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = category;
     return DragTarget<DragPayload>(
-      onWillAcceptWithDetails: (d) => d.data.folderId == null && store.categoryOfKey(d.data.key) != c.id,
-      onAcceptWithDetails: (d) => store.moveToCategory(d.data.key, c.id),
+      // An app dragged out of a folder may come back to the folder's own category: it then
+      // only leaves the folder.
+      onWillAcceptWithDetails: (d) => d.data.folderId != null || store.categoryOfKey(d.data.key) != c.id,
+      onAcceptWithDetails: (d) => store.categoryOfKey(d.data.key) == c.id
+          ? store.removeFromFolder(d.data.key)
+          : store.moveToCategory(d.data.key, c.id),
       builder: (context, candidates, _) {
         final light = IgnorePointer(
           child: AnimatedContainer(

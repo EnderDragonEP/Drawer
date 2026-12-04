@@ -1398,6 +1398,179 @@ void main() {
     expect(find.byType(FolderView), findsNothing);
   });
 
+  group('an app dragged out of an open folder', () {
+    const whatsapp = 'com.whatsapp/.Main';
+    const chrome = 'com.android.chrome/.Main';
+    FolderRoute route(WidgetTester tester) =>
+        ModalRoute.of(tester.element(find.byType(FolderView)))! as FolderRoute;
+    Rect panel(WidgetTester tester) =>
+        tester.getRect(find.descendant(of: find.byType(FolderView), matching: find.byType(MenuGlass)));
+
+    /// Opens the folder called [folder], picks [app] up in it, and carries it out of the
+    /// panel, the finger still down.
+    Future<TestGesture> carryOut(WidgetTester tester, String folder, String app) async {
+      await tester.tap(find.text(folder));
+      await tester.pumpAndSettle();
+      final finger = await tester.startGesture(tester.getCenter(find.text(app)));
+      await tester.pump(const Duration(milliseconds: 600)); // a long press: the menu opens, held
+      await tester.pumpAndSettle();
+      await finger.moveBy(const Offset(0, -30)); // dragging: the menu closes
+      await tester.pumpAndSettle();
+      expect(route(tester).animation!.value, 1); // still in the panel: open
+      final out = panel(tester);
+      await finger.moveTo(Offset(out.center.dx, out.top - 40));
+      await tester.pumpAndSettle();
+      return finger;
+    }
+
+    testWidgets('closes it, and leaves it when dropped on the page', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final folder = store.createFolder('phone', name: 'Chats', apps: [whatsapp]);
+      await tester.pumpAndSettle();
+
+      final finger = await carryOut(tester, 'Chats', 'WhatsApp');
+      // Closed, though the finger is still down: it is still there, out of sight.
+      expect(route(tester).animation!.value, 0);
+      expect(route(tester).isActive, isTrue);
+      expect(store.folderOf(whatsapp), folder);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsNothing);
+      expect(store.folderOf(whatsapp), isNull);
+      expect(store.categoryOf(whatsapp), 'phone');
+      expect([for (final i in store.items('phone')) i.label], ['Chats', 'WhatsApp']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('moves to a category in the bar', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      store.createFolder('phone', name: 'Chats', apps: [whatsapp]);
+      await tester.pumpAndSettle();
+
+      var finger = await carryOut(tester, 'Chats', 'WhatsApp');
+      await finger.moveTo(tester.getCenter(slots.at(1))); // Internet
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.folderOf(whatsapp), isNull);
+      expect(store.categoryOf(whatsapp), 'internet');
+
+      // Onto its own folder's category, it only leaves the folder.
+      store.addToFolder(store.folders.values.single.id, whatsapp);
+      await tester.pumpAndSettle();
+      finger = await carryOut(tester, 'Chats', 'WhatsApp');
+      await finger.moveTo(tester.getCenter(slots.at(0))); // Communication
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.folderOf(whatsapp), isNull);
+      expect(store.categoryOf(whatsapp), 'phone');
+    });
+
+    testWidgets("onto an app, takes its place in custom order, and doesn't ask to switch to it", (
+      tester,
+    ) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final folder = store.createFolder('internet', name: 'Browsers', apps: [chrome]);
+      await tester.tap(slots.at(1)); // Internet
+      await tester.pumpAndSettle();
+      List<String> internet() => [for (final i in store.items('internet')) i.label];
+
+      expect(store.sort, SortMode.name);
+      var finger = await carryOut(tester, 'Browsers', 'Chrome');
+      await finger.moveTo(tester.getCenter(find.text('Firefox')));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(GlassDialog), findsNothing);
+      expect(store.sort, SortMode.name);
+      expect(store.folderOf(chrome), isNull);
+      expect(internet(), ['Browsers', 'Chrome', 'Firefox']);
+
+      store.addToFolder(folder.id, chrome);
+      store.useCustomOrder();
+      await tester.pumpAndSettle();
+      finger = await carryOut(tester, 'Browsers', 'Chrome');
+      await finger.moveTo(tester.getCenter(find.text('Firefox')));
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.folderOf(chrome), isNull);
+      expect(internet(), ['Browsers', 'Firefox', 'Chrome']); // in Firefox's place, as on the page
+    });
+
+    testWidgets('stays in it when dropped back on the folder', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final folder = store.createFolder('phone', name: 'Chats', apps: [whatsapp]);
+      await tester.pumpAndSettle();
+
+      final finger = await carryOut(tester, 'Chats', 'WhatsApp');
+      // The folder's icon, under where the panel was: the closed panel lets the drop through.
+      await finger.moveTo(tester.getCenter(find.byType(FolderIcon)));
+      await tester.pumpAndSettle();
+      // Over the folder, which grows to take it in: not over the panel.
+      final grown = find.ancestor(of: find.byType(FolderIcon), matching: find.byType(AnimatedScale));
+      expect(tester.widget<AnimatedScale>(grown.first).scale, greaterThan(1));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsNothing);
+      expect(store.folderOf(whatsapp), folder);
+    });
+
+    testWidgets('dragged and dropped inside the panel, leaves it open', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final folder = store.createFolder('phone', name: 'Chats', apps: [whatsapp]);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chats'));
+      await tester.pumpAndSettle();
+
+      final finger = await tester.startGesture(tester.getCenter(find.text('WhatsApp')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      await finger.moveBy(const Offset(0, -30));
+      await tester.pumpAndSettle();
+      expect(panel(tester).contains(tester.getCenter(find.text('WhatsApp').first)), isTrue);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsOneWidget);
+      expect(route(tester).animation!.value, 1);
+      expect(store.folderOf(whatsapp), folder);
+      // Its barrier takes touches again: a tap outside closes it, and leaves the app in it.
+      await tester.tapAt(const Offset(780, 20));
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsNothing);
+      expect(store.folderOf(whatsapp), folder);
+    });
+
+    testWidgets('Back while it is carried closes the folder and leaves the app in it', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      final folder = store.createFolder('phone', name: 'Chats', apps: [whatsapp]);
+      await tester.pumpAndSettle();
+
+      final finger = await carryOut(tester, 'Chats', 'WhatsApp');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsNothing);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(store.folderOf(whatsapp), folder);
+      expect(find.text('Communication'), findsOneWidget); // the drawer is still open
+    });
+  });
+
   testWidgets("a folder's icon is on Liquid Glass, unless Glass folders is turned off", (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));

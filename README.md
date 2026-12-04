@@ -62,6 +62,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 | Do something with an app | Long press it: App info, Add to folder, Move to category, Hide, Uninstall |
 | Move an app | Drag it onto a category in the bar, or onto another icon to take its place |
 | Make a folder | Long press an app › **Add to folder**, or **⋯ › Add folder** |
+| Take an app out of a folder | Drag it out of the open folder, and drop it where it goes |
 | Rename a category or change its icon | Long press it in the bar, or long press its name above the icons |
 | Open the quick menu | Tap the category's name |
 | Close Drawer | Pull it down, or press Back |
@@ -126,6 +127,7 @@ Choose a built-in category under **Add category** to add a narrow one. Drawer of
 
 - To make a folder, long press an app, then choose **Add to folder** (a new folder or an existing one), or use **⋯ › Add folder**. To put an app in, drag it onto the folder.
 - Tap a folder to open it. As in Smart Launcher, it opens over its icon and leans toward the nearer edge of the screen. Tap its name to rename it, and drag inside it to reorder.
+- To take an app out, drag it out of the open folder. The folder closes, and you drop the app where it goes: on the page to put it next to the folder (in Custom order, onto another icon to take its place), on a category in the bar to move it there, or on another folder.
 - Long press a folder to rename it, move it to another category, or remove it. Its apps go back into the category.
 - A folder's icon is a rounded square of Liquid Glass with its first four apps on it. Lots of glass folders on one page are heavy on older phones, so **⋯ › Settings › Appearance › Glass folders** can put them on a plain tinted square instead.
 

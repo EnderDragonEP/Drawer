@@ -4,6 +4,10 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
+### Added
+
+- Drag an app out of an open folder to take it out. The folder closes as the app leaves it, and you drop the app on the page, on a category in the bar, or on another folder.
+
 ### Changed
 
 - In a folder's long-press menu, **Remove folder (keep apps)** is now just **Remove folder**.

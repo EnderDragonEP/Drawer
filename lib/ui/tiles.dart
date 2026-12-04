@@ -158,6 +158,7 @@ class ItemTile extends StatelessWidget {
     required this.width,
     this.categoryId,
     this.folderId,
+    this.folderRoute,
     this.draggable = true,
     this.onOpened,
   });
@@ -171,6 +172,9 @@ class ItemTile extends StatelessWidget {
 
   /// The folder the tile is in, when it is shown inside an open folder.
   final String? folderId;
+
+  /// The route of that open folder, which closes when the app is dragged out of it.
+  final FolderRoute? folderRoute;
   final bool draggable;
 
   /// Called after the tile's app was launched.
@@ -213,17 +217,23 @@ class ItemTile extends StatelessWidget {
           onDragStarted: () {
             _held = MenuHold();
             _menu(ctx, hold: _held);
+            folderRoute?.dragStarted();
           },
           onDragUpdate: (d) {
             if (_held != null && (d.globalPosition - _downAt).distance > 20) {
               _held!.cancel();
               _held = null;
             }
+            // Dragged out of its folder's panel, the app leaves the folder: it closes.
+            if (_held == null) folderRoute?.dragged(d.globalPosition);
           },
           onDragEnd: (_) {
             _held?.release();
             _held = null;
           },
+          // These two are called even if the tile is gone by then.
+          onDragCompleted: () => folderRoute?.dragEnded(),
+          onDraggableCanceled: (_, _) => folderRoute?.dragEnded(),
           child: Listener(
             onPointerDown: (e) => _downAt = e.position,
             child: InkWell(
@@ -250,19 +260,33 @@ class ItemTile extends StatelessWidget {
 
   bool _accepts(DragPayload p) {
     if (p.key == item.key) return false;
+    // In an open folder, only its own apps, to reorder them. On the page, anything: an app
+    // dragged out of a folder too (the folder has closed by then).
     if (folderId != null) return p.folderId == folderId;
-    return p.folderId == null;
+    return true;
   }
 
   Future<void> _drop(BuildContext context, DragPayload p) async {
     final folder = folderId;
     final it = item;
+    final from = p.folderId;
+    final category = categoryId;
     if (folder != null) {
       if (await confirmCustomOrder(context, store)) store.moveInFolder(folder, p.key, it.key);
     } else if (it is FolderItem && !p.isFolder) {
-      store.addToFolder(it.folder.id, p.key);
-    } else if (categoryId != null) {
-      if (await confirmCustomOrder(context, store)) store.reorder(categoryId!, p.key, it.key);
+      // Back on its own folder, an app stays in it.
+      if (it.folder.id != from) store.addToFolder(it.folder.id, p.key);
+    } else if (from != null && category != null) {
+      // Out of its folder, onto an app: in custom order it takes the app's place, else the
+      // sorting puts it where it goes. Not asking to switch to custom order, as on the page:
+      // most of what is behind a folder is apps, so the question would come with nearly every
+      // app dragged out of one.
+      store.categoryOfKey(p.key) == category
+          ? store.removeFromFolder(p.key)
+          : store.moveToCategory(p.key, category);
+      if (store.sort == SortMode.custom) store.reorder(category, p.key, it.key);
+    } else if (category != null) {
+      if (await confirmCustomOrder(context, store)) store.reorder(category, p.key, it.key);
     }
   }
 

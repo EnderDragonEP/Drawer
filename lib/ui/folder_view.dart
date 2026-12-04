@@ -24,18 +24,99 @@ Future<void> openFolder(BuildContext context, DrawerStore store, String folderId
           (from.center.dx / screen.width * 2 - 1).clamp(-1.0, 1.0),
           (from.center.dy / screen.height * 2 - 1).clamp(-1.0, 1.0),
         );
-  return showGeneralDialog(
-    context: context,
-    barrierDismissible: true,
+  late final FolderRoute route;
+  route = FolderRoute(
     barrierLabel: tr.closeFolder,
     barrierColor: Palette.of(context).dimBehindGlass(regular: Colors.black38),
-    transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (_, _, _) => OnGlass(
-      child: FolderView(store: store, folderId: folderId, alignment: at),
+      child: FolderView(store: store, folderId: folderId, route: route, alignment: at),
     ),
     // The page fills the screen, so [at] is the icon's centre.
     transitionBuilder: (_, animation, _, child) =>
         growGlass(animation, alignment: at, from: from == null ? 0.92 : 0.5, child: child),
+  );
+  return Navigator.of(context, rootNavigator: true).push(route);
+}
+
+/// An open folder. An app dragged out of its panel closes it with the finger still down, so
+/// that the app can be dropped on what is behind: the page, a category in the bar, another
+/// folder.
+///
+/// Taking the route off the navigator then would cancel every pointer that is down, and the
+/// drag with it. So until the drag ends, the folder only looks closed: it plays its closing
+/// animation, and its panel lets touches and drops through to the page.
+///
+/// Its barrier lets them through as soon as an app is picked up: a drag finds what is under
+/// the finger before it tells where the finger is, so the page has to be there to be found
+/// on the very move that leaves the panel, for an app let go of right there. The panel is
+/// over the barrier, so while the finger is on it, the folder's own apps take the drop.
+class FolderRoute extends RawDialogRoute<void> {
+  FolderRoute({
+    required super.pageBuilder,
+    required super.transitionBuilder,
+    required super.barrierLabel,
+    required super.barrierColor,
+  }) : super(barrierDismissible: true, transitionDuration: const Duration(milliseconds: 180));
+
+  /// On the folder's glass panel (see [FolderView]): out of it, a dragged app leaves.
+  final panel = GlobalKey();
+
+  /// Whether one of the folder's apps is being dragged.
+  bool _dragging = false;
+
+  /// The closing animation, once an app has been dragged out of the panel.
+  TickerFuture? _closing;
+
+  bool get _aside => _closing != null;
+
+  /// An app in the folder has been picked up.
+  void dragStarted() {
+    if (_dragging || !isActive) return;
+    _dragging = true;
+    // The barrier is built again for it (see buildModalBarrier).
+    changedInternalState();
+  }
+
+  /// An app in the folder is dragged, the finger at [position] on the screen. Out of the
+  /// panel, the folder closes.
+  void dragged(Offset position) {
+    if (_aside || !isCurrent) return;
+    final box = panel.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final rect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+    if (rect.contains(position)) return;
+    _closing = controller!.reverse();
+    changedInternalState();
+  }
+
+  /// The drag of an app in the folder has ended. If the folder closed for it, the route goes
+  /// now, once it is out of sight; else the barrier takes touches again.
+  void dragEnded() {
+    _dragging = false;
+    final closing = _closing;
+    if (closing == null) {
+      if (isActive) changedInternalState();
+      return;
+    }
+    closing.whenCompleteOrCancel(() {
+      if (isActive) navigator?.removeRoute(this);
+    });
+  }
+
+  @override
+  Widget buildModalBarrier() =>
+      IgnorePointer(ignoring: _dragging || _aside, child: super.buildModalBarrier());
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => IgnorePointer(
+    // Even once closed: a route at rest takes touches again, though nothing of it shows.
+    ignoring: _aside,
+    child: super.buildTransitions(context, animation, secondaryAnimation, child),
   );
 }
 
@@ -44,6 +125,7 @@ class FolderView extends StatelessWidget {
     super.key,
     required this.store,
     required this.folderId,
+    required this.route,
     this.alignment = Alignment.center,
   });
   final DrawerStore store;
@@ -51,6 +133,9 @@ class FolderView extends StatelessWidget {
   /// Where the panel sits on screen (see [openFolder]).
   final Alignment alignment;
   final String folderId;
+
+  /// The route the folder is open in, which its apps tell when they are dragged.
+  final FolderRoute route;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +160,7 @@ class FolderView extends StatelessWidget {
               alignment: alignment,
               // A floating glass card (iOS 26): it refracts the icons and wallpaper behind it.
               child: MenuGlass(
+                key: route.panel,
                 radius: 34,
                 child: Material(
                   type: MaterialType.transparency,
@@ -158,6 +244,7 @@ class FolderView extends StatelessWidget {
                                   width: width,
                                   categoryId: folder.category,
                                   folderId: folder.id,
+                                  folderRoute: route,
                                 ),
                               ),
                             ),
