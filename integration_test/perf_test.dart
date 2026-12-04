@@ -245,6 +245,17 @@ Future<void> _scenarios(
         await _settle(tester);
       }
     });
+    // A folder moved from the start to the end, and back: every other folder slides to its
+    // new place.
+    await timed('folders_slide_$kind', () async {
+      for (var i = 0; i < 6; i++) {
+        final keys = [for (final it in store.items(folders.id)) it.key];
+        i.isEven
+            ? store.placeAt(folders.id, keys.first, keys.length - 1)
+            : store.placeAt(folders.id, keys.last, 0);
+        await _settle(tester);
+      }
+    });
   }
   store.importBackup(before);
   await _settle(tester);
