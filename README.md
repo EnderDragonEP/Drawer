@@ -19,13 +19,17 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 
 ## Screenshots
 
-| 🫧 The lens, dragged along the bar | 📁 A folder | 🔤 The index strip, pulled out of the side bar |
+| 🫧 Liquid Glass | 📁 Folder | 🔤 Index strip |
 | --- | --- | --- |
 | <img src=".asset/screenshot-lens.png" alt="A finger drags the bar's lens from Media to Utilities. The lifted lens bends the icons under it, with rainbow edges, and Utilities is already open" width="260"> | <img src=".asset/screenshot-folder.png" alt="The Google folder open over its icon in Utilities: a glass panel with Calendar, Drive, Files and Maps" width="260"> | <img src=".asset/screenshot-index.png" alt="With the bar at the right, the strip of letters pulled out beside it, held on C, and every app starting with C below" width="260"> |
 
-| 📋 An app's popup | ⋯ The ⋯ menu | 🎨 Appearance |
-| --- | --- | --- |
-| <img src=".asset/screenshot-popup.png" alt="The long-press popup of Notes: its name, package and version, then Add to folder, Move to category, Hide and Uninstall" width="260"> | <img src=".asset/screenshot-menu.png" alt="The ⋯ menu, a glass sheet: Add folder, Add category, the sorting capsules, Edit categories, Reorder apps, Hidden apps and Settings" width="260"> | <img src=".asset/screenshot-appearance.png" alt="Settings › Appearance: Light and Dark previews, Automatic, Material You, and a sample of Liquid Glass with its clear-to-tinted slider" width="260"> |
+| 📋 App's popup | ⋯ 3-dot menu |
+| --- | --- |
+| <img src=".asset/screenshot-popup.png" alt="The long-press popup of Notes: its name, package and version, then Add to folder, Move to category, Hide and Uninstall" width="260"> | <img src=".asset/screenshot-menu.png" alt="The ⋯ menu, a glass sheet: Add folder, Add category, the sorting capsules, Edit categories, Reorder apps, Hidden apps and Settings" width="260">
+
+| ⚙️ Settings | 🎨 Appearance |
+| --- | --- |
+| <img src=".asset/screenshot-settings-full.png" alt="Settings, from top to bottom: Appearance and Icon pack; Layout, with Columns, Category bar position, Stack apps from bottom, Move icons down, Icon labels and Categories label; Gestures, with Search apps by index and Gesture support; System, with Hide from Recents; Backup, with Export backup, Import backup and Import from Smart Launcher; About, with the GitHub repository and the third-party notices; and the version" width="260"> | <img src=".asset/screenshot-appearance-full.png" alt="Settings › Appearance, from top to bottom: Light and Dark previews, Automatic and Material You; the Liquid Glass sample, its clear-to-tinted slider and Glass folders; Wallpaper, with the picture, Capture, Choose a picture instead, Blur and its slider, Dark Appearance Dims Wallpaper and Ask when the wallpaper changes; and Glass quality: Best, Balanced or Fast" width="260"> |
 
 ## Quick start
 
