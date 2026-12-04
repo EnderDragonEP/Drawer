@@ -25,11 +25,19 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 
 | 📋 App's popup | ⋯ 3-dot menu |
 | --- | --- |
-| <img src=".asset/screenshot-popup.png" alt="The long-press popup of Notes: its name, package and version, then Add to folder, Move to category, Hide and Uninstall" width="260"> | <img src=".asset/screenshot-menu.png" alt="The ⋯ menu, a glass sheet: Add folder, Add category, the sorting capsules, Edit categories, Reorder apps, Hidden apps and Settings" width="260">
+| <img src=".asset/screenshot-popup.png" alt="The long-press popup of Notes: its name, package and version, then Add to folder, Move to category, Hide and Uninstall" width="260"> | <img src=".asset/screenshot-menu.png" alt="The ⋯ menu, a glass sheet: Add folder, Add category, the sorting capsules, Edit categories, Reorder apps, Hidden apps and Settings" width="260"> |
 
-| ⚙️ Settings | 🎨 Appearance |
-| --- | --- |
-| <img src=".asset/screenshot-settings-full.png" alt="Settings, from top to bottom: Appearance and Icon pack; Layout, with Columns, Category bar position, Stack apps from bottom, Move icons down, Icon labels and Categories label; Gestures, with Search apps by index and Gesture support; System, with Hide from Recents; Backup, with Export backup, Import backup and Import from Smart Launcher; About, with the GitHub repository and the third-party notices; and the version" width="260"> | <img src=".asset/screenshot-appearance-full.png" alt="Settings › Appearance, from top to bottom: Light and Dark previews, Automatic and Material You; the Liquid Glass sample, its clear-to-tinted slider and Glass folders; Wallpaper, with the picture, Capture, Choose a picture instead, Blur and its slider, Dark Appearance Dims Wallpaper and Ask when the wallpaper changes; and Glass quality: Best, Balanced or Fast" width="260"> |
+<table>
+  <thead>
+    <tr><th>⚙️ Settings</th><th>🎨 Appearance</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><img src=".asset/screenshot-settings-full.png" alt="Settings, from top to bottom: Appearance and Icon pack; Layout, with Columns, Category bar position, Stack apps from bottom, Move icons down, Icon labels and Categories label; Gestures, with Search apps by index and Gesture support; System, with Hide from Recents; Backup, with Export backup, Import backup and Import from Smart Launcher; About, with the GitHub repository and the third-party notices; and the version" width="260"></td>
+      <td valign="top"><img src=".asset/screenshot-appearance-full.png" alt="Settings › Appearance, from top to bottom: Light and Dark previews, Automatic and Material You; the Liquid Glass sample, its clear-to-tinted slider and Glass folders; Wallpaper, with the picture, Capture, Choose a picture instead, Blur and its slider, Dark Appearance Dims Wallpaper and Ask when the wallpaper changes; and Glass quality: Best, Balanced or Fast" width="260"></td>
+    </tr>
+  </tbody>
+</table>
 
 ## Quick start
 
@@ -128,7 +136,8 @@ Choose a built-in category under **Add category** to add a narrow one. Drawer of
 - **Light**, **Dark** or **Automatic**, which follows the phone (the default).
 - **Material You** (on by default) tints the open category, buttons, switches and checkmarks with your phone's colors instead of iOS blue. On Android 12 and later that's the palette Android makes from your wallpaper. On older versions, it's a palette made from the wallpaper's main color.
 - **Liquid Glass** is a slider, as in iOS 27, from clear at the left to tinted at the right, with a sample of the glass over your wallpaper. The middle, where the thumb settles, is the package's iOS 27 glass as it comes.
-- **Wallpaper**: Android draws the wallpaper where the glass can't see it, and doesn't let apps read it. So, like Smart Launcher, Drawer keeps a picture of it, made with **Capture** or **Choose a picture**.
+- **Glass folders** (see [Folders](#folders)).
+- **Wallpaper**: Android draws the wallpaper where the glass can't see it, and doesn't let apps read it. So, like Smart Launcher, Drawer keeps a picture of it, made with **Capture** or **Choose a picture instead**.
   - **Blur** blurs that picture, and the slider under it sets how much.
   - **Dark Appearance Dims Wallpaper** darkens the picture in dark mode.
   - **Ask when the wallpaper changes** asks once, for each new wallpaper, whether to capture it.
@@ -139,7 +148,6 @@ Choose a built-in category under **Add category** to add a narrow one. Drawer of
   - **Best** is the full glass, which bends what's behind it like a lens.
   - **Balanced** is a lighter shader over a blur.
   - **Fast** is a blur and a tint, with no shader.
-- **Glass folders** (see [Folders](#folders)).
 
 ## Icon packs
 
