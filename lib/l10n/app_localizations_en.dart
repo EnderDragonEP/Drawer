@@ -124,7 +124,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeFromFolder => 'Remove from folder';
 
   @override
-  String get removeFolderKeepApps => 'Remove folder (keep apps)';
+  String get removeFolder => 'Remove folder';
 
   @override
   String appCount(int count) {

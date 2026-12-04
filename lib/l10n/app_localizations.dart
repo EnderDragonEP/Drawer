@@ -316,11 +316,11 @@ abstract class AppLocalizations {
   /// **'Remove from folder'**
   String get removeFromFolder;
 
-  /// No description provided for @removeFolderKeepApps.
+  /// No description provided for @removeFolder.
   ///
   /// In en, this message translates to:
-  /// **'Remove folder (keep apps)'**
-  String get removeFolderKeepApps;
+  /// **'Remove folder'**
+  String get removeFolder;
 
   /// No description provided for @appCount.
   ///

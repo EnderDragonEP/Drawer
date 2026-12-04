@@ -2433,6 +2433,7 @@ void main() {
     await tester.longPress(find.text('Chats'));
     await tester.pumpAndSettle();
     expect(find.text('1 app'), findsOneWidget);
+    expect(find.text('Remove folder'), findsOneWidget);
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     expect(find.byType(GlassDialog), findsOneWidget);

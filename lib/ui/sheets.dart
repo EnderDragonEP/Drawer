@@ -880,7 +880,7 @@ Future<void> showFolderMenu(
       popupItem(
         popup,
         CupertinoIcons.folder_badge_minus,
-        tr.removeFolderKeepApps,
+        tr.removeFolder,
         () => store.ungroup(folderId),
         destructive: true,
       ),

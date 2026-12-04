@@ -4,6 +4,10 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
+### Changed
+
+- In a folder's long-press menu, **Remove folder (keep apps)** is now just **Remove folder**.
+
 ### Fixed
 
 - In Settings, the line under a row that opens a page (Appearance, the Backup rows, GitHub repository) starts after the row's icon, as it does under the other rows.

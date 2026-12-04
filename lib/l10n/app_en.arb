@@ -56,7 +56,7 @@
   "newFolder": "New folder",
   "addToFolder": "Add to folder",
   "removeFromFolder": "Remove from folder",
-  "removeFolderKeepApps": "Remove folder (keep apps)",
+  "removeFolder": "Remove folder",
   "appCount": "{count, plural, =1{1 app} other{{count} apps}}",
   "@appCount": {
     "placeholders": {
