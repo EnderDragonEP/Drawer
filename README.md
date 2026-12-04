@@ -60,7 +60,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 | Go to another category | Tap it in the bar, swipe sideways on the icons, or drag the bar's lens along it |
 | Find an app | Tap 🔍 in the title bar, or touch a letter on the index strip |
 | Do something with an app | Long press it: App info, Add to folder, Move to category, Hide, Uninstall |
-| Move an app | Drag it onto a category in the bar. Hold it there a moment to open that category, then drop it where you want it. Drop it on another icon to take its place |
+| Move an app | Drag it onto a category in the bar. Hold it there a moment to open that category, then drop it where you want it. Drop it on another icon to take its place; in Custom order, hold it there and the others make room |
 | Make a folder | Long press an app › **Add to folder**, or **⋯ › Add folder** |
 | Take an app out of a folder | Drag it out of the open folder, and drop it where it goes |
 | Rename a category or change its icon | Long press it in the bar, or long press its name above the icons |
@@ -121,7 +121,7 @@ Each app first gets a narrow category (Social, Photography, Music, Finance and s
 
 Choose a built-in category under **Add category** to add a narrow one. Drawer offers to move in the apps that belong there, and sends new apps of that kind there from then on. A category you remove isn't brought back, and **⋯ › Reorder apps** sorts everything again.
 
-**⋯ › Sorting** orders the icons in a category: By name · By install time (newest first) · By usage (launches from Drawer) · By icon color · Custom. To take another icon's place, drag an icon onto it. If the category isn't in Custom order yet, Drawer asks first, then starts the custom order from what's on screen.
+**⋯ › Sorting** orders the icons in a category: By name · By install time (newest first) · By usage (launches from Drawer) · By icon color · Custom. To take another icon's place, drag an icon onto it. If the category isn't in Custom order yet, Drawer asks first, then starts the custom order from what's on screen. In Custom order, hold the icon over another for a moment: the others slide apart, and a faint copy of it shows where it will go. Move on and the gap follows. Let go anywhere on the page, and it goes into the gap. This works in an open folder too, and on another category's page after you've held the icon over that category in the bar.
 
 ## Folders
 
@@ -177,6 +177,7 @@ Pinned shortcuts, web apps and archived apps aren't imported yet, because Drawer
 - Pinned shortcuts, web apps and archived apps aren't listed. Neither is a private space (Android 15), which Android only shows to the default launcher.
 - The glass sees a picture of your wallpaper, not the wallpaper itself. A live wallpaper is a still frame behind the glass, and a new wallpaper has to be captured again (Drawer asks).
 - The glass is heavy on older phones. On a Galaxy S10, a page of 40 glass folders scrolls at about a third of the frame rate of 40 plain ones. Turning **Glass folders** off helps, and so does **Balanced** quality, which ran better there than **Fast**. Making lots of small glass surfaces cheap is up to liquid_glass_widgets.
+- Glass folders sliding to new places are heavier still, over a picture of the wallpaper: each moves on its own, so the page is drawn anew on every frame of the slide, where a scroll only moves it. On the emulator, 20 glass folders sliding at once took 46 ms a frame to draw (19 ms scrolling, 12 ms with plain folders). Over the real wallpaper the slide costs no more than a scroll.
 - With gesture navigation, Android lets Drawer keep only 200 dp of a screen edge for the side bar, counted from the bottom. Above that, a swipe in from the edge is Back.
 - Drawer is in English only so far, though its text is ready to be translated (see [Translating](#translating)).
 
@@ -307,7 +308,7 @@ dart run tool/perf_report.dart [folder of an earlier run]
 ```
 
 - Keep `--keep-app-running`. Without it, `flutter drive` uninstalls Drawer when the test ends, and its settings, categories and wallpaper picture go with it.
-- The test swipes between categories, opens the quick menu and the ⋯ menu, pulls the drawer part way down, opens an icon's popup, and drags the bar's lens and slides along the index strip. It then moves the bar to the right and swipes and drags again. Last, it scrolls and swipes a category of 40 folders, with Glass folders on and off. It does all of this over the real wallpaper, then over a picture of one.
+- The test swipes between categories, opens the quick menu and the ⋯ menu, pulls the drawer part way down, opens an icon's popup, and drags the bar's lens and slides along the index strip. It then moves the bar to the right and swipes and drags again. Last, it scrolls and swipes a category of 40 folders, and moves one from the start to the end and back so that the others slide, with Glass folders on and off. It does all of this over the real wallpaper, then over a picture of one.
 - `--dart-define=PERF_ONLY=sheet` (say) runs one scenario on its own. `--dart-define=PERF_GLASS=balanced` (or `best`, `fast`) uses that glass quality instead of the one in Settings.
 - It runs on a copy of the saved state (`perf/` in the data folder), so the real one is left alone. It prints each scenario's name as it starts (`perf: …`). If the drawer leaves the screen (a drag read as a pull to close), no more frames come and the test waits forever; the last name printed shows where.
 - The profile build needs network access for its Dart VM service. On phones that block it for each app separately (LineageOS, say), allow network access in Drawer's app settings first.
@@ -340,6 +341,7 @@ lib/
     drawer_page.dart       the App page: title bar, pages, the bar along the bottom, search, index strip
     side_bar.dart          the bar at a side, its lens, and the index strip pulled out of it
     tiles.dart             icons, folder icons, the grid
+    moving.dart            how icons move: the springs, the gap made for one, a dropped icon's flight
     folder_view.dart       an open folder
     popup.dart             the long-press popup, and the glass of menus and folders
     sheets.dart            menus, sheets, dialogs, toasts, pickers and the quick menu
@@ -372,6 +374,7 @@ CHANGELOG.md               what changed in each version
 - **The bar along the bottom gets help from the app.** The package's bar knows taps and drags. Dropping an icon on a category, holding one over it to open it, and long pressing one are handled by the app, in a slot over each category (`CategorySlot`) that lets every other touch through. The app also draws the names (`TabFace`), since the bar doesn't shorten long ones. The bar only reports where a drag ends, so the app follows the finger itself to open categories along the way (`_CategoryBarState`).
 - **The bar at a side is the app's own.** Turned on its side, the package's tab bar comes out bent: its glass doesn't turn with it. Its upright widgets don't fit either: the segmented control takes six segments at most, and the vertical tab bar has no names and a lens that bends nothing. So `lib/ui/side_bar.dart` puts the package's `AnimatedGlassIndicator` (the pill and lens of its own bars) on a strip of glass, with its lens optics (`IndicatorLensOptics`), its jelly springs (`IndicatorJellyBuilder`) and its `GlassGlow`. It moves to the bottom bar's measures: 4% bigger under a finger, a lens 11 dp longer and 8 dp wider than the pill, and the icon under it 16% bigger. Since the app places the lens itself, it can pull the lens out of the bar as the index strip. `IndicatorJellyBuilder` isn't exported, so it's imported from `package:liquid_glass_widgets/utils/indicator_jelly.dart`. That's the one place the app reaches past the package's front door; if an update moves the file, the build fails there.
 - **The bars float over the pages.** The pages are as big as the screen, and each keeps the bar's room free inside its own scrolling (`_BarBelow`, and the lane in `atSide` and `_pager`, in `lib/ui/drawer_page.dart`). That's how icons can scroll under the bar. The bar has a `GlassBackdropGroup` of its own, which the index strip beside the icons shares. A group reads the screen when its first glass paints, so in the page's group the bar would read the screen before the icons were drawn, and wouldn't blur them.
+- **Icons move on the package's springs.** liquid_glass_widgets has no grid or drag and drop to borrow (its `GlassReorderableList` is a list of rows), so the motion is the app's own, on the package's SwiftUI spring presets (`GlassSpring`, in `lib/ui/moving.dart`). A grid's tiles are one run, each under its item's key (`ItemGrid` in `lib/ui/tiles.dart`). When the order changes, each tile is drawn from its old cell and slides to its new one, and the grid's height follows. Cells are all one size, so nothing is measured. A dropped icon flies on the navigator's overlay (`IconFlight`) to where its tile says it is, or shrinks into the folder or category that took it.
 - **Move icons down comes from Smart Launcher.** Its `DrawerPanel` gives the grid a fifth of the screen's height, less the system bars, as room above it to scroll into, on an upright screen taller than 500 dp. Drawer does the same in `_Lowered`. One difference: Smart Launcher puts a short category at the bottom whether the setting is on or off, and Drawer only with it on.
 
 </details>

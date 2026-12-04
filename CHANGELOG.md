@@ -8,10 +8,14 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 - Hold an icon you're dragging over a category in the bar for a moment to open that category, then drop the icon where you want it on its page. Dropped on the category straight away, it still just moves there.
 - Drag an app out of an open folder to take it out. The folder closes as the app leaves it, and you drop the app on the page, on a category in the bar, or on another folder.
+- In Custom order, icons make room for the one you're dragging: hold it over another icon for a moment, and the others slide apart to show where it will go. Let go anywhere on the page and it goes there. This works in an open folder too.
+- Moving icons is animated, on springs. A picked-up icon grows, and its place shows a faint copy of it. Let go, it flies into its place, or shrinks into the folder or category that took it, or flies back if nothing did. When the order changes, the other icons slide to their new places, and the title above them follows when a row comes or goes. With **Remove animations** on in Android's settings, everything is in place at once.
 
 ### Changed
 
 - In a folder's long-press menu, **Remove folder (keep apps)** is now just **Remove folder**.
+- An icon dropped on another in Custom order takes that icon's place, wherever it came from. An app dragged out of a folder onto an icon used to go after it.
+- An icon dragged in Custom order no longer lights up what it's over: the gap the others make shows where it will go. A folder still lights up for an app.
 
 ### Fixed
 
