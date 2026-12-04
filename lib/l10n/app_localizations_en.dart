@@ -432,7 +432,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get materialYou => 'Material You';
 
   @override
-  String get materialYouDescription => 'Use your phone\'s colours';
+  String get materialYouDescription => 'Use your phone\'s colors';
 
   @override
   String get liquidGlass => 'Liquid Glass';

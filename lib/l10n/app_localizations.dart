@@ -847,7 +847,7 @@ abstract class AppLocalizations {
   /// No description provided for @materialYouDescription.
   ///
   /// In en, this message translates to:
-  /// **'Use your phone\'s colours'**
+  /// **'Use your phone\'s colors'**
   String get materialYouDescription;
 
   /// No description provided for @liquidGlass.
