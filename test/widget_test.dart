@@ -1464,6 +1464,44 @@ void main() {
     expect(gap(), lessThan(90));
   });
 
+  testWidgets('Settings: rows of every kind line up', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    // The line between two rows.
+    GlassDivider lineBetween(String title, String next) {
+      final from = tester.getBottomLeft(find.text(title)).dy, to = tester.getTopLeft(find.text(next)).dy;
+      final lines = find.byType(GlassDivider).evaluate().where((e) {
+        final at = tester.getCenter(find.byWidget(e.widget)).dy;
+        return at > from && at < to;
+      });
+      return lines.single.widget as GlassDivider;
+    }
+
+    // Under a row with an icon it starts after the icon: under one that opens a page as
+    // under one with a control.
+    expect(lineBetween('Columns', 'Category bar position').indent, 56);
+    expect(lineBetween('Appearance', 'Icon pack').indent, 56);
+
+    // A title is the same text in every row, starting at the same place: one over a row of
+    // choices as one beside a control.
+    TextStyle style(String title) => tester.renderObject<RenderParagraph>(find.text(title)).text.style!;
+    final choice = style('Category bar position'), control = style('Columns');
+    expect(choice.fontSize, control.fontSize);
+    expect(choice.fontWeight, control.fontWeight);
+    expect(choice.letterSpacing, control.letterSpacing);
+    expect(choice.color!.toARGB32(), control.color!.toARGB32());
+    expect(
+      tester.getTopLeft(find.text('Category bar position')).dx,
+      tester.getTopLeft(find.text('Columns')).dx,
+    );
+  });
+
   testWidgets('Appearance: Dark, Tinted glass and the glass quality reach the App page', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));

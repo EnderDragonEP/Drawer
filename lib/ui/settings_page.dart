@@ -136,12 +136,15 @@ const repositoryUrl = 'https://github.com/EnderDragonEP/Drawer';
 const noticesUrl = '$repositoryUrl/blob/main/THIRD_PARTY_NOTICES.md';
 
 /// A row that opens another page, or, with [external], a web page in the browser.
+///
+/// The row is the tile itself, not something around it: a section looks at each of its rows
+/// for an icon, to start the line under the row after the icon.
 Widget _link(Widget icon, String title, String? value, VoidCallback onTap, {bool external = false}) =>
-    Builder(
-      builder: (context) => GlassListTile(
-        leading: icon,
-        title: Text(title),
-        trailing: Row(
+    GlassListTile(
+      leading: icon,
+      title: Text(title),
+      trailing: Builder(
+        builder: (context) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (value != null)
@@ -161,8 +164,8 @@ Widget _link(Widget icon, String title, String? value, VoidCallback onTap, {bool
               GlassListTile.chevron,
           ],
         ),
-        onTap: onTap,
       ),
+      onTap: onTap,
     );
 
 /// A setting turned on and off with a switch (the package's GlassSwitch, whose thumb lifts
@@ -193,10 +196,16 @@ Widget _choice<T extends Enum>(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // The icon and the title as a tile has them: the same gap, the same text.
         Row(
           children: [
-            if (icon != null) ...[icon, const SizedBox(width: 16)],
-            Text(title, style: TextStyle(fontSize: 17, color: Palette.of(context).text)),
+            if (icon != null) ...[icon, const SizedBox(width: 12)],
+            Expanded(
+              child: DefaultTextStyle(
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Palette.of(context).text),
+                child: Text(title),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 10),
