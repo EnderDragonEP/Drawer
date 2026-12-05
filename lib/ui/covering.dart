@@ -7,8 +7,15 @@ import 'package:flutter/widgets.dart';
 /// is glass over a picture of the wallpaper, drawn in many passes of the GPU, and would be
 /// drawn so again on every frame of a sheet sliding in over it, though nothing in it changes.
 /// At rest nothing is drawn at all, so only these frames count.
+///
+/// Except a page (Settings) on its way out. A page slides the App page a third of the way
+/// off to the left as it comes in, and back as it goes (iOS's page transition). Coming in,
+/// the App page is still in its place when its picture is taken. Going out, it is already
+/// off to the side, and its glass, which places itself by where it is on the screen and not
+/// in the picture, would land that far off in the picture: missing over most of the bar,
+/// until the picture is dropped at the end. So the App page is drawn as it is then.
 class CoverObserver extends NavigatorObserver {
-  /// Whether a route over the first one is in its transition, in or out.
+  /// Whether a route over the first one is in its transition, in or out (but see above).
   final ValueNotifier<bool> moving = ValueNotifier(false);
 
   final _listeners = <Route<Object?>, AnimationStatusListener>{};
@@ -18,10 +25,11 @@ class CoverObserver extends NavigatorObserver {
     if (route is! TransitionRoute || _listeners.containsKey(route)) return;
     final animation = route.animation;
     if (animation == null) return;
-    void listener(AnimationStatus status) => _set(route, status.isAnimating);
+    void listener(AnimationStatus status) =>
+        _set(route, status.isAnimating && !(route is PageRoute && status == AnimationStatus.reverse));
     _listeners[route] = listener;
     animation.addStatusListener(listener);
-    _set(route, animation.status.isAnimating);
+    listener(animation.status);
   }
 
   void _forget(Route<Object?> route) {

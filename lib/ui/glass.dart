@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+// The package's glass as a render object, which it keeps out of its public API: for
+// [repaintGlassUnder]. Pinned by pubspec.lock; a version without it fails to compile here.
+// ignore: implementation_imports
+import 'package:liquid_glass_widgets/src/engine/rendering/liquid_glass_render_object.dart'
+    show LiquidGlassRenderObject;
 
 import '../appearance.dart';
 
@@ -12,6 +17,33 @@ import '../appearance.dart';
 // The package's glass reads the screen back to blur and bend what is behind it. On Impeller
 // each read ends the GPU's render pass and copies the screen, so the App page puts its glass
 // in one GlassBackdropGroup, which shares one read among all of it.
+
+/// Has every piece of the package's glass under [root] paint again in this frame, for glass
+/// that is moving there without being painted again: under a page sliding back in from the
+/// side, in a page swiped across, in a grid scrolled.
+///
+/// The glass places itself by where it is on the screen, when it paints. Glass in a group
+/// with a shared layer for its blur (GlassBackdropGroup.hoisted, as the App page's is) cannot
+/// follow a move of what it is in until it paints again, which it asks for for the next frame:
+/// on every frame of a move it is drawn where it was a frame ago, behind its icons and edges.
+/// Painted in the frame itself, it is where they are.
+///
+/// Called before the frame paints (an animation's tick, a scroll), so that it takes effect in
+/// that frame.
+void repaintGlassUnder(RenderObject root) {
+  glassRepaints++;
+  void visit(RenderObject node) {
+    if (node is LiquidGlassRenderObject) node.markNeedsPaint();
+    node.visitChildren(visit);
+  }
+
+  root.visitChildren(visit);
+}
+
+/// How many times [repaintGlassUnder] has run, for tests: there the glass is not built (it
+/// needs Impeller), so there is none to see painted again.
+@visibleForTesting
+int glassRepaints = 0;
 
 /// Marks glass that lies straight over the wallpaper (the App page's, the sample in
 /// Appearance), and says whether a [picture] of it is drawn there. Without one the real

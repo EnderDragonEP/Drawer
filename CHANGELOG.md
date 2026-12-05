@@ -4,6 +4,10 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
+### Fixed
+
+- Going back from Settings or Edit categories to your apps, the bar's glass no longer goes missing over its right end, with its icons sitting off it, and the index strip's glass no longer disappears, until everything snaps into place at the end. The glass now slides back in with the page. Glass that moves with what's under it (in a swipe between categories, a scroll through glass folders, a pull down) keeps in step with it too, where it trailed a frame behind since 1.1.0.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

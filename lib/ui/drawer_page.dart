@@ -267,6 +267,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   /// Overscrolling a grid at its top pulls the drawer; scrolling back up undoes it.
   bool _onScroll(ScrollNotification n) {
+    // What scrolls carries glass with it: the title bars' buttons, glass folders.
+    if (n is ScrollUpdateNotification) _glassFollows();
     if (n.metrics.axis == Axis.horizontal) {
       // The pages, sliding: drawn as they slide (see [_freeze]).
       if (n is ScrollStartNotification || n is ScrollEndNotification) {
@@ -416,6 +418,24 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   void _onMoved(AnimationStatus _) => _freeze();
 
+  /// Has the page's glass paint again in this frame, where something moves it without
+  /// painting it: the page sliding back in from under Settings ([_RouteMoves]), the pages or
+  /// a grid scrolling ([_onScroll]), a pull, a screen of it coming in. Without it, the glass is
+  /// drawn a frame behind (see [repaintGlassUnder]). Once a frame, however many tell of it.
+  ///
+  /// Not while the page is drawn as its picture: its glass then is the picture's.
+  void _glassFollows() {
+    if (_followed || !mounted || _frozen.allowSnapshotting) return;
+    final page = context.findRenderObject();
+    if (page == null) return;
+    _followed = true;
+    repaintGlassUnder(page);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _followed = false);
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  bool _followed = false;
+
   /// The wallpaper already asked about, so each change is asked about once.
   int? _askedWallpaper;
   bool _checkingWallpaper = false;
@@ -447,6 +467,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     _swap.addStatusListener(_onMoved);
     _settle.addStatusListener(_onMoved);
     _pull.addListener(_freeze);
+    _pull.addListener(_glassFollows);
+    _swap.addListener(_glassFollows);
     store.away.addListener(_freeze);
     IconCache.instance.onColor = store.iconColor;
     Native.onShown = _onShown;
@@ -688,38 +710,41 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         },
         // Pulled down, the whole page fades, the picture with it: the home screen's wallpaper
         // shows through as the drawer goes. Opening, it fades in the same way.
-        child: ListenableBuilder(
-          listenable: Listenable.merge([_pull, _enter]),
-          builder: (context, page) => Opacity(
-            opacity:
-                (1 - _pull.value / 400).clamp(_closing ? 0.0 : 0.2, 1.0) *
-                const Interval(0, 0.6, curve: Curves.easeOut).transform(_enter.value),
-            child: page,
-          ),
-          // The glass bends the picture of the wallpaper drawn behind the page (Android draws
-          // the real wallpaper outside Flutter, where nothing can blur it). All of the page's
-          // glass reads what is behind it together: each read on its own would end the GPU's
-          // render pass and copy the screen (see glass.dart). With the package's hoisting
-          // ([GlassBackdropGroup.hoisted]) the blur of all the group's glass is drawn
-          // together, right over the picture, and its bending shares one copy of the screen,
-          // however many title bars are on screen. Nothing may lie under that glass but the
-          // picture: what is painted between the two is not blurred by it. The bars, which
-          // the icons pass under, and each grid, which is cut off where it scrolls, are groups
-          // of their own for that ([overBottom], [atSide], [ItemGrid]). The group is inside
-          // the fade above, which would keep glass under it out of a group around both.
-          child: _dropFromElsewhere(
-            SnapshotWidget(
-              controller: _frozen,
-              mode: SnapshotMode.permissive,
-              autoresize: true,
-              child: OverWallpaper(
-                picture: store.appearance.background != null,
-                child: GlassBackdropGroup.hoisted(
-                  backdrop: Positioned.fill(child: _background(brightness) ?? const SizedBox.shrink()),
-                  overlay: Positioned.fill(
-                    child: WallpaperTone(
-                      dark: tone,
-                      child: Builder(builder: _scaffold),
+        child: _RouteMoves(
+          onMove: _glassFollows,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_pull, _enter]),
+            builder: (context, page) => Opacity(
+              opacity:
+                  (1 - _pull.value / 400).clamp(_closing ? 0.0 : 0.2, 1.0) *
+                  const Interval(0, 0.6, curve: Curves.easeOut).transform(_enter.value),
+              child: page,
+            ),
+            // The glass bends the picture of the wallpaper drawn behind the page (Android draws
+            // the real wallpaper outside Flutter, where nothing can blur it). All of the page's
+            // glass reads what is behind it together: each read on its own would end the GPU's
+            // render pass and copy the screen (see glass.dart). With the package's hoisting
+            // ([GlassBackdropGroup.hoisted]) the blur of all the group's glass is drawn
+            // together, right over the picture, and its bending shares one copy of the screen,
+            // however many title bars are on screen. Nothing may lie under that glass but the
+            // picture: what is painted between the two is not blurred by it. The bars, which
+            // the icons pass under, and each grid, which is cut off where it scrolls, are groups
+            // of their own for that ([overBottom], [atSide], [ItemGrid]). The group is inside
+            // the fade above, which would keep glass under it out of a group around both.
+            child: _dropFromElsewhere(
+              SnapshotWidget(
+                controller: _frozen,
+                mode: SnapshotMode.permissive,
+                autoresize: true,
+                child: OverWallpaper(
+                  picture: store.appearance.background != null,
+                  child: GlassBackdropGroup.hoisted(
+                    backdrop: Positioned.fill(child: _background(brightness) ?? const SizedBox.shrink()),
+                    overlay: Positioned.fill(
+                      child: WallpaperTone(
+                        dark: tone,
+                        child: Builder(builder: _scaffold),
+                      ),
                     ),
                   ),
                 ),
@@ -1782,4 +1807,41 @@ class _CategoryBarState extends State<_CategoryBar> {
       },
     );
   }
+}
+
+/// Tells [onMove] on every frame of the page's route being moved by a page over it: Settings
+/// slides the App page a third of the way off as it comes, and back as it goes. Its own small
+/// widget, so that what it looks up of the route (which changes as pages come and go) builds
+/// only itself again, not the App page.
+class _RouteMoves extends StatefulWidget {
+  const _RouteMoves({required this.onMove, required this.child});
+  final VoidCallback onMove;
+  final Widget child;
+
+  @override
+  State<_RouteMoves> createState() => _RouteMovesState();
+}
+
+class _RouteMovesState extends State<_RouteMoves> {
+  Animation<double>? _moving;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final moving = ModalRoute.of(context)?.secondaryAnimation;
+    if (moving == _moving) return;
+    _moving?.removeListener(_onMove);
+    _moving = moving?..addListener(_onMove);
+  }
+
+  void _onMove() => widget.onMove();
+
+  @override
+  void dispose() {
+    _moving?.removeListener(_onMove);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

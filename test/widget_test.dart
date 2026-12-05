@@ -1256,6 +1256,69 @@ void main() {
     });
   });
 
+  group('Settings going back off the App page, which slides back in from the side', () {
+    Future<void> openSettings(WidgetTester tester) async {
+      await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the page is drawn as it is, not as its picture', (tester) async {
+      await tester.pumpWidget(drawer(DrawerStore(), pictures: true));
+      await tester.pumpAndSettle();
+      bool asPicture() => tester
+          .widget<SnapshotWidget>(find.byType(SnapshotWidget, skipOffstage: false))
+          .controller
+          .allowSnapshotting;
+
+      // A sheet coming in: as its picture, as before.
+      await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(asPicture(), isTrue);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(asPicture(), isFalse); // at rest
+
+      // Going back: on every frame of it.
+      await tester.tap(find.bySemanticsLabel('Back').last);
+      await tester.pump();
+      var frames = 0;
+      while (tester.binding.hasScheduledFrame && frames < 60) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(asPicture(), isFalse, reason: 'frame $frames of going back');
+        frames++;
+      }
+      expect(frames, greaterThan(5));
+      expect(find.byType(SettingsScaffold), findsNothing);
+    });
+
+    testWidgets('its glass paints again in the very frame it moves, not one behind', (tester) async {
+      await tester.pumpWidget(drawer(DrawerStore()));
+      await tester.pumpAndSettle();
+      await openSettings(tester);
+
+      // Each tick of the slide, after the page has heard of it and before the frame paints:
+      // the page has had its glass paint again (repaintGlassUnder; the glass itself is not
+      // built in tests). Once a tick.
+      final route = ModalRoute.of(tester.element(find.byType(DrawerPage, skipOffstage: false)))!;
+      final seen = <int>[];
+      void onTick() => seen.add(glassRepaints);
+      route.secondaryAnimation!.addListener(onTick);
+      addTearDown(() => route.secondaryAnimation!.removeListener(onTick));
+      final before = glassRepaints;
+      await tester.tap(find.bySemanticsLabel('Back').last);
+      await tester.pumpAndSettle(const Duration(milliseconds: 16));
+      expect(seen.length, greaterThan(5));
+      expect(seen.first, before + 1);
+      for (var i = 1; i < seen.length; i++) {
+        expect(seen[i], seen[i - 1] + 1, reason: 'tick $i');
+      }
+    });
+  });
+
   testWidgets('Settings in the menu holds the layout options', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
