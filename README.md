@@ -1,5 +1,14 @@
 <h1 align="center"><img src=".asset/banner.webp" alt="Drawer"></h1>
 
+<p align="center">
+  <a href="https://rookieenough.github.io/Orion-Data/app/?id=drawer"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="60" align="middle"></a>
+  <a href="https://github.com/EnderDragonEP/Drawer/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="88" align="middle"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/EnderDragonEP/Drawer/releases"><img src="https://img.shields.io/github/downloads/EnderDragonEP/Drawer/total?label=downloads" alt="Downloads"></a>
+</p>
+
 Drawer is an app drawer for Android that works alongside whichever launcher you use. It sorts your apps into categories for you, so any app is a tap or two away, and it wears iOS's Liquid Glass look. Built with Flutter, inspired by Smart Launcher 6.
 
 ## Features
@@ -48,7 +57,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
    - `x86_64`: emulators and some Chromebooks;
    - `universal`: any of them, if you're not sure, though it's nearly three times as big.
 
-   You can also build the APK yourself (see [Build](#build)), or install it over USB with `flutter install`.
+   Or get it from [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=drawer), an app store for open-source apps, which installs the same APK from Releases and tells you when there's a new version. You can also build the APK yourself (see [Build](#build)), or install it over USB with `flutter install`.
 2. Drawer isn't a launcher, so keep your home screen as it is. Put Drawer's icon in the dock, or, if your launcher can open an app with a gesture (a swipe up, say), set that gesture to open Drawer.
 3. The first time Drawer opens, it:
    - sorts your apps into categories (see [Auto sorting](#auto-sorting));
@@ -226,7 +235,7 @@ To move to a new phone, export a backup on the old one and import it on the new 
 
 ## Updating
 
-Install the new APK over the old one, and Android keeps Drawer's data. **⋯ › Settings › About** shows the version you have, and [CHANGELOG.md](CHANGELOG.md) says what changed in each version. Drawer has no internet access, so it doesn't check for updates.
+Install the new APK over the old one, and Android keeps Drawer's data. **⋯ › Settings › About** shows the version you have, and [CHANGELOG.md](CHANGELOG.md) says what changed in each version. Drawer has no internet access, so it doesn't check for updates. If you installed it from [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=drawer), the store tells you when there's a new version, and installs it over the old one.
 
 Android only updates an app with an APK signed with the same key. The APKs on [Releases](https://github.com/EnderDragonEP/Drawer/releases) are signed with Drawer's release key. An APK you build yourself is signed with your computer's debug key instead (see [Build](#build)), so it won't install over a release, and a release won't install over it ("App not installed"). APKs built on two computers have different debug keys too, unless you copy `debug.keystore` between them (`~/.android/`, or `%USERPROFILE%\.android\` on Windows). To switch from one to the other:
 
