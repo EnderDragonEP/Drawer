@@ -356,5 +356,6 @@ String classify(AppInfo app) {
       if (w.contains(entry.key)) return entry.value;
     }
   }
-  return fallbackCategory;
+  // A web app that says nothing else of itself is a site: Internet, not Utilities.
+  return app.web ? 'internet' : fallbackCategory;
 }

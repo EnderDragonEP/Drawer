@@ -45,6 +45,8 @@
   "uninstall": "卸载",
   "appHidden": "已隐藏“{name}”。可在“菜单 › 隐藏的应用”中找到。",
   "versionLabel": "版本 {version}",
+  "webApp": "网页应用",
+  "archivedApp": "已归档",
   "categoryName": "类别名称",
   "changeIcon": "更换图标",
   "icon": "图标",

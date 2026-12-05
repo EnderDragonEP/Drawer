@@ -45,6 +45,8 @@
   "uninstall": "解除安裝",
   "appHidden": "已隱藏「{name}」。可在「選單 › 隱藏的應用程式」中找到。",
   "versionLabel": "版本 {version}",
+  "webApp": "網頁應用程式",
+  "archivedApp": "已封存",
   "categoryName": "類別名稱",
   "changeIcon": "更換圖示",
   "icon": "圖示",

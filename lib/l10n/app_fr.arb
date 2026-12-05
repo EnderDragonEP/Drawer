@@ -45,6 +45,8 @@
   "uninstall": "Désinstaller",
   "appHidden": "{name} est masquée. Retrouvez-la dans Menu › Applis masquées.",
   "versionLabel": "Version {version}",
+  "webApp": "Application web",
+  "archivedApp": "Archivée",
   "categoryName": "Nom de la catégorie",
   "changeIcon": "Changer d'icône",
   "icon": "Icône",

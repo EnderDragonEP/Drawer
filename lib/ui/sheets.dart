@@ -715,8 +715,8 @@ Future<String?> pickIcon(BuildContext context) {
 
 // ---- Item menus (long press) ---------------------------------------------------------------
 
-/// An app's long press menu: a small glass popup next to its icon ([anchor]), as in Smart
-/// Launcher (and as iOS's context menus).
+/// An app's long press menu: a small glass popup next to its icon ([anchor]), as iOS's
+/// context menus.
 Future<void> showAppMenu(
   BuildContext context,
   DrawerStore store,
@@ -1347,6 +1347,20 @@ class _AppVersionState extends State<_AppVersion> {
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(fontSize: 12, color: Palette.of(context).dim);
+    final app = widget.app;
+    Widget line(String text) => Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+    // A web app's package name is made up by its browser: the site it opens says more, and
+    // its version is the browser's wrapper's. An archived app has no code to read one from.
+    if (app.web || app.archived) {
+      final site = app.site == null ? null : Uri.tryParse(app.site!)?.host;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          line(app.web && site != null && site.isNotEmpty ? site : app.package),
+          line(app.archived ? tr.archivedApp : tr.webApp),
+        ],
+      );
+    }
     return FutureBuilder<String?>(
       future: _version,
       initialData: _known[widget.app.component],

@@ -154,6 +154,11 @@ Choose a built-in category under **Add category** to add a narrow one. Drawer of
 - Long press a folder to rename it, move it to another category, or remove it. Its apps go back into the category.
 - A folder's icon is a rounded square of Liquid Glass with its first four apps on it. Lots of glass folders on one page are heavy on older phones, so **⋯ › Settings › Appearance › Glass folders** can put them on a plain tinted square instead.
 
+## Web apps and archived apps
+
+- **Web apps** that your browser installs as apps (Chrome's **Install app**, say) are listed with the rest. Drawer sorts one into Internet unless its name says where it belongs, and its long-press popup shows the site it opens and **Web app**, in place of a package name and version the browser made up.
+- **Archived apps** (Android 15 and later, which can remove an app you don't use to save room, keeping its data) are listed too, with Android's cloud on their icon and **Archived** in their popup. Android lets only the default launcher restore one from its icon, so tapping it in Drawer opens its App info, where **Restore** is. An app archived before Drawer was installed isn't listed: Android shows Drawer only apps it could see while they were installed.
+
 ## Appearance
 
 **⋯ › Settings › Appearance** is laid out like iOS's Display & Brightness:
@@ -191,13 +196,14 @@ If a pack can't give an icon, Drawer uses the app's own. Work apps keep their ba
 - Apps in the backup that aren't installed keep their place, in case you install them again.
 - Work profile apps come over too.
 
-Pinned shortcuts, web apps and archived apps aren't imported yet, because Drawer doesn't list them.
+Web apps installed as apps and archived apps come over as any app. Pinned shortcuts don't: Android lets only the default launcher read them (see [Limitations](#limitations)).
 
 ## Limitations
 
 - Android only, 8.0 or later.
 - Drawer is an app you open, not a launcher. It doesn't replace your home screen, and your launcher decides how Drawer's window animates as it opens.
-- Pinned shortcuts, web apps and archived apps aren't listed. Neither is a private space (Android 15), which Android only shows to the default launcher.
+- Pinned shortcuts aren't listed, nor web pages added to the home screen as shortcuts rather than installed as apps, nor a private space (Android 15): Android shows them only to the default launcher. A web app that your browser installs as an app is listed (see [Web apps and archived apps](#web-apps-and-archived-apps)).
+- An archived app (Android 15) can't be restored from Drawer: Android lets only the default launcher do that from its icon. Tapping it opens its App info instead, where **Restore** is. And an app that was already archived when Drawer was installed isn't listed at all: Android lets Drawer see only apps it could see while they were installed, unless it had the permission to see every app, which it doesn't ask for.
 - The glass sees a picture of your wallpaper, not the wallpaper itself. A live wallpaper is a still frame behind the glass, and a new wallpaper has to be captured again (Drawer asks).
 - The glass is heavy on older phones. On a Galaxy S10, a page of 40 glass folders scrolls at about a third of the frame rate of 40 plain ones. Turning **Glass folders** off helps, and so does **Balanced** quality, which ran better there than **Fast**. Making lots of small glass surfaces cheap is up to liquid_glass_widgets.
 - Glass folders sliding to new places are heavier still, over a picture of the wallpaper: each moves on its own, so the page is drawn anew on every frame of the slide, where a scroll only moves it. On the emulator, 20 glass folders sliding at once took 46 ms a frame to draw (19 ms scrolling, 12 ms with plain folders). Over the real wallpaper the slide costs no more than a scroll.
@@ -211,7 +217,7 @@ Pinned shortcuts, web apps and archived apps aren't imported yet, because Drawer
 - [x] Move icons down
 - [x] The category bar at a side, with the index strip inside it
 - [x] Translations
-- [ ] Pinned shortcuts, web apps and archived apps
+- [x] Web apps and archived apps (pinned shortcuts are the launcher's: see Limitations)
 - [ ] Podcast and video apps that don't declare a category, such as AntennaPod and NewPipe, sorted into Media rather than Utilities
 - [x] Release builds: a signing key of its own, and APKs on Releases
 

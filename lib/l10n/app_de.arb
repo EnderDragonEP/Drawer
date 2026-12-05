@@ -45,6 +45,8 @@
   "uninstall": "Deinstallieren",
   "appHidden": "{name} ausgeblendet. Du findest die App unter Menü › Ausgeblendete Apps.",
   "versionLabel": "Version {version}",
+  "webApp": "Web-App",
+  "archivedApp": "Archiviert",
   "categoryName": "Kategoriename",
   "changeIcon": "Symbol ändern",
   "icon": "Symbol",

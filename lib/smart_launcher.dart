@@ -13,11 +13,14 @@ class SmartLauncherImport {
   /// place too.
   final otherProfile = <String>[];
 
-  /// Shortcuts and web apps pinned in the App page: Drawer has no shortcuts.
+  /// Shortcuts pinned in the App page, web pages pinned as shortcuts among them: Android lets
+  /// only the default launcher read pinned shortcuts. (A web app installed as an app is an
+  /// app, and comes over as one.)
   final shortcuts = <String>[];
 
-  /// Apps in the backup that are not installed on this phone (or are archived). They keep
-  /// their place, so they are back in it if they are installed again.
+  /// Apps in the backup that are not installed on this phone. They keep their place, so they
+  /// are back in it if they are installed again. (An archived app is still installed, and
+  /// comes over as any app.)
   final notInstalled = <String>[];
 }
 

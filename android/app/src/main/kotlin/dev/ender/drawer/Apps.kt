@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -61,6 +62,7 @@ class Apps(private val activity: Activity) {
             .map { info ->
                 val app = info.applicationInfo
                 val label = info.label.toString().trim()
+                val site = webAddressOf(info)
                 mapOf(
                     "component" to keyOf(info),
                     "package" to info.componentName.packageName,
@@ -72,9 +74,26 @@ class Apps(private val activity: Activity) {
                     "installed" to info.firstInstallTime,
                     "profile" to if (user == me) null else userIdOf(info),
                     "paused" to paused,
+                    // Its code removed by Android to save room, its data and icon kept
+                    // (Android 15): only the launcher may restore it from here.
+                    "archived" to (Build.VERSION.SDK_INT >= 35 && app.isArchived),
+                    // A web app a browser installed as an app (a WebAPK), and the address it
+                    // opens: Chrome's are named org.chromium.webapk.*, and every one built from
+                    // Chromium's shell says its address in its main activity.
+                    "web" to (site != null || info.componentName.packageName.startsWith("org.chromium.webapk.")),
+                    "site" to site,
                 )
             }
             .collect(Collectors.toList())
+    }
+
+    /** The address a web app installed as an app (a WebAPK) opens, or null for any other app. */
+    private fun webAddressOf(info: LauncherActivityInfo): String? = try {
+        activity.packageManager.getActivityInfo(info.componentName, PackageManager.GET_META_DATA)
+            .metaData?.getString("org.chromium.webapk.shell_apk.startUrl")
+    } catch (e: Exception) {
+        // Not this profile's (PackageManager knows only its own), or archived: no address.
+        null
     }
 
     /** 4 bytes of the icon's main colour (ARGB), then the PNG. Cached on disk. */

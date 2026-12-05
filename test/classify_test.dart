@@ -39,6 +39,16 @@ void main() {
     expect(sort('com.example.schedule', 'Schedule'), 'utility'); // not "edu"cation
   });
 
+  test("a web app goes to Internet, unless its name says where it belongs", () {
+    AppInfo web(String package, String label) =>
+        AppInfo(component: '$package/.Main', package: package, label: label, web: true);
+    expect(classify(web('org.chromium.webapk.a9c3f81e2b', 'Squoosh')), 'internet');
+    expect(classify(web('org.chromium.webapk.a5e0b2c7d4', 'Spotify')), 'music');
+    expect(classify(web('org.chromium.webapk.a7d2e9b1f0', 'Weather Now')), 'weather');
+    // The same name as an app, not a web app: Utilities, as before.
+    expect(sort('org.example.squoosh', 'Squoosh'), 'utility');
+  });
+
   test('anything else goes to Utilities', () {
     expect(sort('com.termux', 'Termux'), 'utility');
     expect(sort('com.sec.android.app.popupcalculator', 'Calculator'), 'utility');

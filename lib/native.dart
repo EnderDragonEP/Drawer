@@ -15,6 +15,9 @@ class AppInfo {
     this.installed = 0,
     this.profile,
     this.paused = false,
+    this.archived = false,
+    this.web = false,
+    this.site,
   });
 
   /// The app's id everywhere in the drawer: "package/activity", with `@<user id>` added for
@@ -41,6 +44,16 @@ class AppInfo {
   /// Its profile is paused ("work apps" turned off): opening it asks to turn them on.
   final bool paused;
 
+  /// Archived by Android (15 and later): its code removed to save room, its data and icon
+  /// kept. Only the launcher may restore it from its icon; Drawer opens its App info, where
+  /// Android offers to.
+  final bool archived;
+
+  /// A web app a browser installed as an app (a WebAPK). Its package name is made up by the
+  /// browser; [site] is the address it opens, when it says.
+  final bool web;
+  final String? site;
+
   factory AppInfo.fromMap(Map<Object?, Object?> m) => AppInfo(
     component: m['component']! as String,
     package: m['package']! as String,
@@ -51,6 +64,9 @@ class AppInfo {
     installed: (m['installed'] as int?) ?? 0,
     profile: m['profile'] as int?,
     paused: (m['paused'] as bool?) ?? false,
+    archived: (m['archived'] as bool?) ?? false,
+    web: (m['web'] as bool?) ?? false,
+    site: m['site'] as String?,
   );
 
   Map<String, Object?> toMap() => {
@@ -63,6 +79,9 @@ class AppInfo {
     'installed': installed,
     'profile': profile,
     'paused': paused,
+    'archived': archived,
+    'web': web,
+    'site': site,
   };
 }
 
@@ -185,7 +204,9 @@ class Native {
   static Future<String?> blurPicture(int amount) =>
       _apps.invokeMethod<String>('blurPicture', {'amount': amount});
 
-  static Future<void> appInfo(String component) => _apps.invokeMethod('appInfo', {'component': component});
+  /// Opens Android's App info for the app; false if it could not.
+  static Future<bool> appInfo(String component) async =>
+      await _apps.invokeMethod<bool>('appInfo', {'component': component}) ?? false;
 
   static Future<void> uninstall(String component) =>
       _apps.invokeMethod('uninstall', {'component': component});

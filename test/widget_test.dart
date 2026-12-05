@@ -95,6 +95,8 @@ Future<void> back(WidgetTester tester) async {
 
 void main() {
   final launched = <String>[];
+  // The apps whose App info was opened.
+  final infoOpened = <String>[];
   // How many times the app list has been asked of Android.
   var appLists = 0;
   final iconSizes = <double>{};
@@ -141,6 +143,7 @@ void main() {
     picking = null;
     forgetOnceDialogs();
     launched.clear();
+    infoOpened.clear();
     iconsAsked.clear();
     iconsAskedWithPack.clear();
     windowLooks.clear();
@@ -166,6 +169,9 @@ void main() {
           ];
         case 'launch':
           launched.add((call.arguments as Map)['component'] as String);
+          return true;
+        case 'appInfo':
+          infoOpened.add((call.arguments as Map)['component'] as String);
           return true;
         case 'pickWallpaperPicture':
           return {'wallpaper': '/data/drawer/wallpaper_1.jpg', 'blurred': '/data/drawer/blur_1.png'};
@@ -1254,6 +1260,59 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.categoryOf(whatsapp), 'internet');
     });
+  });
+
+  testWidgets('a web app and an archived app: what their popup says, and what a tap opens', (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    store.setApps([
+      ...store.apps.values,
+      const AppInfo(
+        component: 'org.chromium.webapk.a9c3/.Main',
+        package: 'org.chromium.webapk.a9c3',
+        label: 'Squoosh',
+        web: true,
+        site: 'https://squoosh.app/?utm_source=homescreen',
+      ),
+      const AppInfo(component: 'org.tasks/.Main', package: 'org.tasks', label: 'Tasks', archived: true),
+    ]);
+    await tester.pumpAndSettle();
+    Future<void> open(String component) async {
+      await tester.tap(slots.at(store.categories.indexWhere((c) => c.id == store.categoryOf(component))));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> closePopup() async {
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+    }
+
+    // The web app: in Internet, its site in place of the package name its browser made up.
+    expect(store.categoryOf('org.chromium.webapk.a9c3/.Main'), 'internet');
+    await open('org.chromium.webapk.a9c3/.Main');
+    await tester.longPress(find.text('Squoosh'));
+    await tester.pumpAndSettle();
+    expect(find.text('squoosh.app'), findsOneWidget);
+    expect(find.text('Web app'), findsOneWidget);
+    expect(find.textContaining('org.chromium.webapk'), findsNothing);
+    expect(find.textContaining('Version'), findsNothing);
+    await closePopup();
+
+    // The archived app: Archived where its version would be, and a tap opens its App info.
+    await open('org.tasks/.Main');
+    await tester.longPress(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('org.tasks'), findsOneWidget);
+    expect(find.text('Archived'), findsOneWidget);
+    await closePopup();
+    await tester.tap(find.text('Tasks'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(infoOpened, ['org.tasks/.Main']);
+    expect(launched, isEmpty);
+    expect(store.launches['org.tasks/.Main'], isNull); // App info is no use of the app
   });
 
   group('the loading spinner', () {

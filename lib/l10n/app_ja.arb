@@ -45,6 +45,8 @@
   "uninstall": "アンインストール",
   "appHidden": "「{name}」を非表示にしました。「メニュー › 非表示のアプリ」にあります。",
   "versionLabel": "バージョン {version}",
+  "webApp": "ウェブアプリ",
+  "archivedApp": "アーカイブ済み",
   "categoryName": "カテゴリ名",
   "changeIcon": "アイコンを変更",
   "icon": "アイコン",

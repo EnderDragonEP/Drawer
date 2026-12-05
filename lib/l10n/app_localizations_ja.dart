@@ -158,6 +158,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get webApp => 'ウェブアプリ';
+
+  @override
+  String get archivedApp => 'アーカイブ済み';
+
+  @override
   String get categoryName => 'カテゴリ名';
 
   @override

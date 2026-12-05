@@ -377,6 +377,18 @@ abstract class AppLocalizations {
   /// **'Version {version}'**
   String versionLabel(String version);
 
+  /// Under a web app's name in its popup, where an app's version is: a web site a browser installed as an app.
+  ///
+  /// In en, this message translates to:
+  /// **'Web app'**
+  String get webApp;
+
+  /// Under an archived app's name in its popup, where its version would be: Android removed the app to save room and keeps its data, to restore it.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get archivedApp;
+
   /// No description provided for @categoryName.
   ///
   /// In en, this message translates to:

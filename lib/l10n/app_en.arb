@@ -86,6 +86,14 @@
       }
     }
   },
+  "webApp": "Web app",
+  "@webApp": {
+    "description": "Under a web app's name in its popup, where an app's version is: a web site a browser installed as an app."
+  },
+  "archivedApp": "Archived",
+  "@archivedApp": {
+    "description": "Under an archived app's name in its popup, where its version would be: Android removed the app to save room and keeps its data, to restore it."
+  },
   "categoryName": "Category name",
   "changeIcon": "Change icon",
   "icon": "Icon",

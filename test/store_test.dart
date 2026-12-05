@@ -280,6 +280,29 @@ void main() {
     });
   });
 
+  test("an app's being archived, or a web app and its site, are kept with the cached app list", () {
+    const web = AppInfo(
+      component: 'org.chromium.webapk.a9c3/.Main',
+      package: 'org.chromium.webapk.a9c3',
+      label: 'Squoosh',
+      web: true,
+      site: 'https://squoosh.app/',
+    );
+    const archived = AppInfo(
+      component: 'org.tasks/.Main',
+      package: 'org.tasks',
+      label: 'Tasks',
+      archived: true,
+    );
+    for (final a in [web, archived, chrome]) {
+      final again = AppInfo.fromMap(jsonDecode(jsonEncode(a.toMap())) as Map);
+      expect((again.web, again.site, again.archived), (a.web, a.site, a.archived));
+    }
+    // A list cached before these were sent: plain apps.
+    final old = AppInfo.fromMap({'component': 'a/.Main', 'package': 'a', 'label': 'A'});
+    expect((old.web, old.site, old.archived), (false, null, false));
+  });
+
   test('an app that disappears keeps its place', () {
     final f = s.createFolder('internet', apps: [chrome.component]);
     s.setApps([firefox, brave, whatsapp, termux]); // Chrome being updated

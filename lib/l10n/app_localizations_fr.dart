@@ -160,6 +160,12 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get webApp => 'Application web';
+
+  @override
+  String get archivedApp => 'Archivée';
+
+  @override
   String get categoryName => 'Nom de la catégorie';
 
   @override

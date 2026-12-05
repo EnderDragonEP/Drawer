@@ -158,6 +158,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get webApp => '网页应用';
+
+  @override
+  String get archivedApp => '已归档';
+
+  @override
   String get categoryName => '类别名称';
 
   @override
@@ -827,6 +833,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String versionLabel(String version) {
     return '版本 $version';
   }
+
+  @override
+  String get webApp => '網頁應用程式';
+
+  @override
+  String get archivedApp => '已封存';
 
   @override
   String get categoryName => '類別名稱';

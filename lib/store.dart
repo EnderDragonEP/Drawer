@@ -828,18 +828,24 @@ class DrawerStore extends ChangeNotifier {
   Future<void> Function()? beforeLaunch;
   VoidCallback? launchFailed;
 
+  /// Opens [app]. An archived one ([AppInfo.archived]) cannot be: Android lets only the
+  /// launcher restore it from its icon. Its App info opens instead, where Android offers to.
   Future<void> launch(AppInfo app, {Rect? bounds}) async {
-    launches[app.component] = (launches[app.component] ?? 0) + 1;
-    _save();
-    if (sort == SortMode.usage) {
-      _items.clear();
-      // Re-sort after the app has opened, so icons do not jump under the finger.
-      Future.delayed(const Duration(milliseconds: 600), notifyListeners);
+    if (!app.archived) {
+      launches[app.component] = (launches[app.component] ?? 0) + 1;
+      _save();
+      if (sort == SortMode.usage) {
+        _items.clear();
+        // Re-sort after the app has opened, so icons do not jump under the finger.
+        Future.delayed(const Duration(milliseconds: 600), notifyListeners);
+      }
     }
     await beforeLaunch?.call();
     var opened = false;
     try {
-      opened = await Native.launch(app.component, bounds: bounds);
+      opened = app.archived
+          ? await Native.appInfo(app.component)
+          : await Native.launch(app.component, bounds: bounds);
     } finally {
       if (!opened) launchFailed?.call();
     }
