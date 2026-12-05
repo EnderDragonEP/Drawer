@@ -457,6 +457,11 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     super.dispose();
   }
 
+  /// Drawer's language has changed (the phone's, or the one set for Drawer in Android's
+  /// settings): Android names the apps in the new one, so they are listed again.
+  @override
+  void didChangeLocales(List<Locale>? locales) => _loadApps();
+
   Future<void> _loadApps() async {
     try {
       final apps = await Native.getApps();

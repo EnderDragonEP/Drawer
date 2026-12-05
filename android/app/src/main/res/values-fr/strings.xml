@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French: values/strings.xml says what each is. -->
+<resources>
+    <string name="no_file_picker">Aucun sélecteur de fichiers sur ce téléphone.</string>
+    <string name="file_too_big">Ce fichier est trop volumineux pour être une sauvegarde.</string>
+    <string name="backup_not_opened">Impossible d\'ouvrir le fichier.</string>
+    <string name="not_a_smart_launcher_backup">Ce n\'est pas une sauvegarde Smart Launcher.</string>
+    <string name="smart_launcher_backup_unreadable">Cette sauvegarde Smart Launcher vient d\'une version que Drawer ne sait pas lire (%1$s).</string>
+    <string name="capture_unsupported">Ce téléphone ne peut pas capturer son écran.</string>
+    <string name="capture_channel">Capture du fond d\'écran</string>
+    <string name="capture_notification">Capture du fond d\'écran en cours</string>
+    <string name="capture_failed">Impossible de capturer le fond d\'écran. Réessayez.</string>
+</resources>

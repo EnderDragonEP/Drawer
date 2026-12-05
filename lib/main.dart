@@ -84,6 +84,7 @@ class _DrawerAppState extends State<DrawerApp> {
           // (lib/l10n), and Flutter's own widgets' text with it.
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          localeListResolutionCallback: appLocale,
           debugShowCheckedModeBanner: false,
           themeMode: a.mode.themeMode,
           theme: themeFor(Brightness.light, store.accent),

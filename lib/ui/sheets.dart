@@ -1134,7 +1134,19 @@ Widget _quickAction(BuildContext sheet, IconData icon, String label, VoidCallbac
         children: [
           Icon(icon, color: action == null ? palette.dim : palette.accent, size: 26),
           const SizedBox(height: 6),
-          Text(label, style: TextStyle(color: action == null ? palette.dim : palette.text, fontSize: 14)),
+          // On one line, a little smaller where a language says it at length, rather than on two,
+          // which the button is not tall enough for.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(color: action == null ? palette.dim : palette.text, fontSize: 14),
+              ),
+            ),
+          ),
         ],
       ),
     ),

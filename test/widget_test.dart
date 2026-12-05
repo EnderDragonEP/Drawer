@@ -86,6 +86,8 @@ Future<void> back(WidgetTester tester) async {
 
 void main() {
   final launched = <String>[];
+  // How many times the app list has been asked of Android.
+  var appLists = 0;
   final iconSizes = <double>{};
   final iconsAsked = <String>{};
   // Every icon asked of Android, with the pack it was asked from (null: the app's own).
@@ -142,6 +144,7 @@ void main() {
     messenger.setMockMethodCallHandler(const MethodChannel('drawer/apps'), (call) async {
       switch (call.method) {
         case 'getApps':
+          appLists++;
           return [
             app('com.android.chrome', 'Chrome'),
             app('org.mozilla.firefox', 'Firefox'),
@@ -1767,6 +1770,92 @@ void main() {
     expect(internet(), ['Firefox', 'Chrome']);
   });
 
+  testWidgets("a new language takes over at once, and Android is asked again for the apps' names", (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = [const Locale('en', 'US')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await tester.pumpWidget(drawer(DrawerStore()));
+    await tester.pumpAndSettle();
+    expect(find.text('Communication'), findsOneWidget);
+    final before = appLists;
+    tester.platformDispatcher.localesTestValue = [const Locale('de', 'DE')];
+    await tester.pumpAndSettle();
+    expect(find.text('Kommunikation'), findsOneWidget);
+    expect(tr.cancel, 'Abbrechen');
+    expect(appLists, before + 1);
+  });
+
+  group('in every language, on a phone', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('the App page, its menus, Settings and Appearance fit: ${locale.toLanguageTag()}', (
+        tester,
+      ) async {
+        tester.platformDispatcher.localesTestValue = [locale];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final t = lookupAppLocalizations(locale);
+        final store = DrawerStore()..categoryLabels = true;
+        await tester.pumpWidget(drawer(store));
+        await tester.pumpAndSettle();
+        expect(tr.localeName, t.localeName); // the app is in that language
+        expect(find.text(t.categoryPhone), findsWidgets);
+        Future<void> settle() => tester.pumpAndSettle();
+        Future<void> tapAway() async {
+          await tester.tapAt(const Offset(200, 40));
+          await settle();
+        }
+
+        Future<void> goBack() async {
+          await tester.tap(find.bySemanticsLabel(t.back).last);
+          await settle();
+        }
+
+        // The quick menu, and an app's long-press popup.
+        await tester.tap(find.text(t.categoryPhone).first);
+        await settle();
+        expect(find.text(t.categoryBar), findsOneWidget);
+        await tapAway();
+        await tester.longPress(find.text('WhatsApp'));
+        await settle();
+        expect(find.text(t.moveToCategory), findsOneWidget);
+        await tapAway();
+
+        // The ⋯ menu, a question it asks, and Hidden apps.
+        Future<void> dots() async {
+          await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+          await settle();
+        }
+
+        await dots();
+        expect(find.text(t.addFolder), findsOneWidget);
+        await tester.tap(find.text(t.reorderApps));
+        await settle();
+        expect(find.text(t.reorderQuestion), findsOneWidget);
+        await tester.tap(find.text(t.cancel));
+        await settle();
+        await dots();
+        await tester.tap(find.text(t.hiddenApps));
+        await settle();
+        expect(find.text(t.noHiddenTitle), findsOneWidget);
+        await tapAway();
+
+        // Settings, from top to bottom, and Appearance.
+        await dots();
+        await tester.tap(find.text(t.settings).last);
+        await settle();
+        await tester.tap(find.text(t.appearance));
+        await settle();
+        await reveal(tester, find.text(t.glassQualityFooter));
+        await goBack();
+        await reveal(tester, find.text(t.thirdPartyNotices));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   testWidgets('tapping the title opens the quick menu', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
@@ -3117,10 +3206,11 @@ void main() {
     expect(find.text('Add category'), findsOneWidget);
     // Add folder and Add category come first, side by side.
     final sorting = tester.getTopLeft(find.text('SORTING')).dy;
-    final addFolder = tester.getTopLeft(find.text('Add folder'));
-    final addCategory = tester.getTopLeft(find.text('Add category'));
+    final addFolder = tester.getCenter(find.text('Add folder'));
+    final addCategory = tester.getCenter(find.text('Add category'));
     expect(addFolder.dy, lessThan(sorting));
-    expect(addFolder.dy, addCategory.dy);
+    // On one line each (a long one a little smaller), level with each other.
+    expect(addFolder.dy, moreOrLessEquals(addCategory.dy, epsilon: 1));
     expect(addFolder.dx, lessThan(addCategory.dx));
     await tester.tap(find.text('Install time'));
     await tester.pumpAndSettle();

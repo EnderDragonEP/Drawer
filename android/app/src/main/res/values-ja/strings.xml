@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Japanese: values/strings.xml says what each is. -->
+<resources>
+    <string name="no_file_picker">このスマートフォンにはファイル選択アプリがありません。</string>
+    <string name="file_too_big">そのファイルはバックアップとしては大きすぎます。</string>
+    <string name="backup_not_opened">ファイルを開けませんでした。</string>
+    <string name="not_a_smart_launcher_backup">これは Smart Launcher のバックアップではありません。</string>
+    <string name="smart_launcher_backup_unreadable">この Smart Launcher のバックアップは、Drawer が読み込めないバージョンのものです（%1$s）。</string>
+    <string name="capture_unsupported">このスマートフォンは画面をキャプチャできません。</string>
+    <string name="capture_channel">壁紙のキャプチャ</string>
+    <string name="capture_notification">壁紙をキャプチャしています</string>
+    <string name="capture_failed">壁紙をキャプチャできませんでした。もう一度お試しください。</string>
+</resources>

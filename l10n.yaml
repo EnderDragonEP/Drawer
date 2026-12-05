@@ -6,3 +6,5 @@ template-arb-file: app_en.arb
 output-localization-file: app_localizations.dart
 output-class: AppLocalizations
 nullable-getter: false
+# English first: what the app falls back to on a phone in a language it has no translation for.
+preferred-supported-locales: [en]

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German: values/strings.xml says what each is. -->
+<resources>
+    <string name="no_file_picker">Auf diesem Smartphone gibt es keine Dateiauswahl.</string>
+    <string name="file_too_big">Diese Datei ist zu groß für eine Sicherung.</string>
+    <string name="backup_not_opened">Die Datei konnte nicht geöffnet werden.</string>
+    <string name="not_a_smart_launcher_backup">Das ist keine Smart-Launcher-Sicherung.</string>
+    <string name="smart_launcher_backup_unreadable">Diese Smart-Launcher-Sicherung stammt aus einer Version, die Drawer nicht lesen kann (%1$s).</string>
+    <string name="capture_unsupported">Dieses Smartphone kann seinen Bildschirm nicht aufnehmen.</string>
+    <string name="capture_channel">Hintergrund aufnehmen</string>
+    <string name="capture_notification">Hintergrund wird aufgenommen</string>
+    <string name="capture_failed">Hintergrund konnte nicht aufgenommen werden. Versuch es noch einmal.</string>
+</resources>

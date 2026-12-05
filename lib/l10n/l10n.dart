@@ -1,4 +1,4 @@
-import 'dart:ui' show Locale;
+import 'package:flutter/widgets.dart';
 
 import 'app_localizations.dart';
 
@@ -19,3 +19,25 @@ AppLocalizations _tr = lookupAppLocalizations(const Locale('en'));
 /// Makes [strings] the text the app uses: those of the language Flutter has chosen for the
 /// phone's (see `DrawerApp`).
 void useStrings(AppLocalizations strings) => _tr = strings;
+
+/// The language the app is in: the first of the phone's languages ([phone], in the order the
+/// user put them) that there is a translation for ([supported]), else English.
+///
+/// Chinese is written in two scripts, and the translations are told apart by script
+/// (zh_Hant, Traditional; zh, Simplified). A phone's language usually says which, but one
+/// named by its region alone (zh-TW, as an app's language can be set to on Android 13) is
+/// read as the script written there ([withScript]).
+Locale appLocale(List<Locale>? phone, Iterable<Locale> supported) =>
+    basicLocaleListResolution([for (final l in phone ?? const <Locale>[]) withScript(l)], supported);
+
+/// [locale], with the script it is written in when it is Chinese and does not say: Traditional
+/// in Taiwan, Hong Kong and Macau, else Simplified.
+Locale withScript(Locale locale) {
+  if (locale.languageCode != 'zh' || locale.scriptCode != null) return locale;
+  const traditional = {'TW', 'HK', 'MO'};
+  return Locale.fromSubtags(
+    languageCode: 'zh',
+    scriptCode: traditional.contains(locale.countryCode) ? 'Hant' : 'Hans',
+    countryCode: locale.countryCode,
+  );
+}

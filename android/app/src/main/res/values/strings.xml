@@ -3,10 +3,12 @@
   The text that Android itself shows or says for Drawer: its name, the notification while
   the wallpaper is captured, and what the Android side answers when something cannot be done.
   The rest of the app's text is in lib/l10n/app_en.arb. A translation goes in
-  values-<language>/strings.xml, with the same names.
+  values-<language>/strings.xml, with the same names (Chinese: values-zh for Simplified,
+  values-b+zh+Hant for Traditional). The app's name and capture_failed_because are not
+  translated.
 -->
 <resources>
-    <string name="app_name">Drawer</string>
+    <string name="app_name" translatable="false">Drawer</string>
 
     <!-- Android's file picker could not be opened. -->
     <string name="no_file_picker">There is no file picker on this phone.</string>
@@ -27,5 +29,5 @@
     <string name="capture_notification">Capturing the wallpaper</string>
     <string name="capture_failed">Couldn’t capture the wallpaper. Try again.</string>
     <!-- %1$s: capture_failed. %2$s and %3$s: what went wrong, as Android says it (in English). -->
-    <string name="capture_failed_because">%1$s (%2$s: %3$s)</string>
+    <string name="capture_failed_because" translatable="false">%1$s (%2$s: %3$s)</string>
 </resources>

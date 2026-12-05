@@ -71,6 +71,8 @@ void main() {
       // Web addresses.
       r'^https://',
       r'/blob/main/',
+      // The scripts Chinese is written in (ISO 15924 codes).
+      r'^Han[st]$',
       // The index letters, and the backup's file name.
       r'^ABCDEFGHIJKLMNOPQRSTUVWXYZ$',
       r'^Drawer-backup-',
@@ -96,6 +98,103 @@ void main() {
       }
     });
     expect(left, isEmpty, reason: 'text in the code that belongs in lib/l10n/app_en.arb');
+  });
+
+  group('translations', () {
+    /// Each translation's file, by its language (zh_Hant), and what is in it.
+    final translations = {
+      for (final f in Directory('lib/l10n').listSync().whereType<File>())
+        if (RegExp(r'app_(\w+)\.arb$').firstMatch(f.path)?.group(1) case final lang? when lang != 'en')
+          lang: jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+    };
+
+    /// The values put into [text]: `{name}`, and a plural's `{count, plural, ...}`.
+    Set<String> places(String text) =>
+        RegExp(r'\{(\w+)(?=[,}])').allMatches(text).map((m) => m.group(1)!).toSet();
+
+    test('are there for every language the app offers', () {
+      expect(translations.keys.toSet(), {'zh_Hant', 'zh', 'ja', 'de', 'fr', 'es'});
+    });
+
+    test('have every piece of text, and no other, with the same values put into it', () {
+      translations.forEach((lang, t) {
+        expect(t['@@locale'], lang, reason: 'app_$lang.arb names another language');
+        final texts = [
+          for (final k in t.keys)
+            if (!k.startsWith('@')) k,
+        ];
+        expect(texts.toSet(), keys.toSet(), reason: 'app_$lang.arb has other keys than app_en.arb');
+        for (final k in keys) {
+          expect(places(t[k]! as String), places(arb[k]! as String), reason: '$lang: $k');
+        }
+      });
+    });
+
+    test("Android's own text has every translatable string, with the same values put into it", () {
+      Map<String, String> strings(String folder) {
+        final xml = File('android/app/src/main/res/$folder/strings.xml').readAsStringSync();
+        return {
+          for (final m in RegExp(
+            r'<string name="(\w+)"( translatable="false")?>([^<]*)</string>',
+          ).allMatches(xml))
+            if (m.group(2) == null) m.group(1)!: m.group(3)!,
+        };
+      }
+
+      Set<String> args(String text) => RegExp(r'%\d\$s').allMatches(text).map((m) => m.group(0)!).toSet();
+      final english = strings('values');
+      final folders = Directory('android/app/src/main/res')
+          .listSync()
+          .whereType<Directory>()
+          .map((d) => d.path.replaceAll('\\', '/').split('/').last)
+          .where((f) => File('android/app/src/main/res/$f/strings.xml').existsSync() && f != 'values')
+          .toSet();
+      expect(folders, {'values-b+zh+Hant', 'values-zh', 'values-ja', 'values-de', 'values-fr', 'values-es'});
+      for (final f in folders) {
+        final t = strings(f);
+        expect(t.keys.toSet(), english.keys.toSet(), reason: f);
+        for (final k in english.keys) {
+          expect(args(t[k]!), args(english[k]!), reason: '$f: $k');
+        }
+      }
+    });
+
+    test("Android offers the app's languages in its settings, English first", () {
+      final xml = File('android/app/src/main/res/xml/locales_config.xml').readAsStringSync();
+      final offered = RegExp(r'<locale android:name="([\w-]+)"')
+          .allMatches(xml)
+          .map((m) => m.group(1)!)
+          .toList();
+      String tag(String lang) => switch (lang) {
+        'zh' => 'zh-Hans',
+        _ => lang.replaceAll('_', '-'),
+      };
+      expect(offered.first, 'en');
+      expect(offered.toSet(), {'en', for (final l in translations.keys) tag(l)});
+    });
+
+    test('the language is the first of the phone\'s that there is a translation for, else English', () {
+      final supported = AppLocalizations.supportedLocales;
+      String chosen(List<Locale>? phone) => appLocale(phone, supported).toLanguageTag();
+      expect(chosen([const Locale('ja', 'JP')]), 'ja');
+      expect(chosen([const Locale('de', 'AT')]), 'de');
+      expect(chosen([const Locale('pt', 'BR'), const Locale('fr', 'CA')]), 'fr');
+      expect(chosen([const Locale('pt', 'BR')]), 'en');
+      expect(chosen([]), 'en');
+      expect(chosen(null), 'en');
+      // Chinese, by script: as the phone says, or as its region writes.
+      Locale zh(String? script, String? region) =>
+          Locale.fromSubtags(languageCode: 'zh', scriptCode: script, countryCode: region);
+      expect(chosen([zh('Hant', 'TW')]), 'zh-Hant');
+      expect(chosen([zh('Hant', 'HK')]), 'zh-Hant');
+      expect(chosen([zh('Hans', 'CN')]), 'zh');
+      expect(chosen([zh('Hans', 'SG')]), 'zh');
+      expect(chosen([zh(null, 'TW')]), 'zh-Hant');
+      expect(chosen([zh(null, 'HK')]), 'zh-Hant');
+      expect(chosen([zh(null, 'MO')]), 'zh-Hant');
+      expect(chosen([zh(null, 'CN')]), 'zh');
+      expect(chosen([zh(null, null)]), 'zh');
+    });
   });
 
   test('the app\'s own kinds of things have their names, in English until told otherwise', () {

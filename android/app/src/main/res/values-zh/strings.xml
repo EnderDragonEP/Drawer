@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese: values/strings.xml says what each is. -->
+<resources>
+    <string name="no_file_picker">此手机上没有文件选择器。</string>
+    <string name="file_too_big">该文件太大，不可能是备份。</string>
+    <string name="backup_not_opened">无法打开文件。</string>
+    <string name="not_a_smart_launcher_backup">这不是 Smart Launcher 备份。</string>
+    <string name="smart_launcher_backup_unreadable">此 Smart Launcher 备份来自 Drawer 无法读取的版本（%1$s）。</string>
+    <string name="capture_unsupported">此手机无法截取屏幕。</string>
+    <string name="capture_channel">壁纸截取</string>
+    <string name="capture_notification">正在截取壁纸</string>
+    <string name="capture_failed">无法截取壁纸，请重试。</string>
+</resources>
