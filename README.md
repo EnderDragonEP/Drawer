@@ -199,7 +199,7 @@ Pinned shortcuts, web apps and archived apps aren't imported yet, because Drawer
 - [x] Icon packs
 - [x] Move icons down
 - [x] The category bar at a side, with the index strip inside it
-- [ ] Translations
+- [x] Translations
 - [ ] Pinned shortcuts, web apps and archived apps
 - [ ] Podcast and video apps that don't declare a category, such as AntennaPod and NewPipe, sorted into Media rather than Utilities
 - [x] Release builds: a signing key of its own, and APKs on Releases

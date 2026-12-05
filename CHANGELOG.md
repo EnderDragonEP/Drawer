@@ -4,6 +4,8 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
 ### Added
 
 - The index strip files Chinese and Japanese names too, after A to Z: kana by its row (あ か さ…), Chinese by its first zhuyin symbol in Traditional Chinese in Taiwan, and by its first pinyin letter otherwise. In Japanese, names that begin with a kanji are under 他. They used to all be under #.
@@ -15,7 +17,8 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ### Changed
 
-- Leave Drawer (Home, another app, the screen turned off) and it's on your apps when you come back: an open folder, Settings, the ⋯ menu, a popup, search or a letter's apps are closed. The category you were on stays. While a file picker or the wallpaper capture is open, it keeps Settings for when you're back.
+- Leave Drawer (Home, another app, the screen turned off) and it's on your apps when you come back: an open folder, Settings, the ⋯ menu, a popup, search or a letter's apps are closed. The category you were on stays. A screen Drawer opened for you (a file picker, the wallpaper capture, Share or Translate on selected text) keeps what you were in for when you're back, and so does a crash report or an offer of a wallpaper picture that you haven't answered yet.
+- The glass takes less work: the bar, the index strip, the title bars' buttons and the folders share their copies of the screen, so swiping between categories is smoother. On a Galaxy S24 Ultra a swipe runs at about 105 frames a second, from 55 to 88.
 - In a folder's long-press menu, **Remove folder (keep apps)** is now just **Remove folder**.
 - An icon dropped on another in Custom order takes that icon's place, wherever it came from. An app dragged out of a folder onto an icon used to go after it.
 - An icon dragged in Custom order no longer lights up what it's over: the gap the others make shows where it will go. A folder still lights up for an app.
@@ -25,6 +28,7 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 - In Settings, the line under a row that opens a page (Appearance, the Backup rows, GitHub repository) starts after the row's icon, as it does under the other rows.
 - In Settings, the title of **Category bar position** is the same size and weight as the titles around it, and lines up with them.
 - Material You's description says "colors", spelled as in the rest of the app.
+- The big buttons at the top of the ⋯ menu keep their label on one line, a little smaller where it's long, instead of wrapping out of the button.
 
 ## [1.0.0] - 2026-12-04
 
@@ -60,5 +64,6 @@ The first version. It needs Android 8.0 or later. [Releases](https://github.com/
 - If Drawer crashes, it shows you the report at the next start, so you can copy it.
 - None of the app's text is in its code, so it's ready to be translated. It's in English only so far.
 
-[Unreleased]: https://github.com/EnderDragonEP/Drawer/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/EnderDragonEP/Drawer/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/EnderDragonEP/Drawer/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/EnderDragonEP/Drawer/releases/tag/v1.0.0
