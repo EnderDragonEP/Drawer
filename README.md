@@ -13,7 +13,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 
 ## Features
 
-- 🗂️ **Automatic categories**: Communication, Internet, Games, Media, Utilities and Settings, sorted offline. New apps are sorted as they're installed.
+- 🗂️ **Automatic categories**: Communication, Internet, Games, Media, Utilities and Settings, sorted offline. New apps are sorted as they're installed, and a dot on the app and on its category shows where it went.
 - 🫧 **Liquid Glass**: bars, buttons, menus, sheets, dialogs and folders in iOS 27-style glass from [liquid_glass_widgets](https://pub.dev/packages/liquid_glass_widgets), over a picture of your wallpaper.
 - 👍 **Move icons down**: keeps the icons within reach of your thumb, as Smart Launcher does.
 - 🧭 **Category bar**: along the bottom or at either side. Tap a category, swipe between pages, or drag the bar's lens along it to flip through them.
@@ -139,6 +139,8 @@ Each app first gets a narrow category (Social, Photography, Music, Finance and s
 - Shopping goes to Internet.
 - Personalization and Wearables go to Settings.
 - Anything else goes to Utilities.
+
+A newly installed app is sorted the same way, and gets a dot at the top right of its icon, as does its category in the bar (and a folder, if it's in one), so you can see where it went. The dots go once you've had that category on screen and then opened another one or left Drawer. An update doesn't count as new: Drawer goes by when Android says the app was first installed.
 
 Choose a built-in category under **Add category** to add a narrow one. Drawer offers to move in the apps that belong there, and sends new apps of that kind there from then on. A category you remove isn't brought back, and **⋯ › Reorder apps** sorts everything again.
 

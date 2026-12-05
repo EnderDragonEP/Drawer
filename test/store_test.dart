@@ -210,6 +210,76 @@ void main() {
     expect([for (final a in s.search('fi')) a.label], ['Firefox']);
   });
 
+  group('new apps', () {
+    final signal = app('org.thoughtcrime.securesms', 'Signal', installed: 10);
+    final vlc = app('org.videolan.vlc', 'VLC', installed: 11);
+
+    test('none at the first start; one installed later is new, an update is not', () {
+      // setUp listed the apps for the first time.
+      expect(s.newApps, isEmpty);
+      s.setApps([chrome, firefox, brave, whatsapp, termux, signal]);
+      expect(s.newApps, {signal.component});
+      // Chrome updated: gone from the list for a moment, back with the same install time.
+      s.setApps([firefox, brave, whatsapp, termux, signal]);
+      s.setApps([chrome, firefox, brave, whatsapp, termux, signal]);
+      expect(s.newApps, {signal.component});
+      // Uninstalled: no dot left behind. Installed again: new again.
+      s.setApps([chrome, firefox, brave, whatsapp, termux]);
+      expect(s.newApps, isEmpty);
+      s.setApps([
+        chrome,
+        firefox,
+        brave,
+        whatsapp,
+        termux,
+        app('org.thoughtcrime.securesms', 'Signal', installed: 20),
+      ]);
+      expect(s.newApps, {signal.component});
+    });
+
+    test('a category, and a folder, hold a new app; seeing the category clears them all', () {
+      s.setApps([chrome, firefox, brave, whatsapp, termux, signal, vlc]);
+      final cat = s.categoryOf(signal.component)!;
+      expect(s.hasNew(cat), isTrue);
+      expect(s.hasNew(s.categoryOf(vlc.component)!), isTrue);
+      expect(s.hasNew('internet'), isFalse);
+      final folder = s.createFolder(cat, apps: [signal.component]);
+      expect(s.folderHasNew(folder), isTrue);
+      expect(s.hasNew(cat), isTrue); // through the folder
+      // Hidden: no dot.
+      s.hide(vlc.component);
+      expect(s.hasNew(s.categoryOf(vlc.component)!), isFalse);
+      s.unhide(vlc.component);
+      s.markSeen(cat);
+      expect(s.folderHasNew(folder), isFalse);
+      expect(s.hasNew(cat), isFalse);
+      expect(s.newApps, {vlc.component});
+    });
+
+    test('kept for the next start, not in a backup, and an import clears them', () async {
+      s.setApps([chrome, firefox, brave, whatsapp, termux, signal]);
+      final dir = await Directory.systemTemp.createTemp('drawer_test');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/drawer.json');
+      await file.writeAsString(jsonEncode(s.toJson()));
+      final again = DrawerStore(file: file);
+      await again.load();
+      expect(again.newApps, {signal.component});
+      // The same list again, as at the next start: nothing more is new, Signal still is.
+      again.setApps([chrome, firefox, brave, whatsapp, termux, signal]);
+      expect(again.newApps, {signal.component});
+      again.setApps([chrome, firefox, brave, whatsapp, termux, signal, vlc]);
+      expect(again.newApps, {signal.component, vlc.component});
+
+      final backup = s.exportBackup();
+      final state = (jsonDecode(backup) as Map)['state'] as Map;
+      expect(state.containsKey('new'), isFalse);
+      expect(state.containsKey('newestInstall'), isFalse);
+      again.importBackup(backup);
+      expect(again.newApps, isEmpty);
+    });
+  });
+
   test('an app that disappears keeps its place', () {
     final f = s.createFolder('internet', apps: [chrome.component]);
     s.setApps([firefox, brave, whatsapp, termux]); // Chrome being updated

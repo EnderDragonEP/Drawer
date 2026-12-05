@@ -205,6 +205,10 @@ class ItemTile extends StatelessWidget {
       showLabel: store.showLabels,
       glassFolder: glassFolder,
       lands: true,
+      fresh: switch (item) {
+        AppItem(:final app) => store.newApps.contains(app.component),
+        FolderItem(:final folder) => store.folderHasNew(folder),
+      },
     );
     if (!draggable) {
       return Builder(
@@ -519,6 +523,7 @@ class _TileBody extends StatelessWidget {
     required this.showLabel,
     required this.glassFolder,
     this.lands = false,
+    this.fresh = false,
   });
   final DrawerItem item;
   final double width;
@@ -529,6 +534,9 @@ class _TileBody extends StatelessWidget {
 
   /// A tile's, whose icon a dropped one flies into ([_Landing]); not the icon in hand.
   final bool lands;
+
+  /// A new app, or a folder holding one: a dot at its icon's top right ([NewDot]).
+  final bool fresh;
 
   @override
   Widget build(BuildContext context) {
@@ -544,7 +552,7 @@ class _TileBody extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            lands ? _Landing(itemKey: it.key, child: icon) : icon,
+            _withDot(lands ? _Landing(itemKey: it.key, child: icon) : icon, fresh),
             if (showLabel) ...[
               const SizedBox(height: 6),
               Text(
@@ -560,6 +568,38 @@ class _TileBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [icon] with the dot of something new at its top right, when [fresh].
+Widget _withDot(Widget icon, bool fresh) => fresh
+    ? Stack(
+        clipBehavior: Clip.none,
+        children: [
+          icon,
+          const Positioned(top: -1, right: -1, child: NewDot()),
+        ],
+      )
+    : icon;
+
+/// The dot on something new: an app installed since Drawer last listed its apps, a folder
+/// holding one, and their category in the bar ([DrawerStore.newApps]). In the app's tint,
+/// with a white rim, so that it shows on any icon and on the glass: the light appearance's
+/// tint in the dark one too, as a switch's ([Palette.sliderOn]), since the dark one's is pale.
+class NewDot extends StatelessWidget {
+  const NewDot({super.key, this.size = 12});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: Palette.of(context).sliderOn,
+      border: Border.all(color: Colors.white, width: 1.5),
+      boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 2, offset: Offset(0, 0.5))],
+    ),
+  );
 }
 
 /// Lays tiles out in rows of [columns]. With [fill], the grid takes the whole height and

@@ -949,7 +949,13 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
           color: Color.lerp(palette.text, palette.accent, under),
           size: size * (1 + (_enlarged - 1) * under * lifted),
         ),
-        child: TabFace(category: category, width: width, label: label, labelSize: 9),
+        child: TabFace(
+          category: category,
+          width: width,
+          label: label,
+          labelSize: 9,
+          fresh: widget.store.hasNew(category.id),
+        ),
       ),
     );
   }
@@ -1085,18 +1091,30 @@ class TabFace extends StatelessWidget {
     required this.width,
     required this.label,
     required this.labelSize,
+    this.fresh = false,
   });
   final Category category;
   final double width;
   final bool label;
   final double labelSize;
 
+  /// Whether the category holds a new app: a dot at its icon's top right ([NewDot]).
+  final bool fresh;
+
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(categoryIcon(category.icon)),
+        fresh
+            ? Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(categoryIcon(category.icon)),
+                  const Positioned(top: -3, right: -4, child: NewDot(size: 10)),
+                ],
+              )
+            : Icon(categoryIcon(category.icon)),
         if (label) ...[
           const SizedBox(height: 2),
           ConstrainedBox(

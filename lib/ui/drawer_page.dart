@@ -274,6 +274,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       if (n is ScrollStartNotification || n is ScrollEndNotification) {
         _paging = n is ScrollStartNotification;
         _freeze();
+        if (!_paging) WidgetsBinding.instance.addPostFrameCallback((_) => _markUnseen());
       }
       return false;
     }
@@ -335,7 +336,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// The routes are taken off the navigator ([NavigatorState.removeRoute]), not popped: with
   /// no animation, and what waits for one is answered null, as when it is dismissed.
   void _backToApps() {
-    if (!mounted || onceDialogOpen) return;
+    if (!mounted) return;
+    _seen();
+    if (onceDialogOpen) return;
     // A long press menu still under the finger is drawn on the overlay, not a route.
     MenuHold.cancelHeld();
     final navigator = Navigator.of(context);
@@ -626,12 +629,40 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     _setCurrent(id);
   }
 
+  /// The drawer leaves: the category on screen has been seen, and its new apps lose their
+  /// dots ([DrawerStore.markSeen]), as does one left for another just before. Not when search
+  /// or a letter's apps were over it.
+  void _seen() {
+    _markUnseen();
+    final current = _current;
+    if (current == null || _searching || _letter != null) return;
+    store.markSeen(current);
+  }
+
+  /// A category whose page was left while the pages were moving: seen once they stop
+  /// ([_onScroll]). Marking it there and then would build the whole page again in the middle
+  /// of the slide, and with the store telling of a change before the pages had settled, they
+  /// were put back on the category left.
+  String? _unseen;
+
+  void _markUnseen() {
+    final left = _unseen;
+    _unseen = null;
+    if (left != null) store.markSeen(left);
+  }
+
   void _setCurrent(String id) {
     if (_current == id) return;
     // The room made for an icon in hand was on the page that is left.
     IconMotion.closeRoom();
+    final left = _current;
     _current = id;
     store.setLastCategory(id);
+    // Seen, if its page was on screen (not search or a letter's apps in its place).
+    if (left != null && !_searching && _letter == null && (_pages?.hasClients ?? false)) {
+      _unseen = left;
+      if (!_paging) WidgetsBinding.instance.addPostFrameCallback((_) => _markUnseen());
+    }
   }
 
   void _openLetter(String letter) {
@@ -1761,7 +1792,13 @@ class _CategoryBarState extends State<_CategoryBar> {
                 tabs: [
                   for (final c in categories)
                     GlassTab(
-                      icon: TabFace(category: c, width: slot - 8, label: labels, labelSize: labelSize),
+                      icon: TabFace(
+                        category: c,
+                        width: slot - 8,
+                        label: labels,
+                        labelSize: labelSize,
+                        fresh: store.hasNew(c.id),
+                      ),
                       semanticLabel: c.name,
                     ),
                 ],

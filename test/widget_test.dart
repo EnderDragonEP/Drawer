@@ -1256,6 +1256,90 @@ void main() {
     });
   });
 
+  group('a newly installed app', () {
+    const vlc = AppInfo(
+      component: 'org.videolan.vlc/.Main',
+      package: 'org.videolan.vlc',
+      label: 'VLC',
+      installed: 99,
+    );
+
+    /// The drawer with its apps listed, then VLC installed.
+    Future<(DrawerStore, String)> installed(WidgetTester tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      expect(find.byType(NewDot), findsNothing); // the first start: nothing is new
+      store.setApps([...store.apps.values, vlc]);
+      await tester.pumpAndSettle();
+      return (store, store.categoryOf(vlc.component)!);
+    }
+
+    Finder dotOnCategory(String id) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is TabFace && w.category.id == id),
+      matching: find.byType(NewDot),
+    );
+    Finder dotOnTile(String label) => find.descendant(
+      of: find.ancestor(of: find.text(label), matching: find.byType(ItemTile)),
+      matching: find.byType(NewDot),
+    );
+    Future<void> open(WidgetTester tester, DrawerStore store, String id) async {
+      await tester.tap(slots.at(store.categories.indexWhere((c) => c.id == id)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('has a dot, and its category one in the bar, until another category is opened', (
+      tester,
+    ) async {
+      final (store, category) = await installed(tester);
+      expect(category, isNot(store.categories.first.id));
+      // In the bar, on its category only; its page is not on screen.
+      expect(dotOnCategory(category), findsOneWidget);
+      expect(find.byType(NewDot), findsOneWidget);
+
+      await open(tester, store, category);
+      expect(find.text(store.category(category)!.name), findsOneWidget);
+      expect(dotOnTile('VLC'), findsOneWidget);
+      // On screen now, and seen once it is left. (The open category's icon is drawn twice by the
+      // bar: as it is, and in its pill.)
+      expect(dotOnCategory(category), findsWidgets);
+
+      await open(tester, store, store.categories.first.id);
+      expect(find.byType(NewDot), findsNothing);
+      expect(store.newApps, isEmpty);
+      // And the category opened is the one on screen: the dots going did not put the pages
+      // back on the one left.
+      expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex, 0);
+      expect(find.text(store.categories.first.name), findsOneWidget);
+    });
+
+    testWidgets('its dots go once its category was on screen and the drawer is left', (tester) async {
+      final (store, category) = await installed(tester);
+      // Left with another category on screen: still new.
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(dotOnCategory(category), findsOneWidget);
+
+      await open(tester, store, category);
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(NewDot), findsNothing);
+    });
+
+    testWidgets('a folder holding it has the dot, and so does a bar at the side', (tester) async {
+      final (store, category) = await installed(tester);
+      store.createFolder(category, name: 'Watch', apps: [vlc.component]);
+      store.setBarPosition(BarPosition.left);
+      await tester.pumpAndSettle();
+      expect(dotOnCategory(category), findsOneWidget);
+      await open(tester, store, category);
+      expect(dotOnTile('Watch'), findsOneWidget);
+      await tester.tap(find.text('Watch'));
+      await tester.pumpAndSettle();
+      expect(dotOnTile('VLC'), findsOneWidget);
+    });
+  });
+
   group('Settings going back off the App page, which slides back in from the side', () {
     Future<void> openSettings(WidgetTester tester) async {
       await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
