@@ -115,15 +115,16 @@ def device(adb, serial):
     sys.exit("No device: start an Android emulator (or connect a phone and name it with --serial).")
 
 
-def build(target, platform):
-    """Builds tool/banner.dart as an app, and returns its APK, moved to [target]."""
+def build(target, platform, entry="tool/banner.dart", suffix=SUFFIX):
+    """Builds [entry] as an app of its own (Drawer's id with [suffix]), and returns its APK,
+    moved to [target]. tool/make_screenshots.py builds its page this way too."""
     flutter = shutil.which("flutter")
     if not flutter:
         sys.exit("Flutter is not on the PATH.")
-    print("Building the page (tool/banner.dart)...", flush=True)
+    print(f"Building the page ({entry})...", flush=True)
     done = subprocess.run(
-        [flutter, "build", "apk", "--release", "-t", "tool/banner.dart", "--target-platform", platform]
-        + ["-P", f"idSuffix={SUFFIX}"],
+        [flutter, "build", "apk", "--release", "-t", entry, "--target-platform", platform]
+        + ["-P", f"idSuffix={suffix}"],
         cwd=ROOT,
         capture_output=True,
         text=True,

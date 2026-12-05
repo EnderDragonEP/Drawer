@@ -297,6 +297,8 @@ The launcher icon is drawn by `python3 tool/make_icon.py` (with Pillow), which w
 
 The banner at the top of this README is drawn by `python3 tool/make_banner.py`, into `.asset/banner.webp`. It's a page of the app's own widgets, `tool/banner.dart` (the name, what Drawer is, and a slice of the App page over an abstract wallpaper), so its glass is the real Liquid Glass, with the Liquid Glass slider at its clearest: the chips, the round buttons and the bar bend the wallpaper's lights under them, and the bar's lens is lifted. That glass only runs on a device, so the script builds the page as an app of its own beside Drawer, runs it on a running Android emulator, takes a picture of the screen and removes it again. It needs Pillow, Flutter with `flutter pub get` run, and adb. While it runs, it turns the screen on its side and changes its density, then puts both back, so use an emulator; a phone is only used when `--serial` names it. The text, the apps and the bar's icons are near the top of `tool/banner.dart`.
 
+The screenshots above are taken by `python3 tool/make_screenshots.py`, into `.asset/screenshot-*.png`. They're of the app itself, playing its own scenes: `tool/screenshots.dart` is Drawer with a wallpaper painted in code, the Liquid Glass slider at its clearest, a folder, and a few apps hidden, and with a finger of its own that drags the lens, opens the folder, holds an icon, pulls the index strip out, and opens the menu, Settings and Appearance. The script builds that file as an app of its own beside Drawer, runs it on a running Android emulator, takes a picture of the screen each time the app says a scene is ready, and removes it again. Settings and Appearance are taken from top to bottom: the app scrolls them by whole pixels and says how far, and the script joins the pictures by that. Before it starts, the script installs the apps the pictures show, where they're missing: seven open-source apps from F-Droid, and Brave, each at a fixed version, downloaded once into `build/screenshot-apps/` and checked against a SHA-256 kept in the script. They stay on the device, and are never opened; `--no-apps` takes the pictures with what's there. The rest are the emulator's own Google apps. While the script runs, the status bar is in Android's demo mode (9:41, Wi-Fi, a full battery, no notifications) and the device is in dark mode; both are put back afterwards. It needs Pillow, Flutter with `flutter pub get` run, and adb, and a phone is only used when `--serial` names it. The pictures were taken on an emulator of 1080 × 2400 pixels at 420 dpi. Which apps are hidden, what the folder holds and which letter the strip is held on are near the top of `tool/screenshots.dart`.
+
 ## Tests
 
 ```powershell
@@ -375,6 +377,7 @@ test/                      the tests (flutter test)
 integration_test/          the performance run (with test_driver/ and tool/perf_report.dart)
 tool/make_icon.py          the launcher icon
 tool/make_banner.py        the banner at the top of this README, drawn from tool/banner.dart on an emulator
+tool/make_screenshots.py   the screenshots in this README, played by tool/screenshots.dart on an emulator
 build.sh                   builds the APK on the phone, in Termux
 THIRD_PARTY_NOTICES.md     the open-source components in the APK, and their licenses
 CHANGELOG.md               what changed in each version
