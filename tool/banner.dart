@@ -2,17 +2,21 @@
 // beside a slice of its App page over an abstract wallpaper. tool/make_banner.py builds this
 // file as an app, runs it on a phone or an emulator, and takes its picture.
 //
+// It comes in two shapes ([_Layout]): the README's, wide, with the words at the left and the
+// App page at the right; and an app store's, tall (`--dart-define=BANNER=vertical`, which
+// `make_banner.py --vertical` passes), with the words over the App page.
+//
 // It is drawn on a device because its glass is the app's own, liquid_glass_widgets': the
 // chips, the round buttons, and the category bar with its lens lifted. It is the clear glass,
 // which bends the wallpaper's lights under it. That glass is a shader that runs on Impeller,
 // on the device's GPU.
 //
-// Sizes are in dp, and the page is 1280 x 480 of them. make_banner.py turns the screen on
-// its side and sets it to 1.5 pixels a dp while it runs, so the picture is 1920 x 720, pixel
-// for pixel.
+// Sizes are in dp. The wide page is 1280 x 480 of them, the tall one 720 x 1280. make_banner.py
+// sets the screen to 1.5 pixels a dp while it runs (and turns it on its side for the wide
+// one), so the pictures are 1920 x 720 and 1080 x 1920, pixel for pixel.
 //
 // Drawer's own icon is not here: make_banner.py draws it (with make_icon.py) into the room
-// kept for it beside the name.
+// kept for it beside the name, or over it.
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -24,8 +28,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-
-const pageSize = Size(1280, 480);
 
 // What it says.
 const name = 'Drawer';
@@ -69,13 +71,115 @@ const _carried = 0.3;
 /// wallpaper as soft as this one its bending cannot be seen.)
 const _slider = tintClear;
 
-// Where things are on the page.
-const _left = Offset(76, 92);
-const _iconRoom = 108.0; // for Drawer's icon, which make_banner.py draws
-const _appPage = Rect.fromLTWH(704, 58, 508, 374);
-const _barHeight = 64.0;
-// Room above and below the bar, for its lens, which is taller than the bar.
-const _barMargin = 12.0;
+/// Where things are on the page, and how big, for one shape of banner. make_banner.py keeps
+/// the same numbers for the page's size and the icon's room.
+class _Layout {
+  const _Layout({
+    required this.size,
+    required this.words,
+    required this.iconRoom,
+    required this.wordScale,
+    required this.appPage,
+    required this.appScale,
+    required this.fields,
+    required this.lights,
+  });
+
+  /// The page.
+  final Size size;
+
+  /// Where the name and what Drawer is go: the top left of them on the wide page, beside the
+  /// icon; on the tall one, the band they are centred in, under the icon.
+  final Rect words;
+  bool get centred => words.width > 0;
+
+  /// The room kept for Drawer's icon, which make_banner.py draws: a square this big.
+  final double iconRoom;
+
+  /// How big the words are, against the wide banner's.
+  final double wordScale;
+
+  /// The slice of the App page: its title bar and grid at the top, its bar at the bottom.
+  final Rect appPage;
+
+  /// How big the App page's title bar, icons and bar are, against the wide banner's.
+  final double appScale;
+
+  /// The wallpaper's fields and lights (see [_Wallpaper]).
+  final List<(double, double, double, double, Color)> fields;
+  final List<(Offset, double, Color, double)> lights;
+
+  double get barHeight => 64 * appScale;
+
+  /// Room above and below the bar, for its lens, which is taller than the bar.
+  double get barMargin => 12 * appScale;
+}
+
+/// The README's banner.
+const _wide = _Layout(
+  size: Size(1280, 480),
+  words: Rect.fromLTWH(76, 92, 0, 0),
+  iconRoom: 108,
+  wordScale: 1,
+  appPage: Rect.fromLTWH(704, 58, 508, 374),
+  appScale: 1,
+  fields: [
+    (0.06, 0.00, 0.55, 0.75, Color(0xFF1F7A74)),
+    (0.52, 0.18, 0.45, 0.70, Color(0xFF4B2B9C)),
+    (0.96, 1.05, 0.50, 0.75, Color(0xFFC26A35)),
+    (0.26, 1.08, 0.45, 0.60, Color(0xFF8F3A44)),
+  ],
+  lights: [
+    // Behind the app page, and under its title bar's buttons.
+    (Offset(755, 55), 230.0, Color(0xFF7A4FD6), 0.40),
+    (Offset(1052, 100), 150.0, Color(0xFFD0704F), 0.50),
+    (Offset(1240, 58), 124.0, Color(0xFFE0A03F), 0.46),
+    // Under the category bar.
+    (Offset(770, 356), 150.0, Color(0xFF2F9E8C), 0.50),
+    (Offset(940, 432), 140.0, Color(0xFF9D4FD0), 0.50),
+    (Offset(1190, 424), 190.0, Color(0xFFE0913F), 0.46),
+    // Under the chips.
+    (Offset(104, 440), 176.0, Color(0xFFB4544A), 0.46),
+    (Offset(322, 424), 104.0, Color(0xFF7A4FD6), 0.48),
+    (Offset(520, 452), 150.0, Color(0xFF2F9E8C), 0.40),
+  ],
+);
+
+/// An app store's: as tall as a phone's screen (9:16), the words over the App page.
+const _tall = _Layout(
+  size: Size(720, 1280),
+  words: Rect.fromLTWH(40, 104, 640, 0),
+  iconRoom: 144,
+  wordScale: 1.1,
+  appPage: Rect.fromLTWH(32, 728, 656, 504),
+  appScale: 1.25,
+  fields: [
+    (0.05, 0.08, 0.95, 0.42, Color(0xFF1F7A74)),
+    (0.95, 0.48, 0.85, 0.40, Color(0xFF4B2B9C)),
+    (1.00, 1.02, 0.90, 0.40, Color(0xFFC26A35)),
+    (0.10, 0.92, 0.80, 0.34, Color(0xFF8F3A44)),
+  ],
+  lights: [
+    // Around the icon and the name.
+    (Offset(610, 150), 190.0, Color(0xFFD0704F), 0.42),
+    (Offset(96, 250), 130.0, Color(0xFF2F9E8C), 0.40),
+    // Under the chips, and not over the line above them.
+    (Offset(150, 624), 150.0, Color(0xFFB4544A), 0.46),
+    (Offset(380, 612), 100.0, Color(0xFF7A4FD6), 0.48),
+    (Offset(596, 630), 140.0, Color(0xFF2F9E8C), 0.40),
+    // Behind the app page, and under its title bar's buttons.
+    (Offset(80, 768), 220.0, Color(0xFF7A4FD6), 0.40),
+    (Offset(560, 738), 160.0, Color(0xFFD0704F), 0.50),
+    (Offset(690, 798), 130.0, Color(0xFFE0A03F), 0.46),
+    // Under the category bar.
+    (Offset(120, 1204), 150.0, Color(0xFF2F9E8C), 0.50),
+    (Offset(340, 1236), 150.0, Color(0xFF9D4FD0), 0.50),
+    (Offset(620, 1196), 200.0, Color(0xFFE0913F), 0.46),
+  ],
+);
+
+/// The shape being drawn.
+const _layout = String.fromEnvironment('BANNER') == 'vertical' ? _tall : _wide;
 
 /// Around the page: a colour that is nowhere on it, for make_banner.py to find its edges by.
 const _surround = Color(0xFFFF00FF);
@@ -117,7 +221,8 @@ class _Screen extends StatelessWidget {
     final screen = MediaQuery.sizeOf(context);
     // Even numbers of dp are whole pixels at 1.5 pixels a dp, so its edges are sharp.
     double even(double v) => (v / 2).floorToDouble() * 2;
-    final at = Offset(even((screen.width - pageSize.width) / 2), even((screen.height - pageSize.height) / 2));
+    final size = _layout.size;
+    final at = Offset(even((screen.width - size.width) / 2), even((screen.height - size.height) / 2));
     return ColoredBox(
       color: _surround,
       child: MediaQuery(
@@ -128,8 +233,8 @@ class _Screen extends StatelessWidget {
             Positioned(
               left: at.dx,
               top: at.dy,
-              width: pageSize.width,
-              height: pageSize.height,
+              width: size.width,
+              height: size.height,
               child: _Page(origin: at),
             ),
           ],
@@ -184,9 +289,10 @@ class _PageState extends State<_Page> {
       _down = false;
     }
     _settling = Timer(const Duration(milliseconds: 1500), () {
-      final slot = _appPage.width / bar.length;
+      final page = _layout.appPage;
+      final slot = page.width / bar.length;
       final from =
-          widget.origin + Offset(_appPage.left + slot * (open + 0.5), _appPage.bottom - _barHeight / 2);
+          widget.origin + Offset(page.left + slot * (open + 0.5), page.bottom - _layout.barHeight / 2);
       final to = from + Offset(slot * _carried, 0);
       GestureBinding.instance.handlePointerEvent(PointerDownEvent(pointer: 1, position: from));
       _down = true;
@@ -212,13 +318,17 @@ class _PageState extends State<_Page> {
   Widget build(BuildContext context) {
     final palette = Palette.onGlass(context);
     final look = GlassLook.of(context);
+    final layout = _layout;
+    final page = layout.appPage;
+    final words = layout.words;
+    final k = layout.appScale;
     return OverWallpaper(
       picture: true,
       child: Stack(
         children: [
           const Positioned.fill(
             child: ClipRect(
-              child: RepaintBoundary(child: CustomPaint(painter: _Wallpaper())),
+              child: RepaintBoundary(child: CustomPaint(painter: _Wallpaper(_layout))),
             ),
           ),
           // The glass on the page reads what is behind it together; the bar reads for
@@ -227,17 +337,22 @@ class _PageState extends State<_Page> {
             child: GlassBackdropGroup(
               child: Stack(
                 children: [
-                  Positioned(left: _left.dx, top: _left.dy, child: const _Words()),
                   Positioned(
-                    left: _appPage.left,
-                    top: _appPage.top,
-                    width: _appPage.width,
+                    left: words.left,
+                    top: words.top,
+                    width: layout.centred ? words.width : null,
+                    child: _Words(layout: layout),
+                  ),
+                  Positioned(
+                    left: page.left,
+                    top: page.top,
+                    width: page.width,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _Title(look: look),
-                        const SizedBox(height: 22),
-                        const _Grid(),
+                        _Title(look: look, k: k),
+                        SizedBox(height: 22 * k),
+                        _Grid(k: k),
                       ],
                     ),
                   ),
@@ -246,18 +361,18 @@ class _PageState extends State<_Page> {
             ),
           ),
           Positioned(
-            left: _appPage.left,
-            top: _appPage.bottom - _barHeight - _barMargin,
-            width: _appPage.width,
+            left: page.left,
+            top: page.bottom - layout.barHeight - layout.barMargin,
+            width: page.width,
             child: GlassBackdropGroup(
               child: GlassTabBar.bottom(
                 tabs: [for (final icon in bar) GlassTab(icon: Icon(icon))],
                 selectedIndex: open,
                 onTabSelected: (_) {},
                 horizontalPadding: 0,
-                verticalPadding: _barMargin,
-                barHeight: _barHeight,
-                iconSize: 27.5,
+                verticalPadding: layout.barMargin,
+                barHeight: layout.barHeight,
+                iconSize: 27.5 * k,
                 // As the app's bar (drawer_page.dart).
                 selectedIconColor: palette.accent,
                 unselectedIconColor: palette.text,
@@ -273,65 +388,78 @@ class _PageState extends State<_Page> {
   }
 }
 
-/// The name, beside the room for the icon, and what Drawer is.
+/// The name, beside the room for the icon (or under it, on the tall page), and what Drawer is.
 class _Words extends StatelessWidget {
-  const _Words();
+  const _Words({required this.layout});
+  final _Layout layout;
 
   @override
   Widget build(BuildContext context) {
     const white = Colors.white;
+    final s = layout.wordScale;
+    final room = layout.iconRoom;
+    final centred = layout.centred;
+    final align = centred ? TextAlign.center : TextAlign.start;
+    final title = Text(
+      name,
+      style: TextStyle(
+        color: white,
+        fontSize: 100 * s,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -2 * s,
+        height: 1,
+        shadows: [
+          Shadow(color: Colors.black.withValues(alpha: 0.25), offset: Offset(0, 4 * s), blurRadius: 24 * s),
+        ],
+      ),
+    );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: centred ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: _iconRoom,
-          child: Row(
-            children: [
-              const SizedBox(width: _iconRoom + 26),
-              Text(
-                name,
-                style: TextStyle(
-                  color: white,
-                  fontSize: 100,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -2,
-                  height: 1,
-                  shadows: [
-                    Shadow(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      offset: const Offset(0, 4),
-                      blurRadius: 24,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        if (centred) ...[
+          SizedBox.square(dimension: room),
+          SizedBox(height: 26 * s),
+          title,
+        ] else
+          SizedBox(
+            height: room,
+            child: Row(
+              children: [
+                SizedBox(width: room + 26),
+                title,
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 30),
-        const Text(
+        SizedBox(height: 30 * s),
+        Text(
           tagline,
-          style: TextStyle(color: white, fontSize: 30, fontWeight: FontWeight.w500, height: 1.3),
+          textAlign: align,
+          style: TextStyle(color: white, fontSize: 30 * s, fontWeight: FontWeight.w500, height: 1.3),
         ),
-        const SizedBox(height: 10),
-        Text(about, style: TextStyle(color: white.withValues(alpha: 0.72), fontSize: 20, height: 1.4)),
-        const SizedBox(height: 30),
+        SizedBox(height: 10 * s),
+        Text(
+          about,
+          textAlign: align,
+          style: TextStyle(color: white.withValues(alpha: 0.72), fontSize: 20 * s, height: 1.4),
+        ),
+        SizedBox(height: 30 * s),
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             for (final (i, (icon, label)) in chips.indexed) ...[
-              if (i > 0) const SizedBox(width: 12),
+              if (i > 0) SizedBox(width: 12 * s),
               Glass(
-                radius: 21,
-                height: 42,
-                padding: const EdgeInsets.only(left: 14, right: 18),
+                radius: 21 * s,
+                height: 42 * s,
+                padding: EdgeInsets.only(left: 14 * s, right: 18 * s),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 21, color: white.withValues(alpha: 0.9)),
-                    const SizedBox(width: 8),
+                    Icon(icon, size: 21 * s, color: white.withValues(alpha: 0.9)),
+                    SizedBox(width: 8 * s),
                     Text(
                       label,
-                      style: const TextStyle(color: white, fontSize: 17, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: white, fontSize: 17 * s, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -346,40 +474,47 @@ class _Words extends StatelessWidget {
 
 /// The category's title bar: its name, and the search and ⋯ buttons.
 class _Title extends StatelessWidget {
-  const _Title({required this.look});
+  const _Title({required this.look, required this.k});
   final GlassLook look;
+
+  /// How big it is, against the wide banner's ([_Layout.appScale]).
+  final double k;
 
   @override
   Widget build(BuildContext context) {
     Widget button(IconData icon) => GlassIconButton(
-      icon: Icon(icon, size: 26, color: Colors.white),
+      icon: Icon(icon, size: 26 * k, color: Colors.white),
       onPressed: () {},
-      size: 58,
+      size: 58 * k,
       // As the app's title bar buttons (RoundGlassButton), which are smaller.
       useOwnLayer: true,
       settings: look.settings(),
       quality: look.quality,
     );
     return SizedBox(
-      height: 60,
+      height: 60 * k,
       child: Row(
         children: [
-          const Text(
+          Text(
             category,
             style: TextStyle(
               color: Colors.white,
-              fontSize: 44,
+              fontSize: 44 * k,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
+              letterSpacing: -0.5 * k,
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(left: 12, top: 8),
-            child: Icon(CupertinoIcons.chevron_down, size: 22, color: Colors.white.withValues(alpha: 0.7)),
+            padding: EdgeInsets.only(left: 12 * k, top: 8 * k),
+            child: Icon(
+              CupertinoIcons.chevron_down,
+              size: 22 * k,
+              color: Colors.white.withValues(alpha: 0.7),
+            ),
           ),
           const Spacer(),
           button(CupertinoIcons.search),
-          const SizedBox(width: 14),
+          SizedBox(width: 14 * k),
           button(CupertinoIcons.ellipsis),
         ],
       ),
@@ -389,7 +524,10 @@ class _Title extends StatelessWidget {
 
 /// The category's apps, four to a row.
 class _Grid extends StatelessWidget {
-  const _Grid();
+  const _Grid({required this.k});
+
+  /// How big it is, against the wide banner's ([_Layout.appScale]).
+  final double k;
 
   @override
   Widget build(BuildContext context) {
@@ -399,8 +537,8 @@ class _Grid extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              width: 66,
-              height: 66,
+              width: 66 * k,
+              height: 66 * k,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
@@ -416,19 +554,19 @@ class _Grid extends StatelessWidget {
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.28),
-                    offset: const Offset(0, 6),
-                    blurRadius: 16,
+                    offset: Offset(0, 6 * k),
+                    blurRadius: 16 * k,
                   ),
                 ],
               ),
-              child: Icon(icon, size: 34, color: Colors.white),
+              child: Icon(icon, size: 34 * k, color: Colors.white),
             ),
-            const SizedBox(height: 9),
+            SizedBox(height: 9 * k),
             Text(
               label,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.95),
-                fontSize: 16,
+                fontSize: 16 * k,
                 height: 1.2,
                 shadows: [
                   Shadow(
@@ -447,7 +585,7 @@ class _Grid extends StatelessWidget {
     return Column(
       children: [
         for (var row = 0; row < apps.length; row += 4) ...[
-          if (row > 0) const SizedBox(height: 14),
+          if (row > 0) SizedBox(height: 14 * k),
           Row(children: [for (final a in apps.skip(row).take(4)) app(a)]),
         ],
       ],
@@ -459,32 +597,12 @@ class _Grid extends StatelessWidget {
 /// The lights have sharp edges, as a lens draws them, and they lie where the glass is: an
 /// edge that runs under glass is what shows the glass bending it.
 class _Wallpaper extends CustomPainter {
-  const _Wallpaper();
+  const _Wallpaper(this.layout);
 
-  // Fields: where on the page (as parts of its size), how wide and tall, and the colour,
-  // which fades out by 70% of the way. The last is drawn first.
-  static const _fields = [
-    (0.06, 0.00, 0.55, 0.75, Color(0xFF1F7A74)),
-    (0.52, 0.18, 0.45, 0.70, Color(0xFF4B2B9C)),
-    (0.96, 1.05, 0.50, 0.75, Color(0xFFC26A35)),
-    (0.26, 1.08, 0.45, 0.60, Color(0xFF8F3A44)),
-  ];
-
-  // Lights: the middle, how wide, the colour, and how strong.
-  static const _lights = [
-    // Behind the app page, and under its title bar's buttons.
-    (Offset(755, 55), 230.0, Color(0xFF7A4FD6), 0.40),
-    (Offset(1052, 100), 150.0, Color(0xFFD0704F), 0.50),
-    (Offset(1240, 58), 124.0, Color(0xFFE0A03F), 0.46),
-    // Under the category bar.
-    (Offset(770, 356), 150.0, Color(0xFF2F9E8C), 0.50),
-    (Offset(940, 432), 140.0, Color(0xFF9D4FD0), 0.50),
-    (Offset(1190, 424), 190.0, Color(0xFFE0913F), 0.46),
-    // Under the chips.
-    (Offset(104, 440), 176.0, Color(0xFFB4544A), 0.46),
-    (Offset(322, 424), 104.0, Color(0xFF7A4FD6), 0.48),
-    (Offset(520, 452), 150.0, Color(0xFF2F9E8C), 0.40),
-  ];
+  /// Its fields: where on the page (as parts of its size), how wide and tall, and the colour,
+  /// which fades out by 70% of the way; the last is drawn first. Its lights: the middle, how
+  /// wide, the colour, and how strong.
+  final _Layout layout;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -502,7 +620,7 @@ class _Wallpaper extends CustomPainter {
           const [0, 0.5, 1],
         ),
     );
-    for (final (x, y, w, h, colour) in _fields.reversed) {
+    for (final (x, y, w, h, colour) in layout.fields.reversed) {
       canvas.save();
       canvas.translate(size.width * x, size.height * y);
       canvas.scale(size.width * w, size.height * h);
@@ -519,7 +637,7 @@ class _Wallpaper extends CustomPainter {
       );
       canvas.restore();
     }
-    for (final (middle, width, colour, strength) in _lights) {
+    for (final (middle, width, colour, strength) in layout.lights) {
       // A disc of light, a little stronger toward its edge.
       canvas.drawCircle(
         middle,

@@ -10,6 +10,7 @@ Every picture in the README is made by code, on the emulator, from the real app:
 | Picture | Made by | Shows |
 | --- | --- | --- |
 | `.asset/banner.webp` | `tool/make_banner.py` with `tool/banner.dart` | the name, what Drawer is, and a slice of the App page (Media) |
+| `.asset/banner-vertical.png` | `tool/make_banner.py --vertical`, the same page laid out tall | the same, as tall as a phone's screen, for an app store; not shown in the README |
 | `.asset/screenshot-lens.png` | `tool/make_screenshots.py` with `tool/screenshots.dart`, scene `lens` | the bar's lens dragged from Media to Utilities |
 | `.asset/screenshot-folder.png` | scene `folder` | the Google folder open in Utilities |
 | `.asset/screenshot-popup.png` | scene `popup` | the long-press popup of Notes |
@@ -26,6 +27,7 @@ The README's "Run from source › Build" part says what each script does and nee
 - **A change to what a picture shows**: a screen's layout, the glass, the bar, the icons, a row in Settings or Appearance, a piece of text on one of these screens, a colour. Retake the pictures of the screens the change is on, in the same piece of work as the change.
 - **A release**: the Settings picture's last line is the version (`Drawer 1.1.0 (3)`). Once `pubspec.yaml` has the new one, retake `settings` (the `release` skill says where in its steps).
 - **A change to the scenes or the scripts**: retake all, to see that the others come out as before.
+- **The two banners go together**: what one says or shows, the other does (`tool/banner.dart` draws both), so a change to one is a change to both.
 
 A change that no picture shows (a fix in a gesture, a test, a setting on no pictured screen) needs none.
 
@@ -37,6 +39,7 @@ Into a scratch folder first, never straight into `.asset/`:
 python3 tool/make_screenshots.py --out <scratch folder>                    # all
 python3 tool/make_screenshots.py --out <scratch folder> --only settings    # some
 python3 tool/make_banner.py --out <scratch folder>/banner.webp
+python3 tool/make_banner.py --vertical --out <scratch folder>/banner-vertical.png
 python3 .claude/skills/readme-pictures/scripts/compare.py <scratch folder>
 ```
 
