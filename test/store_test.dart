@@ -177,6 +177,32 @@ void main() {
     expect([for (final a in s.appsUnder('C')) a.label], ['Chrome']);
   });
 
+  test('names in other scripts are filed where Android says, after A to Z', () {
+    AppInfo named(String package, String label, [String? index]) =>
+        AppInfo(component: '$package/.Main', package: package, label: label, index: index);
+    final phone = named('tw.phone', '電話', 'ㄉ');
+    final messages = named('tw.messages', '訊息', 'ㄒ');
+    final camera = named('jp.camera', 'カメラ', 'か');
+    final clock = named('jp.clock', '時計', '他');
+    final digits = named('com.digits', '9GAG');
+    final unknown = named('kr.unknown', '카카오톡'); // no index from Android
+    final wide = named('com.wide', 'Ｇｍａｉｌ', 'G'); // full-width Latin, filed by Android
+    s.setApps([chrome, firefox, whatsapp, phone, messages, camera, clock, digits, unknown, wide]);
+
+    expect(DrawerStore.indexLetterOf(chrome), 'C'); // Latin names as before, whatever the index
+    expect(DrawerStore.indexLetterOf(named('x', 'Chrome', 'ㄑ')), 'C');
+    expect(DrawerStore.indexLetterOf(phone), 'ㄉ');
+    expect(DrawerStore.indexLetterOf(unknown), '#');
+    expect(s.indexLetters, ['C', 'F', 'G', 'W', 'か', 'ㄉ', 'ㄒ', '他', '#']);
+    expect([for (final a in s.appsUnder('ㄉ')) a.label], ['電話']);
+    expect([for (final a in s.appsUnder('G')) a.label], ['Ｇｍａｉｌ']);
+    expect([for (final a in s.appsUnder('#')) a.label], ['9GAG', '카카오톡']);
+
+    // Kept with the rest of the app's details, for the next start.
+    expect(AppInfo.fromMap(camera.toMap()).index, 'か');
+    expect(AppInfo.fromMap(chrome.toMap()).index, isNull);
+  });
+
   test('hidden apps are left out', () {
     s.hide(brave.component);
     expect(labels(s, 'internet'), ['Chrome', 'Firefox']);

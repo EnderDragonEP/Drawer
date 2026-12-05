@@ -9,6 +9,7 @@ class AppInfo {
     required this.component,
     required this.package,
     required this.label,
+    this.index,
     this.androidCategory = -1,
     this.system = false,
     this.installed = 0,
@@ -21,6 +22,11 @@ class AppInfo {
   final String component;
   final String package;
   final String label;
+
+  /// Where Android files the name in an index, for a name not in the Latin alphabet: a kana
+  /// row (か), a zhuyin symbol (ㄉ) or a pinyin initial (D), as fits Drawer's language. Null
+  /// where it can't say (see IndexLetters.kt).
+  final String? index;
 
   /// ApplicationInfo.category (-1 when the app does not declare one).
   final int androidCategory;
@@ -39,6 +45,7 @@ class AppInfo {
     component: m['component']! as String,
     package: m['package']! as String,
     label: m['label']! as String,
+    index: m['index'] as String?,
     androidCategory: (m['category'] as int?) ?? -1,
     system: (m['system'] as bool?) ?? false,
     installed: (m['installed'] as int?) ?? 0,
@@ -50,6 +57,7 @@ class AppInfo {
     'component': component,
     'package': package,
     'label': label,
+    'index': index,
     'category': androidCategory,
     'system': system,
     'installed': installed,

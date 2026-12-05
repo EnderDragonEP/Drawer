@@ -699,7 +699,7 @@ class DrawerStore extends ChangeNotifier {
     'Z': 'ŹŻŽ',
   };
 
-  /// The index letter an app is under: A to Z by its first letter, or # for anything else
+  /// The index letter a name is under by its first letter, A to Z, or # for anything else
   /// (digits, symbols, other scripts).
   static String indexLetter(String label) {
     final t = label.trim();
@@ -712,19 +712,37 @@ class DrawerStore extends ChangeNotifier {
     return '#';
   }
 
-  /// The index letters that have apps, A to Z, then #.
+  /// The index letter an app is under: A to Z by the first letter of its name ([indexLetter]);
+  /// else where Android files it ([AppInfo.index]): a kana row, a zhuyin symbol or a pinyin
+  /// initial, as fits Drawer's language; else #.
+  static String indexLetterOf(AppInfo app) {
+    final latin = indexLetter(app.label);
+    if (latin != '#') return latin;
+    final index = app.index;
+    return index == null || index.isEmpty ? '#' : index;
+  }
+
+  /// The index letters that have apps: A to Z, then the others (kana rows, zhuyin) in their
+  /// order, which is that of their code points, then #.
   List<String> get indexLetters {
-    final have = {for (final a in visibleApps) indexLetter(a.label)};
+    final have = {for (final a in visibleApps) indexLetterOf(a)};
+    final latin = _letters.split('');
+    final others = [
+      for (final l in have)
+        if (l != '#' && !latin.contains(l)) l,
+    ]..sort();
     return [
-      for (final l in '$_letters#'.split(''))
+      for (final l in latin)
         if (have.contains(l)) l,
+      ...others,
+      if (have.contains('#')) '#',
     ];
   }
 
   /// Visible apps under an index letter, from every category, by name.
   List<AppInfo> appsUnder(String letter) => [
     for (final a in visibleApps)
-      if (indexLetter(a.label) == letter) a,
+      if (indexLetterOf(a) == letter) a,
   ];
 
   List<AppInfo> get hiddenApps => [

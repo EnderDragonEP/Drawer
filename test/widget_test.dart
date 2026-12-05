@@ -279,6 +279,32 @@ void main() {
     expect(find.byType(GlassTabBar), findsOneWidget);
   });
 
+  testWidgets('search by index files names in other scripts where Android says, after A to Z', (
+    tester,
+  ) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    store.setApps([
+      const AppInfo(component: 'com.android.chrome/.Main', package: 'com.android.chrome', label: 'Chrome'),
+      const AppInfo(component: 'tw.phone/.Main', package: 'tw.phone', label: '電話', index: 'ㄉ'),
+      const AppInfo(component: 'jp.camera/.Main', package: 'jp.camera', label: 'カメラ', index: 'か'),
+    ]);
+    await tester.pumpAndSettle();
+    final strip = find.byKey(const ValueKey('index strip'));
+    final letters = [
+      for (final t in tester.widgetList<Text>(find.descendant(of: strip, matching: find.byType(Text))))
+        t.data,
+    ];
+    expect(letters, ['C', 'か', 'ㄉ']);
+
+    await tester.tap(find.descendant(of: strip, matching: find.text('ㄉ')));
+    await tester.pumpAndSettle();
+    expect(find.text('電話'), findsOneWidget);
+    expect(find.text('カメラ'), findsNothing);
+    expect(find.text('Chrome'), findsNothing);
+  });
+
   testWidgets('search by index shows the apps under a letter, from every category', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));

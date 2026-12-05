@@ -41,7 +41,13 @@ class Apps(private val activity: Activity) {
     private val users = activity.getSystemService(UserManager::class.java)
     private val me = Process.myUserHandle()
 
-    fun list(): List<Map<String, Any?>> = launcher.profiles.flatMap { user ->
+    fun list(): List<Map<String, Any?>> {
+        // In the language Drawer is in, which may be its own (Android 13's app languages).
+        val index = IndexLetters(activity.resources.configuration.locales[0])
+        return launcher.profiles.flatMap { user -> listIn(user, index) }
+    }
+
+    private fun listIn(user: UserHandle, index: IndexLetters): List<Map<String, Any?>> {
         // A paused work profile still lists its apps; opening one asks to turn work apps on.
         val paused = user != me && users.isQuietModeEnabled(user)
         val activities = try {
@@ -50,14 +56,17 @@ class Apps(private val activity: Activity) {
             emptyList()
         }
         // In parallel: loading each app's label from its resources is the slow part.
-        activities.parallelStream()
+        return activities.parallelStream()
             .filter { user != me || it.componentName.packageName != activity.packageName }
             .map { info ->
                 val app = info.applicationInfo
+                val label = info.label.toString().trim()
                 mapOf(
                     "component" to keyOf(info),
                     "package" to info.componentName.packageName,
-                    "label" to info.label.toString().trim(),
+                    "label" to label,
+                    // Where the index strip files it, when its name isn't in the Latin alphabet.
+                    "index" to index.of(label),
                     "category" to app.category,
                     "system" to ((app.flags and ApplicationInfo.FLAG_SYSTEM) != 0),
                     "installed" to info.firstInstallTime,
