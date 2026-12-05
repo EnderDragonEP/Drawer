@@ -16,6 +16,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 - 📥 **Import from Smart Launcher**: categories, folders, icon order and hidden apps from a Smart Launcher 6 backup.
 - 💼 **Work profile**: work apps are listed with the rest, with their badge.
 - 💾 **Backups**: export what you've set up to a file, and import it again.
+- 🌐 **Seven languages**: English, 繁體中文, 简体中文, 日本語, Deutsch, Français and Español. Drawer follows your phone's language, or the one you choose for it in Android's settings.
 
 ## Screenshots
 
@@ -318,13 +319,16 @@ dart run tool/perf_report.dart [folder of an earlier run]
 
 ## Translating
 
+Drawer is in English, Traditional Chinese (`zh_Hant`, as written in Taiwan), Simplified Chinese (`zh`), Japanese (`ja`), German (`de`), French (`fr`) and Spanish (`es`). It uses the first of the phone's languages that it has a translation for, and English otherwise. On Android 13 and later, **Settings › Apps › Drawer › Language** sets Drawer's language on its own. A built-in category is shown in that language until you rename it, and the apps' names are the ones Android gives in it.
+
 None of Drawer's text is in its code, so it can be translated without touching the code.
 
 - **The app's text** is in `lib/l10n/app_en.arb`: one entry for each piece of text, with a key (`"cancel": "Cancel"`). Entries starting with `@` are notes for translators where the English alone doesn't say what the text is for. `{placeholders}` mark where a value goes (`"Add to {name}"`), and plurals look like `{count, plural, =1{1 item} other{{count} items}}`.
-- **A translation** is a copy of that file beside it, named for its language (`app_de.arb`, `app_zh_TW.arb`), with `"@@locale"` set to that language and the same keys. The notes don't need to be copied, and a key left out shows in English. The next build picks it up; nothing else has to change.
-- **What Android itself shows** (the app's name, the notification while the wallpaper is captured, a few file picker errors) is in `android/app/src/main/res/values/strings.xml`. Its translation goes in `values-<language>/strings.xml`.
+- **A translation** is a copy of that file beside it, named for its language (`app_ja.arb`), with `"@@locale"` set to that language and the same keys. The notes don't need to be copied. Chinese is told apart by script: `app_zh.arb` is Simplified and `app_zh_Hant.arb` Traditional, so a phone in Hong Kong gets Traditional too.
+- **What Android itself shows** (the notification while the wallpaper is captured, a few file picker errors) is in `android/app/src/main/res/values/strings.xml`. Its translation goes in `values-<language>/strings.xml` (`values-zh` for Simplified Chinese, `values-b+zh+Hant` for Traditional).
+- **A new language** also goes in `android/app/src/main/res/xml/locales_config.xml`, the list Android offers in its settings.
 
-Drawer uses the phone's language when there's a translation for it, and English otherwise. A built-in category is shown in the phone's language until you rename it.
+`flutter test` checks that every translation has every piece of text, with the same placeholders, and that Android's list matches. Category names have the least room: the one on screen is the page's title, which has about 227 dp beside its buttons on a typical phone (30 dp bold). A longer one is cut off with "…".
 
 ## How it works
 

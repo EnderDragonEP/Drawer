@@ -6,6 +6,7 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ### Added
 
+- Drawer in Traditional Chinese, Simplified Chinese, Japanese, German, French and Spanish. It follows your phone's language, and on Android 13 and later you can choose a language for Drawer alone in **Settings › Apps › Drawer › Language**. When the language changes, the apps' names change with it.
 - Hold an icon you're dragging over a category in the bar for a moment to open that category, then drop the icon where you want it on its page. Dropped on the category straight away, it still just moves there.
 - Drag an app out of an open folder to take it out. The folder closes as the app leaves it, and you drop the app on the page, on a category in the bar, or on another folder.
 - In Custom order, icons make room for the one you're dragging: hold it over another icon for a moment, and the others slide apart to show where it will go. Let go anywhere on the page and it goes there. This works in an open folder too.
