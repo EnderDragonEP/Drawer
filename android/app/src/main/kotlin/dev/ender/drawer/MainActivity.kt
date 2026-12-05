@@ -175,13 +175,48 @@ class MainActivity : FlutterActivity() {
         channel?.invokeMethod("shown", null)
     }
 
-    // The user is leaving for elsewhere: Home, Recents, another app, or a screen Drawer opened
-    // (a file picker; Dart knows those, and keeps what is open for their answer). Android has
-    // not yet taken its picture of the drawer, which it shows first when the drawer is back:
-    // Dart closes what is open over the apps now, and that picture is of the apps.
+    /**
+     * Whether a screen Drawer started itself is in front, and Drawer waits for it: a file
+     * picker, the wallpaper's capture, Android's uninstall dialog, or what a text selection
+     * opens (Share, or an app's action such as Translate). Leaving for that is no leaving:
+     * what is open (Settings, search, a dialog) stays for when it is done. Until Drawer is
+     * back in front.
+     *
+     * Every way Activity starts another goes through here. Apps opened from the drawer, their
+     * App info and web pages are started by Android (LauncherApps) or the app's context, not
+     * here: those are leaving.
+     */
+    private var startedHere = false
+
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        startedHere = true
+        try {
+            super.startActivityForResult(intent, requestCode, options)
+        } catch (e: RuntimeException) {
+            // Nothing started (no app for it): still in front.
+            startedHere = false
+            throw e
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        startedHere = false
+    }
+
+    // The user is leaving for elsewhere: Home, Recents, another app. Android has not yet
+    // taken its picture of the drawer, which it shows first when the drawer is back: Dart
+    // closes what is open over the apps now, and that picture is of the apps.
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        channel?.invokeMethod("left", null)
+        if (!startedHere) channel?.invokeMethod("left", null)
+    }
+
+    // Out of sight, for a way out that gives no hint first: the screen turned off, a
+    // notification opened. Told again after a hint, which changes nothing.
+    override fun onStop() {
+        super.onStop()
+        if (!startedHere) channel?.invokeMethod("left", null)
     }
 
     override fun onDestroy() {

@@ -68,7 +68,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 | Open the quick menu | Tap the category's name |
 | Close Drawer | Pull it down, or press Back |
 
-Pulling down to close is **Gesture support** in Settings (on by default). Closed, Drawer keeps running in the background, so it opens again at once. Leave it any way (Home, another app, the screen turned off) and it closes whatever was open over the apps, so it's on its apps when you come back: a folder, Settings, the ⋯ menu, a popup, search, a letter's apps. Not while it waits for a file picker or the wallpaper capture it opened: you come back to where you were. **Hide from Recents** (on by default) keeps it off the Recents screen once you leave it, just like a launcher's app page. Everything else is in **⋯**: Add folder, Add category, sorting, Edit categories, Reorder apps, Hidden apps and **Settings**.
+Pulling down to close is **Gesture support** in Settings (on by default). Closed, Drawer keeps running in the background, so it opens again at once. Leave it any way (Home, another app, the screen turned off) and it closes whatever was open over the apps, so it's on its apps when you come back: a folder, Settings, the ⋯ menu, a popup, search, a letter's apps. Not for a screen it opened and waits for (a file picker, the wallpaper capture, the Share or Translate of selected text): you come back to where you were. **Hide from Recents** (on by default) keeps it off the Recents screen once you leave it, just like a launcher's app page. Everything else is in **⋯**: Add folder, Add category, sorting, Edit categories, Reorder apps, Hidden apps and **Settings**.
 
 ## The category bar
 

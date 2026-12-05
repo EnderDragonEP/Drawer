@@ -127,26 +127,15 @@ class Native {
   /// wallpaper image); returns the paths of its copy and of a copy blurred by [amount], or null
   /// if none was picked.
   static Future<WallpaperPicture?> pickWallpaperPicture(int amount) async => WallpaperPicture._from(
-    await _answer(_apps.invokeMapMethod<String, Object?>('pickWallpaperPicture', {'amount': amount})),
+    await _apps.invokeMapMethod<String, Object?>('pickWallpaperPicture', {'amount': amount}),
   );
 
   /// Captures the wallpaper: a screen with nothing but the wallpaper on
   /// it, and one frame of it, with Android's screen capture permission. Returns the picture
   /// (with a copy blurred by [amount]), or null if the user said no.
   static Future<WallpaperPicture?> captureWallpaper(int amount) async => WallpaperPicture._from(
-    await _answer(_apps.invokeMapMethod<String, Object?>('captureWallpaper', {'amount': amount})),
+    await _apps.invokeMapMethod<String, Object?>('captureWallpaper', {'amount': amount}),
   );
-
-  /// Whether Drawer has sent the user to a screen of Android's (a file picker, the wallpaper
-  /// capture) and waits for what they do there. Drawer is in the background meanwhile, but
-  /// not left: it comes back to where the answer goes.
-  static bool get awaitingAnswer => _awaiting > 0;
-  static var _awaiting = 0;
-
-  static Future<T> _answer<T>(Future<T> asked) {
-    _awaiting++;
-    return asked.whenComplete(() => _awaiting--);
-  }
 
   /// Called when Flutter's first frame on a new surface is on screen: at the start, and each
   /// time the drawer is back from the background, where Android takes its surface away. Until
@@ -156,9 +145,11 @@ class Native {
     _listen();
   }
 
-  /// Called when the user is leaving Drawer for elsewhere (Home, Recents, another app),
-  /// before Android takes its picture of the drawer to show when it is back (see
-  /// `onUserLeaveHint` in MainActivity.kt). Not for a screen Drawer opened itself.
+  /// Called when the user leaves Drawer: for Home, Recents or another app (an app opened from
+  /// the drawer, its App info and web pages too), before Android takes its picture of the
+  /// drawer to show when it is back; and once Drawer is out of sight (the screen turned off).
+  /// Not for a screen Drawer waits for: a file picker, the wallpaper's capture, the uninstall
+  /// dialog, what a text selection opens (see `startedHere` in MainActivity.kt).
   static set onLeft(VoidCallback? callback) {
     _onLeft = callback;
     _listen();
@@ -202,16 +193,16 @@ class Native {
   /// Lets the user choose where to save [text] as a file called [name], with Android's file
   /// picker; false if they chose nowhere.
   static Future<bool> saveTextFile(String name, String text) async =>
-      await _answer<bool?>(_apps.invokeMethod<bool>('saveTextFile', {'name': name, 'text': text})) ?? false;
+      await _apps.invokeMethod<bool>('saveTextFile', {'name': name, 'text': text}) ?? false;
 
   /// Lets the user pick a file with Android's file picker, and returns its text; null if
   /// they picked none.
-  static Future<String?> pickTextFile() => _answer(_apps.invokeMethod<String>('pickTextFile'));
+  static Future<String?> pickTextFile() => _apps.invokeMethod<String>('pickTextFile');
 
   /// Opens Android's file picker for a backup to import (.slbk) and returns its
   /// Category and DrawerItem rows, or null if nothing was picked.
   static Future<Map<Object?, Object?>?> pickSmartLauncherBackup() =>
-      _answer(_apps.invokeMapMethod<Object?, Object?>('pickSmartLauncherBackup'));
+      _apps.invokeMapMethod<Object?, Object?>('pickSmartLauncherBackup');
 
   /// Android turns [dp] into pixels with its own screen density: Flutter's is not known yet
   /// when the app starts (it reads 1.0 until the first layout).

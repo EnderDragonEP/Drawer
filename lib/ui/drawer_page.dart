@@ -286,10 +286,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     return false;
   }
 
-  // Once the drawer is in the background, put it back in place for next time, on its apps
-  // ([_backToApps]). Having left by itself, it opens again once its first frame is back on
-  // screen ([_onShown]; or a moment after it is back, should that never be told), or when it
-  // is back in front without having been covered at all.
+  // Once the drawer is in the background, put it back in place for next time (and on its
+  // apps: [_backToApps], told by Android). Having left by itself, it opens again once its
+  // first frame is back on screen ([_onShown]; or a moment after it is back, should that never
+  // be told), or when it is back in front without having been covered at all.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final away = store.away.value;
@@ -297,7 +297,6 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       _settle.stop();
       _pull.value = 0;
       _closing = false;
-      _backToApps();
       if (away) {
         _covered = true;
         _stay?.cancel();
@@ -325,15 +324,14 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// screen turned off), so that it is on its apps when they come back.
   ///
   /// Called as they leave ([Native.onLeft]), so that the picture Android keeps of the drawer,
-  /// which it shows first when the drawer is back, is of its apps; and again once it is in
-  /// the background, for a way out that Android does not tell of. Not while the drawer waits
-  /// for a screen of Android's it opened itself ([Native.awaitingAnswer]): a file picker, the
-  /// wallpaper's capture. The answer goes to what is open.
+  /// which it shows first when the drawer is back, is of its apps. Not for a screen the drawer
+  /// opened and waits for (a file picker, the wallpaper's capture): Android does not tell of
+  /// those, and the answer goes to what is open.
   ///
   /// The routes are taken off the navigator ([NavigatorState.removeRoute]), not popped: with
   /// no animation, and what waits for one is answered null, as when it is dismissed.
   void _backToApps() {
-    if (!mounted || Native.awaitingAnswer) return;
+    if (!mounted) return;
     final navigator = Navigator.of(context);
     // Down to the first route, the App page's own. Not by looking up the page's route
     // (ModalRoute.of): that would build the page again whenever anything opens over it.

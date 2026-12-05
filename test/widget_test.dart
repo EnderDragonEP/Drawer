@@ -3426,10 +3426,14 @@ void main() {
       await tester.pump();
       onTheApps(tester, 'Communication');
       expect(find.text('Hidden apps'), findsNothing);
-      // The screen turned off: only the lifecycle tells.
+      // The screen turned off: told once the drawer is out of sight.
       await tester.longPress(find.text('Chats'));
       await tester.pumpAndSettle();
       expect(find.text('Rename'), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await left(tester);
       await awayAndBack(tester);
       await tester.pumpAndSettle();
       onTheApps(tester, 'Communication');
@@ -3483,7 +3487,7 @@ void main() {
       expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex, 1);
     });
 
-    testWidgets('not while a file is picked: its answer goes to Settings, still open', (tester) async {
+    testWidgets('not for a file picker it opened: its answer goes to Settings, still open', (tester) async {
       final store = await start(tester);
       await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
       await tester.pumpAndSettle();
@@ -3496,8 +3500,11 @@ void main() {
       await tester.tap(find.text('Pick backup'));
       await tester.pumpAndSettle();
 
-      // Android's file picker is in front meanwhile.
-      await homeAndBack(tester);
+      // Android's file picker is in front meanwhile: the drawer is in the background, and not
+      // told it was left (MainActivity.startedHere).
+      await awayAndBack(tester);
+      await shown(tester);
+      await tester.pumpAndSettle();
       expect(find.byType(SettingsScaffold), findsOneWidget);
       picking!.complete(
         (DrawerStore()
