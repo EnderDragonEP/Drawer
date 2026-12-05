@@ -382,7 +382,7 @@ build.sh                   builds the APK on the phone, in Termux
 THIRD_PARTY_NOTICES.md     the open-source components in the APK, and their licenses
 CHANGELOG.md               what changed in each version
 .asset/                    the pictures in this README
-.claude/skills/            liquid_glass_widgets' guide for coding agents, as it ships with the version in pubspec.lock
+.claude/skills/            for coding agents: liquid_glass_widgets' guide, as it ships with the version in pubspec.lock, and how a release is made
 ```
 
 <details markdown="1">
