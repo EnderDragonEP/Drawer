@@ -93,7 +93,18 @@ That's how Smart Launcher 6.6 does it, as read from its app and checked on a pho
 
 ## Search by index
 
-**⋯ › Settings › Search apps by index** (on by default) adds a strip of letters, showing only the letters that have apps. Touch it or slide along it, and Drawer shows every app under that letter, from all categories, with a bubble beside your finger showing the letter. The apps stay when you lift your finger. Back, ✕, a swipe sideways or a tap on a category takes you back. Accented letters are filed under their plain letter (É under E), and everything else, such as digits or Chinese names, goes under #.
+**⋯ › Settings › Search apps by index** (on by default) adds a strip of letters, showing only the letters that have apps. Touch it or slide along it, and Drawer shows every app under that letter, from all categories, with a bubble beside your finger showing the letter. The apps stay when you lift your finger. Back, ✕, a swipe sideways or a tap on a category takes you back. Accented letters are filed under their plain letter (É under E).
+
+Names in other scripts come after A to Z, filed the way Android files contacts, in the language Drawer is in:
+
+| Name | Filed under |
+| --- | --- |
+| Japanese kana | Its row: あ か さ た な は ま や ら わ (メッセージ under ま) |
+| Chinese, in Traditional Chinese in Taiwan | Its first zhuyin symbol (電話 under ㄉ) |
+| Chinese, in any other language | Its first pinyin letter (电话 under D) |
+| Chinese characters, in Japanese | 他 ("other"): a kanji's reading can't be told from the character alone |
+
+Anything else, such as digits or symbols, goes under #.
 
 With the bar along the bottom, the strip runs down the right of the icons. **With the bar at a side, the strip is inside the bar**, so the icons get the whole width:
 
@@ -357,6 +368,7 @@ android/app/src/main/kotlin/dev/ender/drawer/
   Apps.kt                  lists apps in every profile, draws and caches icons, launches apps
   IconPacks.kt             reads icon packs
   SmartLauncherBackup.kt   reads the database out of a .slbk backup
+  IndexLetters.kt          files names in other scripts on the index strip (kana rows, zhuyin, pinyin)
   WallpaperCapture.kt      captures the wallpaper, and gets Android's colors for Material You
   WallpaperPicture.kt      keeps the picture of the wallpaper, and blurs a copy
 test/                      the tests (flutter test)
@@ -373,7 +385,7 @@ CHANGELOG.md               what changed in each version
 <details markdown="1">
 <summary>The interesting parts</summary>
 
-- **No plugins.** The Android side is six Kotlin files behind method and event channels. The one package, liquid_glass_widgets, is pure Dart and shaders.
+- **No plugins.** The Android side is seven Kotlin files behind method and event channels. The one package, liquid_glass_widgets, is pure Dart and shaders.
 - **All the glass is the package's.** The title bar's buttons are `GlassIconButton`s and the search field is a `GlassSearchBar`. The ⋯ menu and other sheets are `GlassModalSheet`s, and dialogs and toasts are `GlassDialog` and `GlassToast`. Settings uses `GlassGroupedSection`, `GlassListTile`, `GlassSwitch`, `GlassSlider` and `GlassSegmentedControl`. The bar along the bottom is `GlassTabBar.bottom`, and the index strip, popups and folders are `GlassContainer`s, set up in `lib/ui/glass.dart`. Glass comes and goes with `GlassMaterializeTransition`.
 - **The bar along the bottom gets help from the app.** The package's bar knows taps and drags. Dropping an icon on a category, holding one over it to open it, and long pressing one are handled by the app, in a slot over each category (`CategorySlot`) that lets every other touch through. The app also draws the names (`TabFace`), since the bar doesn't shorten long ones. The bar only reports where a drag ends, so the app follows the finger itself to open categories along the way (`_CategoryBarState`).
 - **The bar at a side is the app's own.** Turned on its side, the package's tab bar comes out bent: its glass doesn't turn with it. Its upright widgets don't fit either: the segmented control takes six segments at most, and the vertical tab bar has no names and a lens that bends nothing. So `lib/ui/side_bar.dart` puts the package's `AnimatedGlassIndicator` (the pill and lens of its own bars) on a strip of glass, with its lens optics (`IndicatorLensOptics`), its jelly springs (`IndicatorJellyBuilder`) and its `GlassGlow`. It moves to the bottom bar's measures: 4% bigger under a finger, a lens 11 dp longer and 8 dp wider than the pill, and the icon under it 16% bigger. Since the app places the lens itself, it can pull the lens out of the bar as the index strip. `IndicatorJellyBuilder` isn't exported, so it's imported from `package:liquid_glass_widgets/utils/indicator_jelly.dart`. That's the one place the app reaches past the package's front door; if an update moves the file, the build fails there.
