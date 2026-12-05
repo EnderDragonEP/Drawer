@@ -64,7 +64,7 @@ class LoadingSpinner extends StatefulWidget {
   final Color color;
   final Duration waited;
 
-  static const delay = Duration(milliseconds: 300);
+  static const delay = Duration(milliseconds: 100);
   static const fade = Duration(milliseconds: 200);
 
   @override

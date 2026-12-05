@@ -1260,7 +1260,7 @@ void main() {
     testWidgets("iOS's, shown only once a wait has lasted a moment, and faded in", (tester) async {
       await tester.pumpWidget(const Center(child: LoadingSpinner(color: Colors.white)));
       expect(find.byType(CupertinoActivityIndicator), findsNothing); // a short wait shows nothing
-      await tester.pump(const Duration(milliseconds: 299));
+      await tester.pump(LoadingSpinner.delay - const Duration(milliseconds: 1));
       expect(find.byType(CupertinoActivityIndicator), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 100));
