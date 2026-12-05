@@ -175,6 +175,15 @@ class MainActivity : FlutterActivity() {
         channel?.invokeMethod("shown", null)
     }
 
+    // The user is leaving for elsewhere: Home, Recents, another app, or a screen Drawer opened
+    // (a file picker; Dart knows those, and keeps what is open for their answer). Android has
+    // not yet taken its picture of the drawer, which it shows first when the drawer is back:
+    // Dart closes what is open over the apps now, and that picture is of the apps.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        channel?.invokeMethod("left", null)
+    }
+
     override fun onDestroy() {
         channel = null
         stopWatching?.invoke()

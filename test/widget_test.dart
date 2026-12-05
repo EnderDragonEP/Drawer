@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drawer/appearance.dart';
@@ -49,6 +50,14 @@ final slots = find.byType(CategorySlot);
 Future<void> shown(WidgetTester tester) => tester.binding.defaultBinaryMessenger.handlePlatformMessage(
   'drawer/apps',
   const StandardMethodCodec().encodeMethodCall(const MethodCall('shown')),
+  (_) {},
+);
+
+/// What Android tells as the user leaves the drawer for elsewhere: Home, Recents, another
+/// app (see Native.onLeft).
+Future<void> left(WidgetTester tester) => tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+  'drawer/apps',
+  const StandardMethodCodec().encodeMethodCall(const MethodCall('left')),
   (_) {},
 );
 
@@ -111,6 +120,8 @@ void main() {
   // is picked there; null for none.
   final savedFiles = <(String, String)>[];
   String? pickedText;
+  // While set, the file picker is still open: what is picked comes when it completes.
+  Completer<String?>? picking;
   // The web pages opened in the browser, and whether there is one to open them.
   final opened = <String>[];
   var browser = true;
@@ -127,6 +138,7 @@ void main() {
     browser = true;
     savedFiles.clear();
     pickedText = null;
+    picking = null;
     launched.clear();
     iconsAsked.clear();
     iconsAskedWithPack.clear();
@@ -180,7 +192,7 @@ void main() {
           savedFiles.add((args['name'] as String, args['text'] as String));
           return true;
         case 'pickTextFile':
-          return pickedText;
+          return picking?.future ?? pickedText;
         case 'openUrl':
           opened.add((call.arguments as Map)['url'] as String);
           return browser;
@@ -3352,6 +3364,160 @@ void main() {
     expect(store.category(id), isNull);
     expect(store.categories.length, before - 1);
     expect(find.text('Empty'), findsNothing);
+  });
+
+  group('leaving the drawer, and back: its apps, with nothing open over them', () {
+    Future<DrawerStore> start(WidgetTester tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      store.createFolder('phone', name: 'Chats', apps: ['com.whatsapp/.Main']);
+      await tester.pumpAndSettle();
+      return store;
+    }
+
+    /// Home, and back: as the user leaves, then in the background, then on screen again.
+    Future<void> homeAndBack(WidgetTester tester) async {
+      await left(tester);
+      await tester.pump();
+      await awayAndBack(tester);
+      await shown(tester);
+      await tester.pumpAndSettle();
+    }
+
+    void onTheApps(WidgetTester tester, String category) {
+      expect(find.byType(FolderView), findsNothing);
+      expect(find.byType(SettingsScaffold, skipOffstage: false), findsNothing);
+      expect(find.byType(GlassModalSheet), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
+      expect(find.byType(SearchField), findsNothing);
+      expect(find.text('Rename'), findsNothing);
+      expect(find.byType(GlassTabBar), findsOneWidget);
+      expect(find.text(category), findsOneWidget);
+    }
+
+    testWidgets('a folder, Settings, the ⋯ menu, a popup, a dialog', (tester) async {
+      final store = await start(tester);
+
+      await tester.tap(find.text('Chats'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsOneWidget);
+      await homeAndBack(tester);
+      onTheApps(tester, 'Communication');
+
+      await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(SettingsScaffold, skipOffstage: false),
+        findsNWidgets(2),
+      ); // Settings, under Appearance
+      await homeAndBack(tester);
+      onTheApps(tester, 'Communication');
+
+      // Telling Android's leaving is enough: what it keeps of the drawer then is of its apps.
+      await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+      await tester.pumpAndSettle();
+      expect(find.text('Hidden apps'), findsOneWidget);
+      await left(tester);
+      await tester.pump();
+      onTheApps(tester, 'Communication');
+      expect(find.text('Hidden apps'), findsNothing);
+      // The screen turned off: only the lifecycle tells.
+      await tester.longPress(find.text('Chats'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rename'), findsOneWidget);
+      await awayAndBack(tester);
+      await tester.pumpAndSettle();
+      onTheApps(tester, 'Communication');
+
+      // A dialog that was waited for is answered as if cancelled.
+      await tester.longPress(find.text('Chats'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GlassDialog), findsOneWidget);
+      await homeAndBack(tester);
+      onTheApps(tester, 'Communication');
+      expect(store.folders.values.single.name, 'Chats');
+
+      // Everything still opens again.
+      await tester.tap(find.text('Chats'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('search and the apps under a letter close, on the category that was open', (tester) async {
+      await start(tester);
+      await tester.tap(slots.at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('Internet'), findsOneWidget);
+
+      await tester.tap(find.byIcon(CupertinoIcons.search));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), 'chr');
+      await tester.pumpAndSettle();
+      await homeAndBack(tester);
+      onTheApps(tester, 'Internet');
+      // Opened again, it is empty.
+      await tester.tap(find.byIcon(CupertinoIcons.search));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, '');
+      expect(find.text('Chrome'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Cancel'));
+      await tester.pumpAndSettle();
+
+      final strip = find.byKey(const ValueKey('index strip'));
+      await tester.tap(find.descendant(of: strip, matching: find.text('C')));
+      await tester.pumpAndSettle();
+      expect(find.text('Internet'), findsNothing);
+      await homeAndBack(tester);
+      onTheApps(tester, 'Internet');
+      expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex, 1);
+    });
+
+    testWidgets('not while a file is picked: its answer goes to Settings, still open', (tester) async {
+      final store = await start(tester);
+      await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Import backup'));
+      picking = Completer();
+      await tester.tap(find.text('Import backup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pick backup'));
+      await tester.pumpAndSettle();
+
+      // Android's file picker is in front meanwhile.
+      await homeAndBack(tester);
+      expect(find.byType(SettingsScaffold), findsOneWidget);
+      picking!.complete(
+        (DrawerStore()
+              ..setApps([
+                const AppInfo(component: 'com.whatsapp/.Main', package: 'com.whatsapp', label: 'WhatsApp'),
+              ])
+              ..setColumns(5))
+            .exportBackup(),
+      );
+      await tester.pumpAndSettle();
+      expect(store.columns, 5);
+      expect(find.text('Backup imported'), findsOneWidget);
+      expect(find.byType(SettingsScaffold), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Answered, leaving closes Settings again.
+      await homeAndBack(tester);
+      onTheApps(tester, 'Communication');
+    });
   });
 
   group('capturing the wallpaper', () {

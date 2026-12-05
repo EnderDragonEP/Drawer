@@ -15,6 +15,7 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ### Changed
 
+- Leave Drawer (Home, another app, the screen turned off) and it's on your apps when you come back: an open folder, Settings, the ⋯ menu, a popup, search or a letter's apps are closed. The category you were on stays. While a file picker or the wallpaper capture is open, it keeps Settings for when you're back.
 - In a folder's long-press menu, **Remove folder (keep apps)** is now just **Remove folder**.
 - An icon dropped on another in Custom order takes that icon's place, wherever it came from. An app dragged out of a folder onto an icon used to go after it.
 - An icon dragged in Custom order no longer lights up what it's over: the gap the others make shows where it will go. A folder still lights up for an app.

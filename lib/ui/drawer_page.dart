@@ -286,10 +286,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     return false;
   }
 
-  // Once the drawer is in the background, put it back in place for next time. Having left by
-  // itself, it opens again once its first frame is back on screen ([_onShown]; or a moment
-  // after it is back, should that never be told), or when it is back in front without
-  // having been covered at all.
+  // Once the drawer is in the background, put it back in place for next time, on its apps
+  // ([_backToApps]). Having left by itself, it opens again once its first frame is back on
+  // screen ([_onShown]; or a moment after it is back, should that never be told), or when it
+  // is back in front without having been covered at all.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final away = store.away.value;
@@ -297,6 +297,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       _settle.stop();
       _pull.value = 0;
       _closing = false;
+      _backToApps();
       if (away) {
         _covered = true;
         _stay?.cancel();
@@ -315,6 +316,46 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       if (away && !_covered) _comeBack();
       store.refreshAccent();
       _checkWallpaper();
+    }
+  }
+
+  /// Back to the apps, at once: what is open over them (a folder, Settings and its pages, a
+  /// sheet, a popup, a dialog) is taken away, and search or a letter's apps closed. The
+  /// category stays, as it was. For when the user leaves the drawer (Home, another app, the
+  /// screen turned off), so that it is on its apps when they come back.
+  ///
+  /// Called as they leave ([Native.onLeft]), so that the picture Android keeps of the drawer,
+  /// which it shows first when the drawer is back, is of its apps; and again once it is in
+  /// the background, for a way out that Android does not tell of. Not while the drawer waits
+  /// for a screen of Android's it opened itself ([Native.awaitingAnswer]): a file picker, the
+  /// wallpaper's capture. The answer goes to what is open.
+  ///
+  /// The routes are taken off the navigator ([NavigatorState.removeRoute]), not popped: with
+  /// no animation, and what waits for one is answered null, as when it is dismissed.
+  void _backToApps() {
+    if (!mounted || Native.awaitingAnswer) return;
+    final navigator = Navigator.of(context);
+    final page = ModalRoute.of(context);
+    for (var i = 0; i < 50; i++) {
+      Route<Object?>? top;
+      // Pops nothing: finds the route on top.
+      navigator.popUntil((route) {
+        top = route;
+        return true;
+      });
+      final route = top;
+      if (route == null || route == page || route.isFirst) break;
+      navigator.removeRoute(route);
+    }
+    if (_searching || _letter != null) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      _rehome();
+      setState(() {
+        _searching = false;
+        _query.clear();
+        _letter = null;
+      });
+      _swap.value = 1;
     }
   }
 
@@ -406,6 +447,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     store.away.addListener(_freeze);
     IconCache.instance.onColor = store.iconColor;
     Native.onShown = _onShown;
+    Native.onLeft = _backToApps;
     store.beforeLaunch = _leave;
     store.launchFailed = _comeBack;
     // Apps from last time are already in the store: show them now, refresh behind.
@@ -439,6 +481,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     _ready?.cancel();
     _stay?.cancel();
     Native.onShown = null;
+    Native.onLeft = null;
     if (store.beforeLaunch == _leave) store.beforeLaunch = null;
     if (store.launchFailed == _comeBack) store.launchFailed = null;
     store.away.value = false;

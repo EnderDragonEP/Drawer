@@ -165,8 +165,9 @@ class Apps(private val activity: Activity) {
 
     fun uninstall(key: String): Boolean {
         val (component, user) = target(key) ?: return false
+        // Android's dialog over the drawer is no leaving it (see MainActivity.onUserLeaveHint).
         val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", component.packageName, null))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         if (user != me) intent.putExtra(Intent.EXTRA_USER, user)
         return try {
             activity.startActivity(intent)

@@ -68,7 +68,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 | Open the quick menu | Tap the category's name |
 | Close Drawer | Pull it down, or press Back |
 
-Pulling down to close is **Gesture support** in Settings (on by default). Closed, Drawer keeps running in the background, so it opens again at once. **Hide from Recents** (on by default) keeps it off the Recents screen once you leave it, just like a launcher's app page. Everything else is in **⋯**: Add folder, Add category, sorting, Edit categories, Reorder apps, Hidden apps and **Settings**.
+Pulling down to close is **Gesture support** in Settings (on by default). Closed, Drawer keeps running in the background, so it opens again at once. Leave it any way (Home, another app, the screen turned off) and it closes whatever was open over the apps, so it's on its apps when you come back: a folder, Settings, the ⋯ menu, a popup, search, a letter's apps. Not while it waits for a file picker or the wallpaper capture it opened: you come back to where you were. **Hide from Recents** (on by default) keeps it off the Recents screen once you leave it, just like a launcher's app page. Everything else is in **⋯**: Add folder, Add category, sorting, Edit categories, Reorder apps, Hidden apps and **Settings**.
 
 ## The category bar
 
@@ -406,7 +406,7 @@ When an app goes to the background, Android keeps a snapshot of its screen and s
 - **Before it leaves by itself, the drawer takes itself off screen** and waits for that frame (`_leave`), so the snapshot is without it. When you open an app from it, the picture of the wallpaper stays (`WallpaperBackdrop` in `lib/main.dart`), so the app opens over what looks like the wallpaper.
 - **When it's back, it opens once Flutter's first frame on the new surface is on screen** (`onFlutterUiDisplayed` in `MainActivity.kt`, `Native.onShown`), not when the activity resumes, while the snapshot still covers it.
 - **Under a picture of the wallpaper, the window has no tone of its own** (`Appearance.windowColor`). The snapshot would carry that tone too, and darken the screen twice while it's over the drawer.
-- **Left any other way (Home, Recents, a notification), the snapshot has the drawer in it**, so the drawer is shown as it was, without the opening animation. Android takes the snapshot before the app is told it's leaving.
+- **Left any other way (Home, Recents, a notification), the snapshot has the drawer in it**, so the drawer is shown as it was, without the opening animation. Android takes the snapshot before the app is told it's leaving, but after `onUserLeaveHint`: there Drawer closes what's open over the apps (`_backToApps`), so the snapshot is of the apps, not of a folder or Settings that would vanish a moment later. Once in the background it does so again, for a way out Android doesn't hint at.
 - **Glass is moved into place, never faded on its own** (`_arriving`). Glass fading by itself loses sight of what's behind it, so the opening fades the whole page, picture and all, over the same picture beneath.
 
 </details>
