@@ -78,7 +78,7 @@ class Appearance {
     this.mode = AppearanceMode.automatic,
     this.materialYou = true,
     this.tint = tintRegular,
-    this.glassFolders = true,
+    this.glassFolders = false,
     this.level = GlassLevel.best,
     this.wallpaper,
     this.blurredWallpaper,
@@ -101,7 +101,9 @@ class Appearance {
   final double tint;
 
   /// Whether a folder's icon on the App page is on Liquid Glass. Off, it is on a plain tinted
-  /// square, which costs the GPU nothing.
+  /// square, which costs the GPU nothing. Off unless turned on: each glass folder is a glass
+  /// surface of its own, and a page of them scrolls slowly on older phones. (Saved settings
+  /// keep what they had.)
   final bool glassFolders;
   final GlassLevel level;
 

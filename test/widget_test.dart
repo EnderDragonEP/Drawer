@@ -2531,18 +2531,22 @@ void main() {
     });
   });
 
-  testWidgets("a folder's icon is on Liquid Glass, unless Glass folders is turned off", (tester) async {
+  testWidgets("a folder's icon is on a plain square, and on Liquid Glass once Glass folders is on", (
+    tester,
+  ) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
     await tester.pumpAndSettle();
     store.createFolder('phone', name: 'Chats', apps: ['com.whatsapp/.Main']);
     await tester.pumpAndSettle();
     final glass = find.descendant(of: find.byType(FolderIcon), matching: find.byType(Glass));
+    // Off unless turned on: glass folders are heavy on older phones.
+    expect(store.appearance.glassFolders, isFalse);
     expect(find.byType(FolderIcon), findsOneWidget);
-    expect(glass, findsOneWidget);
+    expect(glass, findsNothing);
     final size = tester.getSize(find.byType(FolderIcon));
 
-    // Turned off in Appearance, under the Liquid Glass slider.
+    // Turned on in Appearance, under the Liquid Glass slider, where it says what it costs.
     await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -2550,21 +2554,21 @@ void main() {
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Glass folders'));
-    expect(store.appearance.glassFolders, isTrue);
+    expect(find.text('Liquid Glass behind folder icons. May slow down older phones'), findsOneWidget);
     await tester.tap(find.text('Glass folders'));
     await tester.pumpAndSettle();
-    expect(store.appearance.glassFolders, isFalse);
+    expect(store.appearance.glassFolders, isTrue);
     await back(tester);
     await back(tester);
-    // The same icon, as big, on a plain square.
+    // The same icon, as big, on glass.
     expect(find.byType(FolderIcon), findsOneWidget);
-    expect(glass, findsNothing);
+    expect(glass, findsOneWidget);
     expect(tester.getSize(find.byType(FolderIcon)), size);
     expect(find.text('Chats'), findsOneWidget);
 
-    store.setAppearance(store.appearance.copyWith(glassFolders: true));
+    store.setAppearance(store.appearance.copyWith(glassFolders: false));
     await tester.pumpAndSettle();
-    expect(glass, findsOneWidget);
+    expect(glass, findsNothing);
   });
 
   testWidgets('the title bar sits right above the list and follows its height', (tester) async {

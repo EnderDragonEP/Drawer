@@ -454,7 +454,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get glassFolders => 'Glass folders';
 
   @override
-  String get glassFoldersDescription => 'Liquid Glass behind folder icons';
+  String get glassFoldersDescription =>
+      'Liquid Glass behind folder icons. May slow down older phones';
 
   @override
   String get wallpaper => 'Wallpaper';

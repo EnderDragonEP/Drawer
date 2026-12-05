@@ -902,7 +902,7 @@ abstract class AppLocalizations {
   /// No description provided for @glassFoldersDescription.
   ///
   /// In en, this message translates to:
-  /// **'Liquid Glass behind folder icons'**
+  /// **'Liquid Glass behind folder icons. May slow down older phones'**
   String get glassFoldersDescription;
 
   /// No description provided for @wallpaper.

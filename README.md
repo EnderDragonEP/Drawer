@@ -19,7 +19,7 @@ Drawer is an app drawer for Android that works alongside whichever launcher you 
 - 🧭 **Category bar**: along the bottom or at either side. Tap a category, swipe between pages, or drag the bar's lens along it to flip through them.
 - 🔤 **Search by index**: a strip of letters shows every app under a letter, from all categories. With the bar at a side, you pull the strip out of the bar.
 - 🔍 **Search within reach**: the search field sits right above the keyboard, and the results sit right above the field.
-- 📁 **Folders**: glass folder icons that open right next to themselves.
+- 📁 **Folders** that open right next to their icons, which can be Liquid Glass too.
 - 🎨 **Icon packs**: standard (ADW-style) packs, and generator packs such as Icon Pack Studio.
 - 🌗 **Light, dark and Material You**: Drawer follows your phone's light or dark setting and takes its colors from your wallpaper.
 - 📥 **Import from Smart Launcher**: categories, folders, icon order and hidden apps from a Smart Launcher 6 backup.
@@ -152,7 +152,7 @@ Choose a built-in category under **Add category** to add a narrow one. Drawer of
 - Tap a folder to open it. As in Smart Launcher, it opens over its icon and leans toward the nearer edge of the screen. Tap its name to rename it, and drag inside it to reorder.
 - To take an app out, drag it out of the open folder. The folder closes, and you drop the app where it goes: on the page to put it next to the folder (in Custom order, onto another icon to take its place), on a category in the bar to move it there, or on another folder.
 - Long press a folder to rename it, move it to another category, or remove it. Its apps go back into the category.
-- A folder's icon is a rounded square of Liquid Glass with its first four apps on it. Lots of glass folders on one page are heavy on older phones, so **⋯ › Settings › Appearance › Glass folders** can put them on a plain tinted square instead.
+- A folder's icon is a rounded, tinted square with its first four apps on it. **⋯ › Settings › Appearance › Glass folders** puts it on Liquid Glass instead. That's off unless you turn it on, since each glass folder is a glass surface of its own, and a page of them is heavy on older phones.
 
 ## Web apps and archived apps
 
@@ -166,7 +166,7 @@ Choose a built-in category under **Add category** to add a narrow one. Drawer of
 - **Light**, **Dark** or **Automatic**, which follows the phone (the default).
 - **Material You** (on by default) tints the open category, buttons, switches and checkmarks with your phone's colors instead of iOS blue. On Android 12 and later that's the palette Android makes from your wallpaper. On older versions, it's a palette made from the wallpaper's main color.
 - **Liquid Glass** is a slider, as in iOS 27, from clear at the left to tinted at the right, with a sample of the glass over your wallpaper. The middle, where the thumb settles, is the package's iOS 27 glass as it comes.
-- **Glass folders** (see [Folders](#folders)).
+- **Glass folders** (off by default; see [Folders](#folders)), whose description warns that it may slow down older phones.
 - **Wallpaper**: Android draws the wallpaper where the glass can't see it, and doesn't let apps read it. So, like Smart Launcher, Drawer keeps a picture of it, made with **Capture** or **Choose a picture instead**.
   - **Blur** blurs that picture, and the slider under it sets how much.
   - **Dark Appearance Dims Wallpaper** darkens the picture in dark mode.
@@ -205,7 +205,7 @@ Web apps installed as apps and archived apps come over as any app. Pinned shortc
 - Pinned shortcuts aren't listed, nor web pages added to the home screen as shortcuts rather than installed as apps, nor a private space (Android 15): Android shows them only to the default launcher. A web app that your browser installs as an app is listed (see [Web apps and archived apps](#web-apps-and-archived-apps)).
 - An archived app (Android 15) can't be restored from Drawer: Android lets only the default launcher do that from its icon. Tapping it opens its App info instead, where **Restore** is. And an app that was already archived when Drawer was installed isn't listed at all: Android lets Drawer see only apps it could see while they were installed, unless it had the permission to see every app, which it doesn't ask for.
 - The glass sees a picture of your wallpaper, not the wallpaper itself. A live wallpaper is a still frame behind the glass, and a new wallpaper has to be captured again (Drawer asks).
-- The glass is heavy on older phones. On a Galaxy S10, a page of 40 glass folders scrolls at about a third of the frame rate of 40 plain ones. Turning **Glass folders** off helps, and so does **Balanced** quality, which ran better there than **Fast**. Making lots of small glass surfaces cheap is up to liquid_glass_widgets.
+- The glass is heavy on older phones. On a Galaxy S10, a page of 40 glass folders scrolls at about a third of the frame rate of 40 plain ones. That's why **Glass folders** is off unless you turn it on. **Balanced** quality helps too, and ran better there than **Fast**. Making lots of small glass surfaces cheap is up to liquid_glass_widgets.
 - Glass folders sliding to new places are heavier still, over a picture of the wallpaper: each moves on its own, so the page is drawn anew on every frame of the slide, where a scroll only moves it. On the emulator, 20 glass folders sliding at once took 46 ms a frame to draw (19 ms scrolling, 12 ms with plain folders). Over the real wallpaper the slide costs no more than a scroll.
 - With gesture navigation, Android lets Drawer keep only 200 dp of a screen edge for the side bar, counted from the bottom. Above that, a swipe in from the edge is Back.
 - Drawer is in English only so far, though its text is ready to be translated (see [Translating](#translating)).

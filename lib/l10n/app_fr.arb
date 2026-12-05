@@ -132,7 +132,7 @@
   "liquidGlassFooter": "Transparent laisse mieux voir au travers. Teinté ajoute du contraste.",
   "glassOpacity": "Opacité du verre, de transparent à teinté",
   "glassFolders": "Dossiers en verre",
-  "glassFoldersDescription": "Liquid Glass derrière les icônes de dossier",
+  "glassFoldersDescription": "Liquid Glass derrière les icônes de dossier. Peut ralentir les anciens téléphones",
   "wallpaper": "Fond d'écran",
   "wallpaperFooter": "Le verre a besoin d'une image de votre fond d'écran. Capturer en prend une du fond d'écran seul.",
   "wallpaperPicture": "Image du fond d'écran",

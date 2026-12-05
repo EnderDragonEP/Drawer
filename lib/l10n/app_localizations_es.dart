@@ -457,7 +457,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get glassFoldersDescription =>
-      'Liquid Glass detrás de los iconos de carpeta';
+      'Liquid Glass detrás de los iconos de carpeta. Puede ralentizar los teléfonos antiguos';
 
   @override
   String get wallpaper => 'Fondo de pantalla';

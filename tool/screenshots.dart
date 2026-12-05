@@ -126,9 +126,12 @@ class _Scenes {
       store.createFolder(folderIn, name: folderName, apps: inFolder);
     }
     store.setBarPosition(BarPosition.bottom);
-    // The clearest glass, which shows the most of what it bends.
+    // The clearest glass, which shows the most of what it bends, and glass folders (off unless
+    // turned on), which the pictures show off.
     store.setAppearance(
-      store.appearance.copyWith(tint: tintClear).withWallpaper(await _wallpaper(view), null, null),
+      store.appearance
+          .copyWith(tint: tintClear, glassFolders: true)
+          .withWallpaper(await _wallpaper(view), null, null),
     );
     // Every icon, which the App page loads in the background.
     await _until(

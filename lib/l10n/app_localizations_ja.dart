@@ -448,7 +448,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get glassFolders => 'ガラスのフォルダ';
 
   @override
-  String get glassFoldersDescription => 'フォルダのアイコンの背後に Liquid Glass';
+  String get glassFoldersDescription =>
+      'フォルダのアイコンの背後に Liquid Glass。古い端末では動作が重くなることがあります';
 
   @override
   String get wallpaper => '壁紙';

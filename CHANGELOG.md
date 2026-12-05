@@ -12,6 +12,7 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ### Changed
 
+- **Glass folders** is off when you first install Drawer, and its description now warns that it may slow down older phones. If you've used Drawer before, your setting stays as it was.
 - When Drawer starts after Android has closed it, iOS's loading spinner turns in the middle of the screen until your apps fade in, instead of the bare wallpaper. A start that's quick enough shows no spinner at all.
 
 ## [1.1.1] - 2026-12-06

@@ -132,7 +132,7 @@
   "liquidGlassFooter": "「透明」更通透，「著色」則能增加對比。",
   "glassOpacity": "玻璃不透明度，從透明到著色",
   "glassFolders": "玻璃資料夾",
-  "glassFoldersDescription": "在資料夾圖示後方顯示 Liquid Glass",
+  "glassFoldersDescription": "在資料夾圖示後方顯示 Liquid Glass。在舊型手機上可能會變慢",
   "wallpaper": "桌布",
   "wallpaperFooter": "玻璃效果需要一張桌布的圖片。「擷取」會拍下不含其他內容的桌布。",
   "wallpaperPicture": "桌布圖片",

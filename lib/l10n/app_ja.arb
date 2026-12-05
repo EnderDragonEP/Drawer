@@ -132,7 +132,7 @@
   "liquidGlassFooter": "クリアは透明度が高く、ティントはコントラストが上がります。",
   "glassOpacity": "ガラスの不透明度（クリアからティントまで）",
   "glassFolders": "ガラスのフォルダ",
-  "glassFoldersDescription": "フォルダのアイコンの背後に Liquid Glass",
+  "glassFoldersDescription": "フォルダのアイコンの背後に Liquid Glass。古い端末では動作が重くなることがあります",
   "wallpaper": "壁紙",
   "wallpaperFooter": "ガラスには壁紙の画像が必要です。「キャプチャ」で壁紙だけを撮影します。",
   "wallpaperPicture": "壁紙の画像",

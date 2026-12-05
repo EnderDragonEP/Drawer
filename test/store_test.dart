@@ -410,7 +410,10 @@ void main() {
     // Material You is on unless turned off, which is kept.
     expect(const Appearance().materialYou, isTrue);
     // Folder icons are on glass unless turned off, and it is kept.
-    expect(Appearance.fromJson({}).glassFolders, isTrue);
+    // Off unless turned on, as it is heavy on older phones; a saved choice stays.
+    expect(const Appearance().glassFolders, isFalse);
+    expect(Appearance.fromJson({}).glassFolders, isFalse);
+    expect(Appearance.fromJson(const Appearance(glassFolders: true).toJson()).glassFolders, isTrue);
     expect(Appearance.fromJson(const Appearance(glassFolders: false).toJson()).glassFolders, isFalse);
     expect(const Appearance(glassFolders: false).withWallpaper('w.jpg', null, 1).glassFolders, isFalse);
     expect(const Appearance(glassFolders: false).withoutWallpaper().glassFolders, isFalse);
