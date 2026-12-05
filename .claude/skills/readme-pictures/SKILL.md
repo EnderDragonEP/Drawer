@@ -27,6 +27,7 @@ The README's "Run from source › Build" part says what each script does and nee
 - **A change to what a picture shows**: a screen's layout, the glass, the bar, the icons, a row in Settings or Appearance, a piece of text on one of these screens, a colour. Retake the pictures of the screens the change is on, in the same piece of work as the change.
 - **A release**: the Settings picture's last line is the version (`Drawer 1.1.0 (3)`). Once `pubspec.yaml` has the new one, retake `settings` (the `release` skill says where in its steps).
 - **A change to the scenes or the scripts**: retake all, to see that the others come out as before.
+- **Orion Store's listing** has copies of the screenshots and the tall banner, by their URLs on `main`: a new picture, or one the listing should show in another order, is a listing update (the `orion-store` skill). A picture retaken under the same name needs none.
 - **The two banners go together**: what one says or shows, the other does (`tool/banner.dart` draws both), so a change to one is a change to both.
 
 A change that no picture shows (a fix in a gesture, a test, a setting on no pictured screen) needs none.

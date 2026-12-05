@@ -179,7 +179,7 @@ Four APKs, their digests the checksums of step 5, not a draft, and the latest re
 
 ## Afterwards
 
-Tell the user where the release is, what was checked and how, and anything left changed on the emulator (step 6). If the release key and `android/key.properties` have no copy elsewhere, remind them: without both, no later version can install over this one.
+Tell the user where the release is, what was checked and how, and anything left changed on the emulator (step 6). Orion Store picks the new version up from GitHub Releases by itself; if the release changes what its listing should say (a feature worth naming, new screenshots), see the `orion-store` skill. If the release key and `android/key.properties` have no copy elsewhere, remind them: without both, no later version can install over this one.
 
 ## Mistakes to avoid
 

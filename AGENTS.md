@@ -48,6 +48,7 @@ Each of these is explained where it is handled; this is only so that you know to
 - Every read of what is behind a piece of glass costs the GPU a pass over the screen. README, "Keeping the glass fast"; `lib/ui/glass.dart`.
 - The App page is one big widget. Building all of it again while something moves made swipes stutter: what changes often is a `ValueNotifier` that only its own part listens to (`_open` in `lib/ui/drawer_page.dart`), and the page's state depends on as little as it can (no `ModalRoute.of`, say).
 - `flutter drive` uninstalls the app when it ends, with all that was set up in it, unless given `--keep-app-running`.
+- The README and the skills write `python3`, as on Linux, macOS and Termux. On Windows the command is `python`: `python3` there is a stub that only offers to install Python from the Microsoft Store.
 
 ## Skills
 
@@ -60,3 +61,4 @@ In `.claude/skills/`, each a `SKILL.md` to read before the work it names:
 | `add-setting-or-text` | adding a setting, or any text the user reads |
 | `readme-pictures` | changing what a screen in the README's pictures looks like, or retaking or adding a picture |
 | `release` | releasing a version |
+| `orion-store` | changing what Drawer's listing in Orion Store says or shows |
