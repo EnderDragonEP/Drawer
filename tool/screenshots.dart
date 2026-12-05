@@ -13,7 +13,8 @@
 // holds still for [_hold]. A page taken from top to bottom is told piece by piece, with how
 // far it is scrolled, in the screen's pixels, and how much of the screen's bottom edge is
 // Android's (`shots: settings at 960 inset 63`): the script joins the pieces by that. Then
-// `shots: done`, or `shots: failed` and why.
+// `shots: done`, or `shots: failed` and why. `shots: type <text>` is no picture: it asks the
+// script to type the text on the device's keyboard.
 //
 // The apps are the device's own. make_screenshots.py installs the ones named here that a
 // stock emulator lacks.
@@ -28,6 +29,7 @@ import 'package:drawer/main.dart';
 import 'package:drawer/native.dart';
 import 'package:drawer/store.dart';
 import 'package:drawer/ui/settings_page.dart';
+import 'package:drawer/ui/sheets.dart' show SearchField;
 import 'package:drawer/ui/side_bar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
@@ -56,6 +58,10 @@ const lensTo = 'utility';
 
 /// The app whose long-press popup is shown: one the user installed, so it has Uninstall.
 const popupOf = 'org.fossify.notes';
+
+/// What is typed into search: letters that find a few apps, at the start of a name, in its
+/// middle and at the start of a second word.
+const searchFor = 'ma';
 
 /// The index letter the strip is held on, and the category at which the strip is pulled out
 /// of the bar. The strip is around where the finger was then: from this high in the bar, the
@@ -98,6 +104,7 @@ class _Scenes {
     await lens();
     await folder();
     await popup();
+    await search();
     await index();
     await menu();
     await settings();
@@ -172,6 +179,25 @@ class _Scenes {
     await _shot('popup');
     await _tap(away);
     await _still(800);
+  }
+
+  /// Search, with [searchFor] typed: what it finds right above the field, and the field right
+  /// above the keyboard.
+  Future<void> search() async {
+    await _tap(_rect(_icon(CupertinoIcons.search)).center);
+    await _until(() => view.viewInsets.bottom > 0, 'the keyboard');
+    await _still(800);
+    // Typed on the keyboard, by the script (`shots: type`): the keyboard then shows what it
+    // suggests for the word, as it does for a user, and not what was last copied.
+    final field = _find((w) => w is SearchField, 'the search field');
+    _say('type $searchFor');
+    await _until(() => (field.widget as SearchField).controller.text == searchFor, 'the typing');
+    await _still(1200);
+    await _shot('search');
+    // Out of search, as its Cancel button does, and the keyboard gone.
+    (field.widget as SearchField).onCancel!();
+    await _until(() => view.viewInsets.bottom == 0, 'the keyboard to go');
+    await _still(1000);
   }
 
   /// With the bar at the right: a finger pulls the lens out of the bar toward the icons,

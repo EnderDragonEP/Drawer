@@ -61,6 +61,7 @@ SCENES = {
     "lens": "screenshot-lens.png",
     "folder": "screenshot-folder.png",
     "popup": "screenshot-popup.png",
+    "search": "screenshot-search.png",
     "index": "screenshot-index.png",
     "menu": "screenshot-menu.png",
     "settings": "screenshot-settings-full.png",
@@ -224,6 +225,10 @@ def play(phone):
                 return shots
             if said[0] == "failed":
                 sys.exit(f"The scenes stopped: {' '.join(said[1:])}")
+            if said[0] == "type":
+                # On the keyboard, as a user types: the app can't type into Android's keyboard.
+                phone.shell(f"input text {said[1]}")
+                continue
             shots.setdefault(said[0], []).append((said[1:], capture(phone)))
             print(f"  {' '.join(said)}", flush=True)
         sys.exit("The scenes did not finish on the device (adb logcat -s flutter:I says why).")
