@@ -39,6 +39,7 @@ Future<void> showPopup(
     ),
   );
   navigator.overlay!.insert(entry);
+  MenuHold._open = hold;
   hold._cancel = () {
     final state = preview.currentState;
     state == null ? entry.remove() : state.close().whenComplete(entry.remove);
@@ -95,15 +96,25 @@ class MenuHold {
   VoidCallback? _release;
   bool _done = false;
 
+  /// The menu held open now, if any.
+  static MenuHold? _open;
+
+  /// Closes the menu held open, if any, for good: it is not a route, so leaving the drawer
+  /// would not find it, and the finger, cancelled by Android after that, would [release] it
+  /// into a popup that stays.
+  static void cancelHeld() => _open?.cancel();
+
   void cancel() {
     if (_done) return;
     _done = true;
+    if (_open == this) _open = null;
     _cancel?.call();
   }
 
   void release() {
     if (_done) return;
     _done = true;
+    if (_open == this) _open = null;
     _release?.call();
   }
 }

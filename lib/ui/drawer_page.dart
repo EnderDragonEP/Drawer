@@ -15,6 +15,7 @@ import '../store.dart';
 import 'covering.dart';
 import 'glass.dart';
 import 'moving.dart';
+import 'popup.dart' show MenuHold;
 import 'settings_page.dart';
 import 'sheets.dart';
 import 'side_bar.dart';
@@ -333,6 +334,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// no animation, and what waits for one is answered null, as when it is dismissed.
   void _backToApps() {
     if (!mounted || onceDialogOpen) return;
+    // A long press menu still under the finger is drawn on the overlay, not a route.
+    MenuHold.cancelHeld();
     final navigator = Navigator.of(context);
     // Down to the first route, the App page's own. Not by looking up the page's route
     // (ModalRoute.of): that would build the page again whenever anything opens over it.

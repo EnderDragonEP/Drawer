@@ -3439,6 +3439,17 @@ void main() {
       await tester.pumpAndSettle();
       onTheApps(tester, 'Communication');
 
+      // A menu still held open under the finger: closed for good, not let go of into a popup.
+      final finger = await tester.startGesture(tester.getCenter(find.text('Chats')));
+      await tester.pump(const Duration(milliseconds: 600)); // a long press
+      await tester.pumpAndSettle();
+      expect(find.text('Rename'), findsOneWidget);
+      await left(tester);
+      await tester.pumpAndSettle();
+      await finger.up();
+      await tester.pumpAndSettle();
+      onTheApps(tester, 'Communication');
+
       // A dialog that was waited for is answered as if cancelled.
       await tester.longPress(find.text('Chats'));
       await tester.pumpAndSettle();
