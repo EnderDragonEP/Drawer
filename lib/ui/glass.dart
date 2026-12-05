@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 // The package's glass as a render object, which it keeps out of its public API: for
@@ -44,6 +47,65 @@ void repaintGlassUnder(RenderObject root) {
 /// needs Impeller), so there is none to see painted again.
 @visibleForTesting
 int glassRepaints = 0;
+
+/// How long Drawer has been starting: from main() on (see [LoadingSpinner]). Not started
+/// in tests, and by other entry points (the performance test, the tools).
+final starting = Stopwatch();
+
+/// iOS's loading spinner, its large style (37 pt), for a wait: shown only once the wait has
+/// lasted [delay], fading in over [fade], as iOS apps do, so that a short wait shows nothing
+/// rather than a flash. [waited] is how long the wait has lasted already, when this takes
+/// over from another spinner (as the App page does from the one main() shows first): past
+/// [delay] it is there at once.
+class LoadingSpinner extends StatefulWidget {
+  const LoadingSpinner({super.key, required this.color, this.waited = Duration.zero});
+
+  /// White over a dark wallpaper or dim, dark over a light one.
+  final Color color;
+  final Duration waited;
+
+  static const delay = Duration(milliseconds: 300);
+  static const fade = Duration(milliseconds: 200);
+
+  @override
+  State<LoadingSpinner> createState() => _LoadingSpinnerState();
+}
+
+class _LoadingSpinnerState extends State<LoadingSpinner> {
+  /// Whether it shows yet, and whether it did from the start (a wait already past [delay]).
+  late bool _shown;
+  late final bool _already;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = _already = widget.waited >= LoadingSpinner.delay;
+    if (!_shown) {
+      _timer = Timer(LoadingSpinner.delay - widget.waited, () {
+        if (mounted) setState(() => _shown = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  // Not built until it is to show: it turns on every frame, and a frame drawn for nothing
+  // takes its time from what is being waited for.
+  @override
+  Widget build(BuildContext context) => _shown
+      ? TweenAnimationBuilder<double>(
+          tween: Tween(begin: _already ? 1 : 0, end: 1),
+          duration: LoadingSpinner.fade,
+          builder: (context, opacity, spinner) => Opacity(opacity: opacity, child: spinner),
+          child: CupertinoActivityIndicator(radius: 18.5, color: widget.color),
+        )
+      : const SizedBox.square(dimension: 37);
+}
 
 /// Marks glass that lies straight over the wallpaper (the App page's, the sample in
 /// Appearance), and says whether a [picture] of it is drawn there. Without one the real

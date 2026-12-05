@@ -13,7 +13,26 @@ import 'ui/drawer_page.dart';
 import 'ui/glass.dart';
 import 'ui/tiles.dart';
 
-Future<void> main() async => runApp(drawerRoot(await startUp()));
+/// Shows the spinner while [startUp] reads the saved state and prepares the glass, then
+/// Drawer. The App page takes the spinner over until it opens.
+Future<void> main() async {
+  starting.start();
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const _Starting());
+  runApp(drawerRoot(await startUp()));
+}
+
+/// What is on screen before Drawer is: the spinner, over the window (the wallpaper, and its
+/// dim). The appearance is not known yet: the phone's light or dark decides its colour.
+class _Starting extends StatelessWidget {
+  const _Starting();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    return Center(child: LoadingSpinner(color: dark ? Colors.white : const Color(0x993C3C43)));
+  }
+}
 
 /// Everything main() does before it runs the app: the system bars, the saved state and the
 /// app list from last time, and the glass's shaders (liquid_glass_widgets'). The performance

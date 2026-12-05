@@ -8,6 +8,10 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 - A newly installed app has a dot at the top right of its icon, and so does its category in the bar, so you can see where Drawer sorted it. A folder holding it has the dot too. The dots go once you've had the category on screen and then opened another one or left Drawer. An app that's only updated gets no dot.
 
+### Changed
+
+- When Drawer starts after Android has closed it, iOS's loading spinner turns in the middle of the screen until your apps fade in, instead of the bare wallpaper. A start that's quick enough shows no spinner at all.
+
 ## [1.1.1] - 2026-12-06
 
 ### Fixed

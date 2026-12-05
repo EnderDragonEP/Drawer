@@ -1256,6 +1256,53 @@ void main() {
     });
   });
 
+  group('the loading spinner', () {
+    testWidgets("iOS's, shown only once a wait has lasted a moment, and faded in", (tester) async {
+      await tester.pumpWidget(const Center(child: LoadingSpinner(color: Colors.white)));
+      expect(find.byType(CupertinoActivityIndicator), findsNothing); // a short wait shows nothing
+      await tester.pump(const Duration(milliseconds: 299));
+      expect(find.byType(CupertinoActivityIndicator), findsNothing);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 100));
+      final opacity = tester.widget<Opacity>(
+        find.ancestor(of: find.byType(CupertinoActivityIndicator), matching: find.byType(Opacity)),
+      );
+      expect(opacity.opacity, inExclusiveRange(0, 1)); // fading in
+      expect(tester.widget<CupertinoActivityIndicator>(find.byType(CupertinoActivityIndicator)).radius, 18.5);
+      await tester.pumpWidget(const SizedBox());
+
+      // Taking over from another that has been shown already: there at once.
+      await tester.pumpWidget(
+        const Center(
+          child: LoadingSpinner(color: Colors.white, waited: Duration(seconds: 1)),
+        ),
+      );
+      expect(
+        tester
+            .widget<Opacity>(
+              find.ancestor(of: find.byType(CupertinoActivityIndicator), matching: find.byType(Opacity)),
+            )
+            .opacity,
+        1,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('over the App page until it has opened, then gone', (tester) async {
+      final store = DrawerStore()
+        ..appearance = const Appearance(wallpaper: '/data/drawer/wallpaper_1.jpg')
+        ..setApps([
+          const AppInfo(component: 'com.whatsapp/.Main', package: 'com.whatsapp', label: 'WhatsApp'),
+        ]);
+      await tester.pumpWidget(drawer(store));
+      // Waiting for the picture of the wallpaper (or a moment), to open with it.
+      expect(find.byType(LoadingSpinner), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(LoadingSpinner), findsNothing);
+      expect(find.text('WhatsApp'), findsOneWidget);
+    });
+  });
+
   group('a newly installed app', () {
     const vlc = AppInfo(
       component: 'org.videolan.vlc/.Main',

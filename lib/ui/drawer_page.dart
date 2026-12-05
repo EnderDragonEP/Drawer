@@ -97,8 +97,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           store.backdrop.value = false;
           // What looks where it is on the wallpaper (WallpaperRegion) looked while it was still
           // on its way: build it again, so that it looks from where it has come to rest.
-          setState(() {});
+          setState(() => _starting = false);
         });
+
+  /// Whether the drawer has not opened yet since it started: the spinner main() showed is
+  /// shown on, over the page, until the page has faded in (see [build]).
+  bool _starting = true;
 
   /// The start: opens once the picture of the wallpaper is there to fade in with the rest,
   /// or after a moment without it.
@@ -745,12 +749,36 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           onMove: _glassFollows,
           child: ListenableBuilder(
             listenable: Listenable.merge([_pull, _enter]),
-            builder: (context, page) => Opacity(
-              opacity:
-                  (1 - _pull.value / 400).clamp(_closing ? 0.0 : 0.2, 1.0) *
-                  const Interval(0, 0.6, curve: Curves.easeOut).transform(_enter.value),
-              child: page,
-            ),
+            builder: (context, page) {
+              final shown = const Interval(0, 0.6, curve: Curves.easeOut).transform(_enter.value);
+              final faded = Opacity(
+                opacity: (1 - _pull.value / 400).clamp(_closing ? 0.0 : 0.2, 1.0) * shown,
+                child: page,
+              );
+              // Starting, the spinner until the page is there: it goes as the page comes. (At the
+              // first start, before the apps are listed, the page has one of its own.) Always in
+              // the Stack, so that the page is not built anew when the spinner goes.
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  faded,
+                  if (_starting && store.loaded)
+                    IgnorePointer(
+                      child: Opacity(
+                        opacity: 1 - shown,
+                        child: Center(
+                          child: LoadingSpinner(
+                            color: (store.darkWallpaper(brightness) ?? brightness == Brightness.dark)
+                                ? Colors.white
+                                : const Color(0x993C3C43),
+                            waited: starting.elapsed,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
             // The glass bends the picture of the wallpaper drawn behind the page (Android draws
             // the real wallpaper outside Flutter, where nothing can blur it). All of the page's
             // glass reads what is behind it together: each read on its own would end the GPU's
@@ -1022,7 +1050,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
             children: [
               Expanded(
                 child: !store.loaded || _pages == null
-                    ? const Center(child: CupertinoActivityIndicator(radius: 14))
+                    ? Center(
+                        child: LoadingSpinner(
+                          color: Palette.onWallpaper(context).text,
+                          waited: starting.elapsed,
+                        ),
+                      )
                     : _searching
                     ? _arriving(_swap, from: const Offset(0, 20), _searchResults())
                     : besideGrid
