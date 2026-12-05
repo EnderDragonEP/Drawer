@@ -326,12 +326,13 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// Called as they leave ([Native.onLeft]), so that the picture Android keeps of the drawer,
   /// which it shows first when the drawer is back, is of its apps. Not for a screen the drawer
   /// opened and waits for (a file picker, the wallpaper's capture): Android does not tell of
-  /// those, and the answer goes to what is open.
+  /// those, and the answer goes to what is open. Nor while a dialog is open that says or asks
+  /// something only once ([onceDialogOpen]): it would be lost.
   ///
   /// The routes are taken off the navigator ([NavigatorState.removeRoute]), not popped: with
   /// no animation, and what waits for one is answered null, as when it is dismissed.
   void _backToApps() {
-    if (!mounted) return;
+    if (!mounted || onceDialogOpen) return;
     final navigator = Navigator.of(context);
     // Down to the first route, the App page's own. Not by looking up the page's route
     // (ModalRoute.of): that would build the page again whenever anything opens over it.

@@ -379,32 +379,52 @@ class SearchField extends StatelessWidget {
   }
 }
 
+/// How many dialogs are open that say or ask something only once, and are used up as they
+/// are shown: the report of a crash (its file is deleted as it is read), the offers of a
+/// picture of the wallpaper (marked as asked), what an import brought in. Leaving the drawer
+/// leaves them open, and what is under them, for when the user is back (see
+/// `_DrawerPageState._backToApps`).
+var _onceOpen = 0;
+bool get onceDialogOpen => _onceOpen > 0;
+
+/// Counts [dialog] among those said only once ([onceDialogOpen]) until it is answered.
+Future<T> once<T>(Future<T> dialog) {
+  _onceOpen++;
+  return dialog.whenComplete(() => _onceOpen--);
+}
+
+/// For tests: a test that ends with such a dialog open never sees it answered.
+@visibleForTesting
+void forgetOnceDialogs() => _onceOpen = 0;
+
 /// Shows the report of Drawer's last crash (its stack trace), to copy and send on.
 Future<void> showLastCrash(BuildContext context, String report) {
   final root = _stable(context);
   final lines = report.split('\n');
   final shown = lines.take(14).join('\n') + (lines.length > 14 ? '\n…' : '');
-  return showGlassDialog<void>(
-    root,
-    title: tr.crashTitle,
-    content: ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.45),
-      child: SingleChildScrollView(
-        child: Text(shown, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
+  return once(
+    showGlassDialog<void>(
+      root,
+      title: tr.crashTitle,
+      content: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.45),
+        child: SingleChildScrollView(
+          child: Text(shown, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
+        ),
       ),
+      actions: [
+        GlassDialogAction(label: tr.ok, onPressed: () => Navigator.pop(root)),
+        GlassDialogAction(
+          label: tr.copy,
+          isPrimary: true,
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: report));
+            Navigator.pop(root);
+            toast(root, tr.crashCopied, type: GlassToastType.success);
+          },
+        ),
+      ],
     ),
-    actions: [
-      GlassDialogAction(label: tr.ok, onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(
-        label: tr.copy,
-        isPrimary: true,
-        onPressed: () {
-          Clipboard.setData(ClipboardData(text: report));
-          Navigator.pop(root);
-          toast(root, tr.crashCopied, type: GlassToastType.success);
-        },
-      ),
-    ],
   );
 }
 
@@ -461,17 +481,19 @@ Future<bool> confirm(
   return ok ?? false;
 }
 
-/// A message with an OK button.
+/// A message with an OK button. Said once: leaving the drawer keeps it ([once]).
 Future<void> inform(BuildContext context, String title, String message) {
   final root = _stable(context);
-  return showGlassDialog<void>(
-    root,
-    title: title,
-    content: ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.5),
-      child: SingleChildScrollView(child: Text(message, textAlign: TextAlign.center)),
+  return once(
+    showGlassDialog<void>(
+      root,
+      title: title,
+      content: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(root).height * 0.5),
+        child: SingleChildScrollView(child: Text(message, textAlign: TextAlign.center)),
+      ),
+      actions: [GlassDialogAction(label: tr.ok, isPrimary: true, onPressed: () => Navigator.pop(root))],
     ),
-    actions: [GlassDialogAction(label: tr.ok, isPrimary: true, onPressed: () => Navigator.pop(root))],
   );
 }
 

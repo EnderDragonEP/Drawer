@@ -139,6 +139,7 @@ void main() {
     savedFiles.clear();
     pickedText = null;
     picking = null;
+    forgetOnceDialogs();
     launched.clear();
     iconsAsked.clear();
     iconsAskedWithPack.clear();
@@ -3688,6 +3689,46 @@ void main() {
       await resume(tester);
       expect(find.text('Your wallpaper changed'), findsNothing);
     });
+  });
+
+  testWidgets('what is said only once stays open when the user leaves, and is answered after', (
+    tester,
+  ) async {
+    // The crash report, then the first start's offer of a picture of the wallpaper.
+    crash = 'SM-S9280, Android 17 (SDK 37), thread main\njava.lang.RuntimeException: boom';
+    capture = {'wallpaper': '/data/drawer/wallpaper_2.jpg', 'blurred': '/data/drawer/blur_3.png', 'id': 12};
+    final store = DrawerStore()..askForWallpaper = true;
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    expect(find.text('Drawer stopped last time'), findsOneWidget);
+    await left(tester);
+    await awayAndBack(tester);
+    await shown(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Drawer stopped last time'), findsOneWidget);
+    expect(find.text('Set up your wallpaper'), findsNothing); // not over it, nor lost under it
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    // Left to take a screenshot to choose: the offer is there after.
+    expect(find.text('Set up your wallpaper'), findsOneWidget);
+    await left(tester);
+    await awayAndBack(tester);
+    await shown(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Set up your wallpaper'), findsOneWidget);
+    await tester.tap(find.text('Capture'));
+    await tester.pumpAndSettle();
+    expect(store.appearance.wallpaper, '/data/drawer/wallpaper_2.jpg');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Answered, leaving closes what is open again.
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.pumpAndSettle();
+    await left(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Hidden apps'), findsNothing);
   });
 
   testWidgets('a crash last time is shown at the next start, to copy', (tester) async {

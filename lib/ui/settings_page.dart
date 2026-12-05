@@ -726,15 +726,22 @@ Future<void> captureWallpaper(BuildContext context, DrawerStore store) async {
 /// picture of it, or neither for now (both are in Settings › Appearance afterwards).
 Future<void> offerWallpaperSetup(BuildContext context, DrawerStore store) async {
   final root = Navigator.of(context).context;
-  final answer = await showGlassDialog<String>(
-    root,
-    title: tr.setUpWallpaperTitle,
-    message: tr.setUpWallpaperBody,
-    actions: [
-      GlassDialogAction(label: tr.notNow, onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(label: tr.chooseAPicture, onPressed: () => Navigator.pop(root, 'choose')),
-      GlassDialogAction(label: tr.capture, isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
-    ],
+  // Asked once ([once]): kept open when the user leaves, say for a screenshot to choose.
+  final answer = await once(
+    showGlassDialog<String>(
+      root,
+      title: tr.setUpWallpaperTitle,
+      message: tr.setUpWallpaperBody,
+      actions: [
+        GlassDialogAction(label: tr.notNow, onPressed: () => Navigator.pop(root)),
+        GlassDialogAction(label: tr.chooseAPicture, onPressed: () => Navigator.pop(root, 'choose')),
+        GlassDialogAction(
+          label: tr.capture,
+          isPrimary: true,
+          onPressed: () => Navigator.pop(root, 'capture'),
+        ),
+      ],
+    ),
   );
   if (!root.mounted) return;
   if (answer == 'capture') {
@@ -748,15 +755,22 @@ Future<void> offerWallpaperSetup(BuildContext context, DrawerStore store) async 
 /// its picture was taken. tr.dontAskAgain turns off Ask when the wallpaper changes.
 Future<void> offerWallpaperCapture(BuildContext context, DrawerStore store) async {
   final root = Navigator.of(context).context;
-  final answer = await showGlassDialog<String>(
-    root,
-    title: tr.wallpaperChangedTitle,
-    message: tr.wallpaperChangedBody,
-    actions: [
-      GlassDialogAction(label: tr.dontAskAgain, onPressed: () => Navigator.pop(root, 'never')),
-      GlassDialogAction(label: tr.notNow, onPressed: () => Navigator.pop(root)),
-      GlassDialogAction(label: tr.capture, isPrimary: true, onPressed: () => Navigator.pop(root, 'capture')),
-    ],
+  // Asked once for each wallpaper ([once]): kept open when the user leaves.
+  final answer = await once(
+    showGlassDialog<String>(
+      root,
+      title: tr.wallpaperChangedTitle,
+      message: tr.wallpaperChangedBody,
+      actions: [
+        GlassDialogAction(label: tr.dontAskAgain, onPressed: () => Navigator.pop(root, 'never')),
+        GlassDialogAction(label: tr.notNow, onPressed: () => Navigator.pop(root)),
+        GlassDialogAction(
+          label: tr.capture,
+          isPrimary: true,
+          onPressed: () => Navigator.pop(root, 'capture'),
+        ),
+      ],
+    ),
   );
   if (answer == 'never') {
     store.setAppearance(store.appearance.copyWith(askOnWallpaperChange: false));
