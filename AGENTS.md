@@ -29,6 +29,7 @@ dart format -l 110 <the files you edited>
 
 - **CHANGELOG.md**: what a user would notice goes under `[Unreleased]`, in the same commit, as what they see or can do, not what the code does.
 - **README.md**: keep it true. A feature is described where a user reads about it; a decision that explains the code goes under "How it works"; a new file goes in the list there.
+- **The README's pictures**: a change to what the app looks like on a screen they show is followed by taking those pictures again, from code, and looking at them before keeping them (the `readme-pictures` skill).
 - **Commits**: one for each change, as the history has them (`git log`). The subject is `feat:`, `fix:`, `perf:`, `docs:`, `test:` or `chore:` and what is now so, in lower case, without a full stop. The body says why, and what was checked. Commit when the user has asked for commits; push only when asked.
 
 ## Where it is built
@@ -57,4 +58,5 @@ In `.claude/skills/`, each a `SKILL.md` to read before the work it names:
 | `liquid-glass-widgets` | writing or reviewing anything made of glass |
 | `check-on-emulator` | trying a change on a device, taking screenshots, recording a gesture |
 | `add-setting-or-text` | adding a setting, or any text the user reads |
+| `readme-pictures` | changing what a screen in the README's pictures looks like, or retaking or adding a picture |
 | `release` | releasing a version |

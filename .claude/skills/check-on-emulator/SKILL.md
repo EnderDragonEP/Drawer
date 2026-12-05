@@ -56,6 +56,8 @@ adb shell input keyevent KEYCODE_HOME           # or KEYCODE_BACK, KEYCODE_SLEEP
 adb shell wm dismiss-keyguard                   # after WAKEUP
 ```
 
+`input text` types on the device's keyboard, as a user does, and the keyboard shows its suggestions for the word. Text put into a field any other way leaves the keyboard showing what was last copied, which on the emulator is the computer's clipboard: keep that out of any picture that is kept.
+
 Take a screenshot after each step that changes the screen, and look at it before the next: a tap that missed, or a dialog that was not expected, makes everything after it mean something else. Wait a second or so after a tap that opens something.
 
 `input` cannot hold a finger still and then move it, or keep one down while something else happens. For that, play the gesture from inside the app: `tool/screenshots.dart` is Drawer with a finger of its own (`_Finger`, pointer events put in where Flutter takes them from Android), built with its own `idSuffix` and told what to do in Dart. Copy its way of finding widgets and touching them.
@@ -93,7 +95,7 @@ It records the screen, runs `--do` on the device a second in, and writes the fra
   ```
 
 - **Dark and light**: `adb shell cmd uimode night yes` (or `no`). Read what it was first, with `adb shell cmd uimode night`.
-- **A clean status bar** for a picture to keep: `tool/make_screenshots.py` shows how (Android's demo mode), and puts it back.
+- **A clean status bar** for a picture to keep: `tool/make_screenshots.py` shows how (Android's demo mode), and puts it back. Pictures for the README are taken with that script, not by hand: see the `readme-pictures` skill.
 
 ## How fast it is
 

@@ -39,6 +39,7 @@ Then:
 - Under `## [Unreleased]`, which stays, empty, add `## [<name>] - <yyyy-mm-dd>` over what was unreleased.
 - At the bottom, point `[Unreleased]` at `compare/v<name>...HEAD` and add `[<name>]: …/compare/v<last>...v<name>`.
 - In README.md, tick what is done in the to-do list, and look for the last version's number written out (`grep -n "<last>" README.md`).
+- The Settings picture's last line is the version: with the new one in `pubspec.yaml`, take it again (`--only settings`, as the `readme-pictures` skill says) and keep `.asset/screenshot-settings-full.png`.
 
 ## 3. Check
 
@@ -110,14 +111,14 @@ A Drawer built for debugging is already on the emulator more often than not, sig
 ## 7. Commit, tag, push
 
 ```bash
-git add CHANGELOG.md pubspec.yaml README.md
+git add CHANGELOG.md pubspec.yaml README.md .asset/screenshot-settings-full.png
 git commit -m "chore: release <name>"        # with a body of what changed in these files
 git tag -a v<name> -m "Drawer <name>: <a few words on what it brings>"
 git push origin main
 git push origin v<name>
 ```
 
-The tag is annotated, on the release commit. The APKs were built before the commit: nothing in it changes what is built, as long as only these three files are in it.
+The tag is annotated, on the release commit. The APKs were built before the commit: nothing in it changes what is built, as long as only these files are in it.
 
 ## 8. Publish
 

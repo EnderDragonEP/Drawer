@@ -79,4 +79,4 @@ When "the code holds no text of its own" fails on a string that is not text for 
 ## And
 
 - CHANGELOG.md, under `[Unreleased]`: the setting by the name the user sees, and what it does.
-- README.md: where the feature is described, and the Settings screenshot's alt text if the row is on that page. The screenshots themselves are retaken with `python3 tool/make_screenshots.py` when Settings or Appearance gained a row.
+- README.md: where the feature is described, and the Settings screenshot's alt text if the row is on that page. When Settings or Appearance gained a row, their pictures are taken again: see the `readme-pictures` skill.
