@@ -39,7 +39,6 @@ Then:
 - Under `## [Unreleased]`, which stays, empty, add `## [<name>] - <yyyy-mm-dd>` over what was unreleased.
 - At the bottom, point `[Unreleased]` at `compare/v<name>...HEAD` and add `[<name>]: …/compare/v<last>...v<name>`.
 - In README.md, tick what is done in the to-do list, and look for the last version's number written out (`grep -n "<last>" README.md`).
-- The Settings picture's last line is the version: with the new one in `pubspec.yaml`, take it again (`--only settings`, as the `readme-pictures` skill says) and keep `.asset/screenshot-settings-full.png`.
 
 ## 3. Check
 
@@ -105,6 +104,8 @@ adb install -r <folder>/Drawer-<name>-x86_64.apk
 ```
 
 It must install without uninstalling, the change must still be there, and the last line of Settings must read `Drawer <name> (<code>)`.
+
+Then retake the Settings picture, whose last line is the version: `--only settings`, as the `readme-pictures` skill says, and keep `.asset/screenshot-settings-full.png`. Only now: the scene app is not Drawer, and the version it shows is that of the Drawer installed on the device, which is the new one from here on.
 
 A Drawer built for debugging is already on the emulator more often than not, signed with another key: the released one will not install over it. Uninstalling it wipes what was set up in it, so tell the user that it was done, or ask first if they may care. Or have the user install the arm64 APK over the release on their phone instead.
 
