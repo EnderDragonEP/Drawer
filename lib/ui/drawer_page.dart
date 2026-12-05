@@ -335,7 +335,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   void _backToApps() {
     if (!mounted || Native.awaitingAnswer) return;
     final navigator = Navigator.of(context);
-    final page = ModalRoute.of(context);
+    // Down to the first route, the App page's own. Not by looking up the page's route
+    // (ModalRoute.of): that would build the page again whenever anything opens over it.
     for (var i = 0; i < 50; i++) {
       Route<Object?>? top;
       // Pops nothing: finds the route on top.
@@ -344,7 +345,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         return true;
       });
       final route = top;
-      if (route == null || route == page || route.isFirst) break;
+      if (route == null || route.isFirst) break;
       navigator.removeRoute(route);
     }
     if (_searching || _letter != null) {
