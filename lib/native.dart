@@ -36,7 +36,8 @@ class AppInfo {
   final int androidCategory;
   final bool system;
 
-  /// First install time, ms since epoch.
+  /// First install time, ms since epoch. Android reads it in Drawer's own profile: for an app
+  /// in another one it is that of the app's copy in Drawer's profile, or 0 without one.
   final int installed;
 
   /// The Android user id of the profile the app is in; null for Drawer's own profile.

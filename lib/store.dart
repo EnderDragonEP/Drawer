@@ -122,7 +122,8 @@ class DrawerStore extends ChangeNotifier {
 
   /// Every app Drawer has listed, with its first install time ([AppInfo.installed]), those
   /// gone from the list too: an app is new when it is not among them, or was installed again
-  /// since. Not a latest time to compare with: one app installed with the phone's clock set
+  /// since (in Drawer's own profile, where the time is the app's own). Not a latest time to
+  /// compare with: one app installed with the phone's clock set
   /// ahead would make no app new until the clock caught up with it. Empty before Drawer has
   /// listed any apps.
   Map<String, int> _installs = {};
@@ -537,10 +538,13 @@ class DrawerStore extends ChangeNotifier {
     // New: an app Drawer has not listed before, or one installed again since, by Android's
     // first install time, which an update keeps (an app being updated may drop out of the list
     // for a moment) and installing again renews. Not at the first start, where every app is
-    // new to Drawer.
+    // new to Drawer. In another profile (a work profile) Android gives the time of the app's
+    // copy in Drawer's own, or 0 without one: there only an app not listed before is new.
     final first = _installs.isEmpty;
     for (final a in list) {
-      if (!first && _installs[a.component] != a.installed) newApps.add(a.component);
+      final before = _installs[a.component];
+      final again = a.profile == null ? before != a.installed : before == null;
+      if (!first && again) newApps.add(a.component);
       _installs[a.component] = a.installed;
     }
     apps = {for (final a in list) a.component: a};

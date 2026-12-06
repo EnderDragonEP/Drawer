@@ -143,7 +143,7 @@ Each app first gets a narrow category (Social, Photography, Music, Finance and s
 - Personalization and Wearables go to Settings.
 - Anything else goes to Utilities.
 
-A newly installed app is sorted the same way, and gets a dot at the top right of its icon, as does its category in the bar (and a folder, if it's in one), so you can see where it went. The dots go once you've had that category on screen and then opened another one or left Drawer. An update doesn't count as new: Drawer goes by when Android says the app was first installed.
+A newly installed app is sorted the same way, and gets a dot at the top right of its icon, as does its category in the bar (and a folder, if it's in one), so you can see where it went. The dots go once you've had that category on screen and then opened another one or left Drawer. An update doesn't count as new: Drawer goes by when Android says the app was first installed. In a work profile, Android doesn't tell Drawer when an app was installed, so an app there gets a dot the first time Drawer sees it, but not when it's removed and installed again.
 
 Choose a built-in category under **Add category** to add a narrow one. Drawer offers to move in the apps that belong there, and sends new apps of that kind there from then on. A category you remove isn't brought back, and **⋯ › Reorder apps** sorts everything again. An app keeps the category it has: when a new version of Drawer sorts differently, that's for apps installed from then on, and for **Reorder apps**.
 

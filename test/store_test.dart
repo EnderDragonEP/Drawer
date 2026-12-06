@@ -237,6 +237,25 @@ void main() {
       expect(s.newApps, {signal.component});
     });
 
+    test('one in a work profile is new when first listed, not when its install time changes', () {
+      // Android gives an app in another profile the install time of its copy in Drawer's own:
+      // 0 while there is none.
+      AppInfo work(int installed) => AppInfo(
+        component: '${signal.component}@10',
+        package: signal.package,
+        label: signal.label,
+        profile: 10,
+        installed: installed,
+      );
+      s.setApps([chrome, firefox, brave, whatsapp, termux, work(0)]);
+      expect(s.newApps, {work(0).component});
+      s.markSeen(s.categoryOf(work(0).component)!);
+      expect(s.newApps, isEmpty);
+      // Signal installed in Drawer's own profile too: it is new, and the work copy is not.
+      s.setApps([chrome, firefox, brave, whatsapp, termux, work(signal.installed), signal]);
+      expect(s.newApps, {signal.component});
+    });
+
     test('one updated before it is seen is still new once it is back', () {
       s.setApps([chrome, firefox, brave, whatsapp, termux, signal]);
       final cat = s.categoryOf(signal.component)!;
