@@ -466,6 +466,7 @@ class DrawerStore extends ChangeNotifier {
   /// Rebuilds the UI and saves.
   void _changed() {
     _items.clear();
+    _withNew = null;
     notifyListeners();
     _save();
   }
@@ -589,7 +590,13 @@ class DrawerStore extends ChangeNotifier {
       newApps.contains(component) && apps.containsKey(component) && !hidden.contains(component);
 
   /// Whether [categoryId] holds a new app that is shown, in a folder or not.
-  bool hasNew(String categoryId) => newApps.any((c) => _showsNew(c) && categoryOf(c) == categoryId);
+  bool hasNew(String categoryId) =>
+      (_withNew ??= {for (final c in newApps.where(_showsNew)) ?categoryOf(c)}).contains(categoryId);
+
+  /// The categories that hold a new app that is shown ([hasNew]), until the store changes
+  /// ([_changed]). The bar asks for each category on every frame its lens moves, and finding
+  /// an app's category looks through every folder.
+  Set<String>? _withNew;
 
   /// Whether [folder] holds a new app that is shown.
   bool folderHasNew(Folder folder) => folder.apps.any(_showsNew);
