@@ -1315,6 +1315,50 @@ void main() {
     expect(store.launches['org.tasks/.Main'], isNull); // App info is no use of the app
   });
 
+  testWidgets("a page slides in rounded as the screen's corners are, square where Android doesn't say", (
+    tester,
+  ) async {
+    /// The radii the pages are clipped to, a moment into a page sliding in over another, on a
+    /// screen with [corners] (as Android tells them).
+    Future<Set<double>> sliding(BorderRadius? corners) async {
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          theme: themeFor(Brightness.light),
+          builder: (context, child) =>
+              MediaQuery(data: MediaQuery.of(context).applyDisplayCornerRadii(corners), child: child!),
+          home: const ColoredBox(color: Colors.black),
+        ),
+      );
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const ColoredBox(color: Colors.white)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final radii = {
+        for (final clip in tester.widgetList<ClipRSuperellipse>(find.byType(ClipRSuperellipse)))
+          if (clip.clipBehavior != Clip.none) (clip.borderRadius as BorderRadius).topLeft.x,
+      };
+      await tester.pumpAndSettle();
+      return radii;
+    }
+
+    // The least of the four, so that no corner of a page is cut where the screen's is not.
+    expect(
+      await sliding(
+        const BorderRadius.only(
+          topLeft: Radius.circular(20),
+          topRight: Radius.circular(20),
+          bottomLeft: Radius.circular(18),
+          bottomRight: Radius.circular(18),
+        ),
+      ),
+      {18},
+    );
+    expect(await sliding(null), isEmpty);
+  });
+
   group('the loading spinner', () {
     /// Drawer starting, as main() starts it.
     void start() {

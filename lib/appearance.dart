@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -272,8 +274,10 @@ class Appearance {
 }
 
 /// The light or the dark theme, tinted with [accent]. Screens slide in as on iOS 26 and
-/// later: as a card with the display's round corners, over the one before, which moves aside
-/// (liquid_glass_widgets' transition; swiping from the left edge goes back). Kept once made: a theme is asked for at every build of what is on glass ([OnGlass]).
+/// later: as a card with the screen's round corners, over the one before, which moves aside
+/// (liquid_glass_widgets' transition, [_ScreenCornersTransitions]; swiping from the left edge
+/// goes back). Kept once made: a theme is asked for at every build of what is on glass
+/// ([OnGlass]).
 ThemeData themeFor(Brightness brightness, [Accent accent = Accent.blue]) {
   final tint = accent.of(brightness);
   if (_themes.length > 8) _themes.clear();
@@ -289,9 +293,48 @@ ThemeData _theme(Brightness brightness, Color tint) => ThemeData(
   // tint from here.
   cupertinoOverrideTheme: CupertinoThemeData(brightness: brightness, primaryColor: tint),
   pageTransitionsTheme: const PageTransitionsTheme(
-    builders: {TargetPlatform.android: GlassPageTransitionsBuilder()},
+    builders: {TargetPlatform.android: _ScreenCornersTransitions()},
   ),
 );
+
+/// liquid_glass_widgets' transition, its pages rounded as much as the phone's screen is
+/// ([screenCornerRadius]). The package works the radius out from an iPhone's screen size,
+/// 55 dp on most Android phones, many of which have far squarer corners: the pages' corners
+/// were then cut off at the screen's own as they slid.
+class _ScreenCornersTransitions extends PageTransitionsBuilder {
+  const _ScreenCornersTransitions();
+
+  static const _glass = GlassPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => _glass.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => _glass.reverseTransitionDuration;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition => _glass.delegatedTransition;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      GlassPageTransitionsBuilder(transitionCornerRadius: screenCornerRadius(context))
+          .buildTransitions(route, context, animation, secondaryAnimation, child);
+}
+
+/// How round the screen's corners are, in logical pixels: the least of the four, so that a
+/// page rounded as much is never cut where the screen is not. Android says (12 and later); 0,
+/// square, where it does not.
+double screenCornerRadius(BuildContext context) {
+  final r = MediaQuery.maybeDisplayCornerRadiiOf(context);
+  if (r == null) return 0;
+  return [r.topLeft.x, r.topRight.x, r.bottomLeft.x, r.bottomRight.x].reduce(min);
+}
 
 /// Gives the widgets below the app's tint ([accent]), how opaque the glass is
 /// ([Appearance.tint]), how much work it does ([Appearance.level]), whether there is a picture of the wallpaper behind the App page
