@@ -53,7 +53,10 @@ Future<DrawerStore> startUp({File? state}) async {
   );
   IconCache.instance.size = iconSize;
 
-  final store = DrawerStore(file: state ?? File('${await Native.dataDir()}/drawer.json'));
+  final store = DrawerStore(
+    file: state ?? File('${await Native.dataDir()}/drawer.json'),
+    install: await Native.installedAt(),
+  );
   await store.load();
   store.refreshAccent();
   await store.loadCachedApps();

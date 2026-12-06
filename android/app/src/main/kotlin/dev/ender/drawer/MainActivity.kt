@@ -86,6 +86,9 @@ class MainActivity : FlutterActivity() {
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "dataDir" -> result.success(filesDir.absolutePath)
+                // When this copy of Drawer was installed: an update keeps it, and a new phone
+                // or installing again changes it.
+                "installedAt" -> result.success(packageManager.getPackageInfo(packageName, 0).firstInstallTime)
                 "getApps" -> background(result) { apps.list() }
                 "getIcon" -> {
                     val component = call.argument<String>("component")!!

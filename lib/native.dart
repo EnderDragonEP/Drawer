@@ -99,6 +99,10 @@ class Native {
 
   static Future<String> dataDir() async => (await _apps.invokeMethod<String>('dataDir'))!;
 
+  /// When this copy of Drawer was installed, in milliseconds: the same through updates, and
+  /// another on a new phone or when installed again.
+  static Future<int> installedAt() async => (await _apps.invokeMethod<int>('installedAt'))!;
+
   static Future<List<AppInfo>> getApps() async {
     final list = await _apps.invokeListMethod<Map<Object?, Object?>>('getApps') ?? const [];
     return list.map(AppInfo.fromMap).toList();

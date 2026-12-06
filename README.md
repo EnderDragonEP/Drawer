@@ -226,7 +226,7 @@ Web apps installed as apps and archived apps come over as any app. Pinned shortc
 
 ## Where your stuff lives
 
-Everything stays on your phone, in Drawer's private storage:
+Everything stays on your phone, in Drawer's private storage, unless Android's own backup is on (see below):
 
 | What | Where |
 | --- | --- |
@@ -243,6 +243,8 @@ Everything stays on your phone, in Drawer's private storage:
 - **Import backup** asks first, then replaces all of that with what's in the file. Apps the backup doesn't know are sorted into its categories. Apps it knows that aren't installed keep their place. A file that isn't a Drawer backup, or one from a newer Drawer, changes nothing.
 
 To move to a new phone, export a backup on the old one and import it on the new one.
+
+**Android's own backup**, when it's on (to your Google account, or a transfer to a new phone), includes Drawer's data, as it does for most apps. Android brings it back when Drawer is installed on a new phone, or installed again. Your setup is then as it was, and no app gets a dot for being installed anew there.
 
 ## Updating
 
@@ -267,7 +269,7 @@ Drawer has no account, no ads and no tracking, and it can't go online: it doesn'
 - **To open Android's uninstall dialog**, for **Uninstall** in an app's popup.
 - **To capture the screen**, only when you tap **Capture**. Android asks you first and shows a notification while the capture runs. Drawer keeps one frame of the bare wallpaper, on the phone.
 
-The links in **⋯ › Settings › About** open in your browser. If Drawer crashes, it shows you the report at the next start so you can copy it if you like; it's never sent anywhere. Backups go only where you save them.
+The links in **⋯ › Settings › About** open in your browser. If Drawer crashes, it shows you the report at the next start so you can copy it if you like; it's never sent anywhere. Drawer's own backups go only where you save them, and Android's own backup, if you have it on, includes Drawer's data (see [Where your stuff lives](#where-your-stuff-lives)).
 
 ## Run from source
 

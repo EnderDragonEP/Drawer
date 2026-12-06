@@ -78,10 +78,21 @@ class FolderItem extends DrawerItem {
 
 /// Everything the drawer knows and remembers. Saved as one JSON file.
 class DrawerStore extends ChangeNotifier {
-  DrawerStore({this.file});
+  DrawerStore({this.file, this.install});
 
   /// Where the state is saved; null keeps it in memory only (tests).
   final File? file;
+
+  /// When this copy of Drawer was installed ([Native.installedAt]), saved with the state: a
+  /// state saved by another copy (Android's own backup, brought back on a new phone, or when
+  /// Drawer is installed again) holds the other phone's apps and install times ([_restored]).
+  /// Null where it is not known (tests), and nothing is compared.
+  final int? install;
+
+  /// The state loaded was saved by another copy of Drawer ([install]). Its install times and
+  /// new apps are dropped, and so is its list of apps: by this phone's, every app would be
+  /// new. Drawer starts on Android's list, as it does the first time.
+  bool _restored = false;
 
   // ---- Installed apps (from Android, not saved) ----
   Map<String, AppInfo> apps = {};
@@ -256,6 +267,13 @@ class DrawerStore extends ChangeNotifier {
         final saved = jsonDecode(await f.readAsString()) as Map<String, Object?>;
         _fromJson(saved);
         asked = saved['askedForWallpaper'] == true;
+        // (A state saved before the install was saved with it is taken as this copy's own.)
+        final by = saved['install'];
+        if (install != null && by != null && by != install) {
+          _restored = true;
+          newApps.clear();
+          _installs.clear();
+        }
       } catch (e) {
         debugPrint('Could not read ${f.path}: $e');
       }
@@ -314,6 +332,7 @@ class DrawerStore extends ChangeNotifier {
 
   Map<String, Object?> toJson() => {
     'version': 1,
+    'install': install,
     'categories': categories,
     'removed': removedCategories.toList(),
     'assigned': assigned,
@@ -359,6 +378,7 @@ class DrawerStore extends ChangeNotifier {
       'wallpaperLightOf',
       'accent',
       'askedForWallpaper',
+      'install',
       'new',
       'installs',
     ]) {
@@ -481,11 +501,12 @@ class DrawerStore extends ChangeNotifier {
     }
   }
 
-  /// Shows the apps from last time, if there is a list, with their icon colours.
+  /// Shows the apps from last time, if there is a list, with their icon colours. Not another
+  /// phone's ([_restored]).
   Future<void> loadCachedApps() async {
     await _loadColors();
     final f = _appsFile;
-    if (f == null || !f.existsSync()) return;
+    if (f == null || !f.existsSync() || _restored) return;
     try {
       final json = await f.readAsString();
       final list = [for (final m in jsonDecode(json) as List) AppInfo.fromMap(m as Map)];

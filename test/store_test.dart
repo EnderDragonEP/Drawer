@@ -298,8 +298,50 @@ void main() {
       final state = (jsonDecode(backup) as Map)['state'] as Map;
       expect(state.containsKey('new'), isFalse);
       expect(state.containsKey('installs'), isFalse);
+      expect(state.containsKey('install'), isFalse);
       again.importBackup(backup);
       expect(again.newApps, isEmpty);
+    });
+
+    test("another phone's state, brought back by Android's own backup: no app is new", () async {
+      final dir = await Directory.systemTemp.createTemp('drawer_test');
+      addTearDown(() async {
+        // After the stores' own saves, which come a moment after a change.
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        await dir.delete(recursive: true);
+      });
+      final file = File('${dir.path}/drawer.json');
+      // Saved on the old phone by the copy of Drawer installed there, Signal not seen yet,
+      // with that phone's list of apps.
+      final old = DrawerStore(file: file, install: 1)
+        ..setApps([chrome, firefox, brave, whatsapp, termux])
+        ..setApps([chrome, firefox, brave, whatsapp, termux, signal]);
+      expect(old.newApps, {signal.component});
+      await old.cacheApps(old.apps.values.toList());
+      await file.writeAsString(jsonEncode(old.toJson()));
+
+      // The same copy at its next start (an update keeps its install time): Signal is still new.
+      final same = DrawerStore(file: file, install: 1);
+      await same.load();
+      await same.loadCachedApps();
+      expect(same.loaded, isTrue);
+      expect(same.newApps, {signal.component});
+
+      // On the new phone, by another copy of Drawer, where every app was installed anew.
+      final here = [
+        for (final a in [chrome, firefox, brave, whatsapp, termux, signal])
+          app(a.package, a.label, installed: a.installed + 1000),
+      ];
+      final restored = DrawerStore(file: file, install: 2);
+      await restored.load();
+      await restored.loadCachedApps();
+      expect(restored.loaded, isFalse); // not the old phone's list
+      restored.setApps(here);
+      expect(restored.newApps, isEmpty);
+      // What the user set up comes back all the same, and an app installed after is new.
+      expect(restored.categoryOf(signal.component), old.categoryOf(signal.component));
+      restored.setApps([...here, vlc]);
+      expect(restored.newApps, {vlc.component});
     });
   });
 
