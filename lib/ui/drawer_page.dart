@@ -637,22 +637,29 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// dots ([DrawerStore.markSeen]), as does one left for another just before. Not when search
   /// or a letter's apps were over it.
   void _seen() {
-    _markUnseen();
+    _markUnseen(now: true);
     final current = _current;
     if (current == null || _searching || _letter != null) return;
     store.markSeen(current);
   }
 
-  /// A category whose page was left while the pages were moving: seen once they stop
-  /// ([_onScroll]). Marking it there and then would build the whole page again in the middle
-  /// of the slide, and with the store telling of a change before the pages had settled, they
-  /// were put back on the category left.
-  String? _unseen;
+  /// The categories whose pages were left, to be marked seen once the pages stop ([_onScroll]):
+  /// all of them, should another be opened before the pages are at rest (two taps in the bar,
+  /// a lens dragged along it). Marking one in the middle of the slide would build the whole
+  /// page again, and the store telling of a change puts the pages on the category to open at
+  /// once ([_sync]), cutting the slide short.
+  final Set<String> _unseen = {};
 
-  void _markUnseen() {
-    final left = _unseen;
-    _unseen = null;
-    if (left != null) store.markSeen(left);
+  /// Marks [_unseen] seen, unless the pages are moving: a jump to the page next to a far one
+  /// ([_openCategory]) ends a scroll just before the slide starts, and this is called after
+  /// it. [now] as the drawer leaves, where no slide is to be seen.
+  void _markUnseen({bool now = false}) {
+    if (_paging && !now) return;
+    final left = _unseen.toList();
+    _unseen.clear();
+    for (final c in left) {
+      store.markSeen(c);
+    }
   }
 
   void _setCurrent(String id) {
@@ -664,7 +671,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     store.setLastCategory(id);
     // Seen, if its page was on screen (not search or a letter's apps in its place).
     if (left != null && !_searching && _letter == null && (_pages?.hasClients ?? false)) {
-      _unseen = left;
+      _unseen.add(left);
       if (!_paging) WidgetsBinding.instance.addPostFrameCallback((_) => _markUnseen());
     }
   }

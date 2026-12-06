@@ -1419,6 +1419,39 @@ void main() {
       expect(find.text(store.categories.first.name), findsOneWidget);
     });
 
+    testWidgets('its category, left for one two away, slides out all the way before its dots go', (
+      tester,
+    ) async {
+      final (store, category) = await installed(tester);
+      expect(store.categories.indexWhere((c) => c.id == category), 2);
+      await open(tester, store, category);
+      final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+
+      // Two away: a jump to the page next to it, then a slide of 280 ms. Three frames in, the
+      // slide is under way, not cut short by the dots going.
+      await tester.tap(slots.at(0));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(pages.page, greaterThan(0.1));
+      expect(store.newApps, {vlc.component});
+      await tester.pumpAndSettle();
+      expect(pages.page, 0);
+      expect(store.newApps, isEmpty);
+    });
+
+    testWidgets('its category is seen when two others are opened before the pages stop', (tester) async {
+      final (store, category) = await installed(tester);
+      await open(tester, store, category);
+      // Its page on screen; then the next category, and the one after, before the first slide ends.
+      await tester.tap(slots.at(3));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(slots.at(1));
+      await tester.pumpAndSettle();
+      expect(store.newApps, isEmpty);
+      expect(dotOnCategory(category), findsNothing);
+    });
+
     testWidgets('its dots go once its category was on screen and the drawer is left', (tester) async {
       final (store, category) = await installed(tester);
       // Left with another category on screen: still new.
