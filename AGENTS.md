@@ -31,6 +31,7 @@ dart format -l 110 <the files you edited>
 - **README.md**: keep it true. A feature is described where a user reads about it; a decision that explains the code goes under "How it works"; a new file goes in the list there.
 - **The README's pictures**: a change to what the app looks like on a screen they show is followed by taking those pictures again, from code, and looking at them before keeping them (the `readme-pictures` skill).
 - **Commits**: one for each change, as the history has them (`git log`). The subject is `feat:`, `fix:`, `perf:`, `docs:`, `test:` or `chore:` and what is now so, in lower case, without a full stop. The body says why, and what was checked. Commit when the user has asked for commits; push only when asked.
+- **Branches**: the next version is made on its own branch from `main`, named for it (`1.2.0`). A change to a skill or to this file is committed on `main`, and the version's branch is then rebased onto `main`, so the change is there once, under the version's own commits. It stays on the version's branch only if it is about code that is only there. A branch that is already pushed is pushed again with `--force-with-lease` after a rebase, and a copy of it elsewhere (in Termux) is reset to the new one: a pull there would bring the old commits back.
 
 ## Where it is built
 
