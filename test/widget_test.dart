@@ -1520,6 +1520,13 @@ void main() {
       label: 'VLC',
       installed: 99,
     );
+    // Sorted into Communication, the category the drawer starts on.
+    const signal = AppInfo(
+      component: 'org.thoughtcrime.securesms/.Main',
+      package: 'org.thoughtcrime.securesms',
+      label: 'Signal',
+      installed: 99,
+    );
 
     /// The drawer with its apps listed, then VLC installed.
     Future<(DrawerStore, String)> installed(WidgetTester tester) async {
@@ -1625,12 +1632,6 @@ void main() {
       // Search open over the first category, and an app installed into that category.
       await tester.tap(find.byIcon(CupertinoIcons.search));
       await tester.pumpAndSettle();
-      const signal = AppInfo(
-        component: 'org.thoughtcrime.securesms/.Main',
-        package: 'org.thoughtcrime.securesms',
-        label: 'Signal',
-        installed: 99,
-      );
       store.setApps([...store.apps.values, signal]);
       await tester.pumpAndSettle();
       expect(store.categoryOf(signal.component), store.categories.first.id);
@@ -1643,6 +1644,53 @@ void main() {
 
       // Back, on the category's page, and left: seen.
       await awayAndBack(tester);
+      await tester.pumpAndSettle();
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(store.newApps, isEmpty);
+    });
+
+    testWidgets("another app opened from search, or a letter's apps, over its category: its dots stay", (
+      tester,
+    ) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(CupertinoIcons.search));
+      await tester.pumpAndSettle();
+      store.setApps([...store.apps.values, signal]);
+      await tester.pumpAndSettle();
+      expect(store.categoryOf(signal.component), store.categories.first.id);
+
+      // WhatsApp found and opened: search closes as it opens, before Android tells that the
+      // drawer was left (twice).
+      await tester.enterText(find.byType(EditableText), 'whats');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('WhatsApp'));
+      await tester.pump();
+      expect(launched, ['com.whatsapp/.Main']);
+      await left(tester);
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(store.newApps, {signal.component});
+
+      // Back, and Chrome opened from the apps under C, over the same category.
+      await awayAndBack(tester);
+      await shown(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('C'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chrome'));
+      await tester.pump();
+      expect(launched.last, 'com.android.chrome/.Main');
+      await left(tester);
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(store.newApps, {signal.component});
+
+      // Back, on the category's page, and left: seen.
+      await awayAndBack(tester);
+      await shown(tester);
       await tester.pumpAndSettle();
       await left(tester);
       await tester.pumpAndSettle();

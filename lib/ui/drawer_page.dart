@@ -132,6 +132,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     // Left before it had opened (an app tapped as the page faded in): Drawer has started all
     // the same, and comes back without the spinner.
     starting.stop();
+    _leftOverCategory = _searching || _letter != null;
     store.away.value = true;
     store.backdrop.value = picture;
     _covered = false;
@@ -151,6 +152,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   void _comeBack() {
     _stay?.cancel();
     _stay = null;
+    _leftOverCategory = false;
     if (!store.away.value) return;
     store.away.value = false;
     // In place again, should it be back without having been in the background.
@@ -176,6 +178,11 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// Whether Android has told that the user is leaving ([_backToApps]) since the drawer was
   /// last in front.
   bool _toldLeft = false;
+
+  /// Whether the drawer left for an app ([_leave]) from search or a letter's apps: the
+  /// category under them was not seen ([_seen]). Search and a letter's apps close as the app
+  /// opens, before Android tells that the drawer was left. Until the drawer is back.
+  bool _leftOverCategory = false;
 
   /// A screen of the App page opening, from 0 to 1: search, the apps under an index letter,
   /// and the categories again after either. It comes up into place.
@@ -335,6 +342,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       }
     } else if (state == AppLifecycleState.resumed) {
       _toldLeft = false;
+      _leftOverCategory = false;
       // The app never covered the drawer (one that does not fill the screen).
       if (away && !_covered) _comeBack();
       store.refreshAccent();
@@ -654,11 +662,11 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   /// The drawer leaves: the category on screen has been seen, and its new apps lose their
   /// dots ([DrawerStore.markSeen]), as does one left for another just before. Not when search
-  /// or a letter's apps were over it.
+  /// or a letter's apps were over it, now or as an app was opened from them.
   void _seen() {
     _markUnseen(now: true);
     final current = _current;
-    if (current == null || _searching || _letter != null) return;
+    if (current == null || _searching || _letter != null || _leftOverCategory) return;
     store.markSeen(current);
   }
 
