@@ -1316,6 +1316,18 @@ void main() {
   });
 
   group('the loading spinner', () {
+    /// Drawer starting, as main() starts it.
+    void start() {
+      starting
+        ..reset()
+        ..start();
+      addTearDown(
+        () => starting
+          ..stop()
+          ..reset(),
+      );
+    }
+
     testWidgets("iOS's, shown only once a wait has lasted a moment, and faded in", (tester) async {
       await tester.pumpWidget(const Center(child: LoadingSpinner(color: Colors.white)));
       expect(find.byType(CupertinoActivityIndicator), findsNothing); // a short wait shows nothing
@@ -1348,6 +1360,7 @@ void main() {
     });
 
     testWidgets('over the App page until it has opened, then gone', (tester) async {
+      start();
       final store = DrawerStore()
         ..appearance = const Appearance(wallpaper: '/data/drawer/wallpaper_1.jpg')
         ..setApps([
@@ -1359,6 +1372,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(LoadingSpinner), findsNothing);
       expect(find.text('WhatsApp'), findsOneWidget);
+      expect(starting.isRunning, isFalse);
+    });
+
+    testWidgets('not again when back from an app opened as the page faded in', (tester) async {
+      start();
+      await tester.pumpWidget(drawer(DrawerStore()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(pageOpacity(tester), inExclusiveRange(0, 1));
+      expect(find.byType(LoadingSpinner), findsOneWidget);
+      await tester.tap(find.text('WhatsApp'));
+      await tester.pump();
+      expect(launched, ['com.whatsapp/.Main']);
+
+      // Back from the app: the page opens again, with no spinner over it.
+      await awayAndBack(tester);
+      await shown(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(pageOpacity(tester), inExclusiveRange(0, 1));
+      expect(find.byType(LoadingSpinner), findsNothing);
+      await tester.pumpAndSettle();
     });
   });
 

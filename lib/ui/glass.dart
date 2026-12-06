@@ -48,8 +48,10 @@ void repaintGlassUnder(RenderObject root) {
 @visibleForTesting
 int glassRepaints = 0;
 
-/// How long Drawer has been starting: from main() on (see [LoadingSpinner]). Not started
-/// in tests, and by other entry points (the performance test, the tools).
+/// How long Drawer has been starting (see [LoadingSpinner]): running from main() until the
+/// App page has first opened, or been left before that. Once for the whole app: a page built
+/// anew later (in another language) is not starting. Not started in tests, and by other entry
+/// points (the performance test, the tools).
 final starting = Stopwatch();
 
 /// iOS's loading spinner, its large style (37 pt), for a wait: shown only once the wait has

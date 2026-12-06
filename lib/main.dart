@@ -57,9 +57,10 @@ Future<DrawerStore> startUp({File? state}) async {
   await store.load();
   store.refreshAccent();
   await store.loadCachedApps();
-  // The glass's shaders, before the first frame. The package's own watch on frame times
-  // reports a slow stretch as an error, which would fail the performance test
-  // (integration_test/perf_test.dart), where frame times are measured anyway.
+  // The glass's shaders, before Drawer's first frame (the spinner's comes earlier, and has no
+  // glass). The package's own watch on frame times reports a slow stretch as an error, which
+  // would fail the performance test (integration_test/perf_test.dart), where frame times are
+  // measured anyway.
   await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
   return store;
 }

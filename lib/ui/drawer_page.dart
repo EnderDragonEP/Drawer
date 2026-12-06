@@ -95,14 +95,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           if (status != AnimationStatus.completed || !mounted) return;
           // The page has its own picture of the wallpaper again.
           store.backdrop.value = false;
+          // Opened: Drawer has started, and the spinner over the page goes (see [build]).
+          starting.stop();
           // What looks where it is on the wallpaper (WallpaperRegion) looked while it was still
           // on its way: build it again, so that it looks from where it has come to rest.
-          setState(() => _starting = false);
+          setState(() {});
         });
-
-  /// Whether the drawer has not opened yet since it started: the spinner main() showed is
-  /// shown on, over the page, until the page has faded in (see [build]).
-  bool _starting = true;
 
   /// The start: opens once the picture of the wallpaper is there to fade in with the rest,
   /// or after a moment without it.
@@ -131,6 +129,9 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// again over it ([_comeBack]), with no change of what is behind. Closed by a pull, the
   /// picture has faded away with the rest already.
   Future<void> _leave({bool picture = true}) async {
+    // Left before it had opened (an app tapped as the page faded in): Drawer has started all
+    // the same, and comes back without the spinner.
+    starting.stop();
     store.away.value = true;
     store.backdrop.value = picture;
     _covered = false;
@@ -770,14 +771,15 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                 opacity: (1 - _pull.value / 400).clamp(_closing ? 0.0 : 0.2, 1.0) * shown,
                 child: page,
               );
-              // Starting, the spinner until the page is there: it goes as the page comes. (At the
-              // first start, before the apps are listed, the page has one of its own.) Always in
-              // the Stack, so that the page is not built anew when the spinner goes.
+              // Drawer starting ([starting]), the spinner until the page is there: it goes as the
+              // page comes. (At the first start, before the apps are listed, the page has one of
+              // its own.) Always in the Stack, so that the page is not built anew when the spinner
+              // goes.
               return Stack(
                 fit: StackFit.expand,
                 children: [
                   faded,
-                  if (_starting && store.loaded)
+                  if (starting.isRunning && store.loaded)
                     IgnorePointer(
                       child: Opacity(
                         opacity: 1 - shown,
