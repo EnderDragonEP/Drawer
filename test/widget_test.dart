@@ -1725,6 +1725,43 @@ void main() {
       expect(store.newApps, isEmpty);
     });
 
+    testWidgets('installed with Settings over its category, which was not seen: its dots stay', (
+      tester,
+    ) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
+      store.setApps([...store.apps.values, signal]);
+      await tester.pumpAndSettle();
+      expect(store.categoryOf(signal.component), store.categories.first.id);
+
+      // Home: Settings is gone, and the category was not seen.
+      await left(tester);
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScaffold, skipOffstage: false), findsNothing);
+      expect(store.newApps, {signal.component});
+
+      // Back, a folder opened over the category, and left: seen around the folder.
+      await awayAndBack(tester);
+      await shown(tester);
+      await tester.pumpAndSettle();
+      store.createFolder(store.categories.first.id, name: 'Chats', apps: ['com.whatsapp/.Main']);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chats'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FolderView), findsOneWidget);
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(store.newApps, isEmpty);
+    });
+
     testWidgets('a folder holding it has the dot, and so does a bar at the side', (tester) async {
       final (store, category) = await installed(tester);
       store.createFolder(category, name: 'Watch', apps: [vlc.component]);

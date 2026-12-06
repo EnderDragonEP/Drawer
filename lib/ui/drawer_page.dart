@@ -367,12 +367,18 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     if (!mounted) return;
     // Android tells of one way out twice (as the user leaves, and once out of sight): what was
     // on screen is as it was at the first, before search or a letter's apps were closed.
-    if (!_toldLeft) _seen();
+    final first = !_toldLeft;
     _toldLeft = true;
-    if (onceDialogOpen) return;
+    if (onceDialogOpen) {
+      if (first) _seen();
+      return;
+    }
     // A long press menu still under the finger is drawn on the overlay, not a route.
     MenuHold.cancelHeld();
     final navigator = Navigator.of(context);
+    // Whether a whole page was over the App page (Settings, one of its pages): its category
+    // was not on screen. A folder, a sheet, a popup or a dialog leaves it to be seen around.
+    var page = false;
     // Down to the first route, the App page's own. Not by looking up the page's route
     // (ModalRoute.of): that would build the page again whenever anything opens over it.
     for (var i = 0; i < 50; i++) {
@@ -384,8 +390,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       });
       final route = top;
       if (route == null || route.isFirst) break;
+      if (route is PageRoute) page = true;
       navigator.removeRoute(route);
     }
+    if (first) _seen(covered: page);
     if (_searching || _letter != null) {
       FocusManager.instance.primaryFocus?.unfocus();
       _rehome();
@@ -662,11 +670,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
 
   /// The drawer leaves: the category on screen has been seen, and its new apps lose their
   /// dots ([DrawerStore.markSeen]), as does one left for another just before. Not when search
-  /// or a letter's apps were over it, now or as an app was opened from them.
-  void _seen() {
+  /// or a letter's apps were over it, now or as an app was opened from them, nor when a whole
+  /// page was ([covered]: Settings).
+  void _seen({bool covered = false}) {
     _markUnseen(now: true);
     final current = _current;
-    if (current == null || _searching || _letter != null || _leftOverCategory) return;
+    if (current == null || covered || _searching || _letter != null || _leftOverCategory) return;
     store.markSeen(current);
   }
 
