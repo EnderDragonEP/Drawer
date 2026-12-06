@@ -172,6 +172,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// Whether the drawer has been out of sight since it left for an app.
   bool _covered = false;
 
+  /// Whether Android has told that the user is leaving ([_backToApps]) since the drawer was
+  /// last in front.
+  bool _toldLeft = false;
+
   /// A screen of the App page opening, from 0 to 1: search, the apps under an index letter,
   /// and the categories again after either. It comes up into place.
   late final AnimationController _swap = AnimationController(
@@ -319,6 +323,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         _stay = Timer(const Duration(milliseconds: 2500), _comeBack);
       }
     } else if (state == AppLifecycleState.resumed) {
+      _toldLeft = false;
       // The app never covered the drawer (one that does not fill the screen).
       if (away && !_covered) _comeBack();
       store.refreshAccent();
@@ -341,7 +346,10 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// no animation, and what waits for one is answered null, as when it is dismissed.
   void _backToApps() {
     if (!mounted) return;
-    _seen();
+    // Android tells of one way out twice (as the user leaves, and once out of sight): what was
+    // on screen is as it was at the first, before search or a letter's apps were closed.
+    if (!_toldLeft) _seen();
+    _toldLeft = true;
     if (onceDialogOpen) return;
     // A long press menu still under the finger is drawn on the overlay, not a route.
     MenuHold.cancelHeld();

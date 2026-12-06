@@ -1459,10 +1459,43 @@ void main() {
       await tester.pumpAndSettle();
       expect(dotOnCategory(category), findsOneWidget);
 
+      await awayAndBack(tester);
+      await tester.pumpAndSettle();
       await open(tester, store, category);
       await left(tester);
       await tester.pumpAndSettle();
       expect(find.byType(NewDot), findsNothing);
+    });
+
+    testWidgets('left from search over its category, which was not seen: its dots stay', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store));
+      await tester.pumpAndSettle();
+      // Search open over the first category, and an app installed into that category.
+      await tester.tap(find.byIcon(CupertinoIcons.search));
+      await tester.pumpAndSettle();
+      const signal = AppInfo(
+        component: 'org.thoughtcrime.securesms/.Main',
+        package: 'org.thoughtcrime.securesms',
+        label: 'Signal',
+        installed: 99,
+      );
+      store.setApps([...store.apps.values, signal]);
+      await tester.pumpAndSettle();
+      expect(store.categoryOf(signal.component), store.categories.first.id);
+
+      // Android tells twice of one way out: as the user leaves, and once out of sight.
+      await left(tester);
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(store.newApps, {signal.component});
+
+      // Back, on the category's page, and left: seen.
+      await awayAndBack(tester);
+      await tester.pumpAndSettle();
+      await left(tester);
+      await tester.pumpAndSettle();
+      expect(store.newApps, isEmpty);
     });
 
     testWidgets('a folder holding it has the dot, and so does a bar at the side', (tester) async {

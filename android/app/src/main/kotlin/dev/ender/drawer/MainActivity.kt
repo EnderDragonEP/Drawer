@@ -213,7 +213,8 @@ class MainActivity : FlutterActivity() {
     }
 
     // Out of sight, for a way out that gives no hint first: the screen turned off, a
-    // notification opened. Told again after a hint, which changes nothing.
+    // notification opened. Told again after a hint: the drawer goes by what was on screen at
+    // the first (_backToApps in drawer_page.dart).
     override fun onStop() {
         super.onStop()
         if (!startedHere) channel?.invokeMethod("left", null)
