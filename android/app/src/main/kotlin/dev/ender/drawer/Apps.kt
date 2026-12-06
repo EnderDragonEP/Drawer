@@ -69,9 +69,10 @@ class Apps(private val activity: Activity) {
 
     /**
      * The address each web app a browser installed as an app (a WebAPK) opens, by its main
-     * activity, where every one built from Chromium's shell says it. One question for all apps:
-     * one for each app cost as much again as reading their names. PackageManager answers for
-     * Drawer's own profile only.
+     * activity. Every one built from Chromium's shell says it in its manifest's application
+     * meta-data, which comes with each activity found, as its own does. One question for all
+     * apps: one for each app cost as much again as reading their names. PackageManager answers
+     * for Drawer's own profile only.
      */
     private fun sites(): Map<ComponentName, String> = try {
         activity.packageManager.queryIntentActivities(
@@ -79,7 +80,8 @@ class Apps(private val activity: Activity) {
             PackageManager.GET_META_DATA,
         ).mapNotNull { found ->
             val a = found.activityInfo
-            a.metaData?.getString(START_URL)?.let { ComponentName(a.packageName, a.name) to it }
+            val site = a.applicationInfo?.metaData?.getString(START_URL) ?: a.metaData?.getString(START_URL)
+            site?.let { ComponentName(a.packageName, a.name) to it }
         }.toMap()
     } catch (e: Exception) {
         emptyMap()
@@ -121,7 +123,7 @@ class Apps(private val activity: Activity) {
                     "archived" to (Build.VERSION.SDK_INT >= 35 && app.isArchived),
                     // A web app a browser installed as an app (a WebAPK), and the address it
                     // opens: Chrome's are named org.chromium.webapk.*, and every one built from
-                    // Chromium's shell says its address in its main activity ([sites]).
+                    // Chromium's shell says its address in its manifest ([sites]).
                     "web" to (site != null || info.componentName.packageName.startsWith("org.chromium.webapk.")),
                     "site" to site,
                     "plays" to players.contains(info.componentName.packageName),
@@ -345,7 +347,7 @@ class Apps(private val activity: Activity) {
     private companion object {
         const val PER_USER_RANGE = 100000
 
-        /** Where a WebAPK's main activity says the address it opens. */
+        /** Where a WebAPK's manifest says the address it opens. */
         const val START_URL = "org.chromium.webapk.shell_apk.startUrl"
 
         val PLAYER_SERVICES = listOf(
