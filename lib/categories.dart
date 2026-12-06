@@ -113,11 +113,12 @@ IconData categoryIcon(String name) => categoryIcons[name] ?? Icons.folder_outlin
 
 // ---- Auto sorting --------------------------------------------------------------------------
 //
-// This works offline, in three steps:
+// This works offline, in four steps:
 //   1. well-known apps, by a word of their package name or label;
 //   2. the category the app declares to Android, when it declares one;
-//   3. generic words in the package name or label ("camera", "bank", "weather", ...).
-// Anything left goes to Utilities. Apps can always be moved by hand.
+//   3. generic words in the package name or label ("camera", "bank", "weather", ...);
+//   4. an app that offers what it plays to Android's media controls goes to Media.
+// Anything left goes to Utilities (a web app to Internet). Apps can always be moved by hand.
 
 /// Words that name a specific app or brand.
 const _brands = <String, String>{
@@ -143,13 +144,17 @@ const _brands = <String, String>{
   'youtube': 'media', 'netflix': 'media', 'vlc': 'media', 'mxtech': 'media', 'twitch': 'media',
   'hulu': 'media', 'disney': 'media', 'plex': 'media', 'kodi': 'media', 'primevideo': 'media',
   'avod': 'media', 'crunchyroll': 'media', 'jellyfin': 'media', 'videos': 'media',
+  'newpipe': 'media', 'tubular': 'media', 'libretube': 'media', 'grayjay': 'media', 'mpv': 'media',
+  'peertube': 'media', 'vimeo': 'media', 'dailymotion': 'media', 'bilibili': 'media',
+  'stremio': 'media', 'emby': 'media',
   // Photography
   'gallery': 'camera', 'gallery3d': 'camera', 'photos': 'camera', 'snapseed': 'camera',
   'lightroom': 'camera', 'picsart': 'camera', 'vsco': 'camera', 'gcam': 'camera',
   // Music
   'spotify': 'music', 'deezer': 'music', 'soundcloud': 'music', 'shazam': 'music',
   'pandora': 'music', 'tidal': 'music', 'podcasts': 'music', 'audible': 'music',
-  'ytmusic': 'music', 'poweramp': 'music',
+  'ytmusic': 'music', 'poweramp': 'music', 'antennapod': 'music', 'pocketcasts': 'music',
+  'podcastaddict': 'music', 'castbox': 'music', 'audiobookshelf': 'music',
   // Entertainment
   'imdb': 'entertain', 'webtoon': 'entertain', '9gag': 'entertain', 'ticketmaster': 'entertain',
   // Reading
@@ -356,6 +361,9 @@ String classify(AppInfo app) {
       if (w.contains(entry.key)) return entry.value;
     }
   }
+  // A player of sound or video that is known by none of the above. Android doesn't say which
+  // of the two it plays, so Media, which holds both.
+  if (app.plays) return 'media';
   // A web app that says nothing else of itself is a site: Internet, not Utilities.
   return app.web ? 'internet' : fallbackCategory;
 }

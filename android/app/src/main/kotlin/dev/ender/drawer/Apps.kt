@@ -45,10 +45,25 @@ class Apps(private val activity: Activity) {
     fun list(): List<Map<String, Any?>> {
         // In the language Drawer is in, which may be its own (Android 13's app languages).
         val index = IndexLetters(activity.resources.configuration.locales[0])
-        return launcher.profiles.flatMap { user -> listIn(user, index) }
+        val players = players()
+        return launcher.profiles.flatMap { user -> listIn(user, index, if (user == me) players else emptySet()) }
     }
 
-    private fun listIn(user: UserHandle, index: IndexLetters): List<Map<String, Any?>> {
+    /**
+     * Packages that offer what they play to Android: a media browser service, which the media
+     * controls and Android Auto connect to, or Media3's media session. Auto sorting puts such an
+     * app in Media when nothing else says where it goes (a podcast app called AntennaPod). One
+     * question for all apps. PackageManager answers for Drawer's own profile only.
+     */
+    private fun players(): Set<String> = PLAYER_SERVICES.flatMapTo(HashSet()) { action ->
+        try {
+            activity.packageManager.queryIntentServices(Intent(action), 0).map { it.serviceInfo.packageName }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun listIn(user: UserHandle, index: IndexLetters, players: Set<String>): List<Map<String, Any?>> {
         // A paused work profile still lists its apps; opening one asks to turn work apps on.
         val paused = user != me && users.isQuietModeEnabled(user)
         val activities = try {
@@ -82,6 +97,7 @@ class Apps(private val activity: Activity) {
                     // Chromium's shell says its address in its main activity.
                     "web" to (site != null || info.componentName.packageName.startsWith("org.chromium.webapk.")),
                     "site" to site,
+                    "plays" to players.contains(info.componentName.packageName),
                 )
             }
             .collect(Collectors.toList())
@@ -310,5 +326,11 @@ class Apps(private val activity: Activity) {
 
     private companion object {
         const val PER_USER_RANGE = 100000
+
+        val PLAYER_SERVICES = listOf(
+            "android.media.browse.MediaBrowserService",
+            "androidx.media3.session.MediaSessionService",
+            "androidx.media3.session.MediaLibraryService",
+        )
     }
 }

@@ -8,6 +8,7 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 - A newly installed app has a dot at the top right of its icon, and so does its category in the bar, so you can see where Drawer sorted it. A folder holding it has the dot too. The dots go once you've had the category on screen and then opened another one or left Drawer. An app that's only updated gets no dot.
 - Web apps your browser installs as apps are sorted into Internet, unless their name says where they belong, and their popup shows the site they open and **Web app**, instead of a made-up package name and version.
+- Podcast and video apps that declare no category to Android, such as AntennaPod and NewPipe, are sorted into Media rather than Utilities. Drawer knows a few of them by name, and otherwise by their offering their playback to Android's media controls. Apps it has already sorted stay where they are; **⋯ › Reorder apps** sorts them again.
 - Archived apps (Android 15 and later) show **Archived** in their popup, and tapping one opens its App info, where Android offers to restore it. Before, tapping one did nothing: Android lets only the default launcher restore an app from its icon.
 
 ### Changed

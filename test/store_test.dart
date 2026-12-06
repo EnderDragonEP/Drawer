@@ -280,7 +280,7 @@ void main() {
     });
   });
 
-  test("an app's being archived, or a web app and its site, are kept with the cached app list", () {
+  test("an app's being archived, a web app and its site, or a player, are kept with the cached app list", () {
     const web = AppInfo(
       component: 'org.chromium.webapk.a9c3/.Main',
       package: 'org.chromium.webapk.a9c3',
@@ -294,13 +294,44 @@ void main() {
       label: 'Tasks',
       archived: true,
     );
-    for (final a in [web, archived, chrome]) {
+    const player = AppInfo(
+      component: 'de.danoeh.antennapod/.Main',
+      package: 'de.danoeh.antennapod',
+      label: 'AntennaPod',
+      plays: true,
+    );
+    for (final a in [web, archived, player, chrome]) {
       final again = AppInfo.fromMap(jsonDecode(jsonEncode(a.toMap())) as Map);
-      expect((again.web, again.site, again.archived), (a.web, a.site, a.archived));
+      expect((again.web, again.site, again.archived, again.plays), (a.web, a.site, a.archived, a.plays));
     }
     // A list cached before these were sent: plain apps.
     final old = AppInfo.fromMap({'component': 'a/.Main', 'package': 'a', 'label': 'A'});
-    expect((old.web, old.site, old.archived), (false, null, false));
+    expect((old.web, old.site, old.archived, old.plays), (false, null, false, false));
+  });
+
+  test('an app sorted before is left where it is; Reorder apps sorts it again', () {
+    // In Utilities from a version that didn't know a player when it saw one.
+    const harbor = AppInfo(
+      component: 'org.example.harbor/.Main',
+      package: 'org.example.harbor',
+      label: 'Harbor',
+    );
+    s.setApps([chrome, firefox, brave, whatsapp, termux, harbor]);
+    expect(s.categoryOf(harbor.component), 'utility');
+
+    // Now Android says it plays: it stays in Utilities, where the user has seen it.
+    const plays = AppInfo(
+      component: 'org.example.harbor/.Main',
+      package: 'org.example.harbor',
+      label: 'Harbor',
+      plays: true,
+    );
+    s.setApps([chrome, firefox, brave, whatsapp, termux, plays]);
+    expect(s.categoryOf(harbor.component), 'utility');
+
+    s.autoSortAgain();
+    expect(s.categoryOf(harbor.component), 'media');
+    expect(labels(s, 'media'), ['Harbor']);
   });
 
   test('an app that disappears keeps its place', () {

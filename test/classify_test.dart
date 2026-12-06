@@ -2,8 +2,15 @@ import 'package:drawer/categories.dart';
 import 'package:drawer/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-String sort(String package, String label, {int category = -1}) =>
-    classify(AppInfo(component: '$package/.Main', package: package, label: label, androidCategory: category));
+String sort(String package, String label, {int category = -1, bool plays = false}) => classify(
+  AppInfo(
+    component: '$package/.Main',
+    package: package,
+    label: label,
+    androidCategory: category,
+    plays: plays,
+  ),
+);
 
 void main() {
   test('well-known apps', () {
@@ -47,6 +54,21 @@ void main() {
     expect(classify(web('org.chromium.webapk.a7d2e9b1f0', 'Weather Now')), 'weather');
     // The same name as an app, not a web app: Utilities, as before.
     expect(sort('org.example.squoosh', 'Squoosh'), 'utility');
+  });
+
+  test('podcast and video apps that declare no category', () {
+    // Known by name, also where Android can't say what they play (a work profile).
+    expect(sort('de.danoeh.antennapod', 'AntennaPod'), 'music');
+    expect(sort('au.com.shiftyjelly.pocketcasts', 'Pocket Casts'), 'music');
+    expect(sort('org.schabi.newpipe', 'NewPipe'), 'media');
+    expect(sort('is.xyz.mpv', 'mpv'), 'media');
+    // Known by name to no one, but it offers what it plays to Android: Media.
+    expect(sort('org.example.harbor', 'Harbor', plays: true), 'media');
+    expect(sort('org.example.harbor', 'Harbor'), 'utility');
+    // A name, a declared category or a telling word still decides first.
+    expect(sort('com.brave.browser', 'Brave', plays: true), 'internet');
+    expect(sort('org.example.harbor', 'Harbor', category: 1, plays: true), 'music');
+    expect(sort('org.example.harborradio', 'Harbor', plays: true), 'music');
   });
 
   test('anything else goes to Utilities', () {

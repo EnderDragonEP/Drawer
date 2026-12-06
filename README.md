@@ -130,7 +130,10 @@ The first time Drawer runs, it puts every app into one of six broad categories: 
 1. well-known apps, matched by a word of their package name or label, the most specific word first (so YouTube Music goes to Music, not Media);
 2. the category the app declares to Android;
 3. telling words ("camera", "bank", "weather", …);
-4. Utilities, for anything left.
+4. Media, for an app that offers its playback to Android's media controls (as podcast and video players do, even when they declare no category);
+5. Utilities, for anything left.
+
+Android tells Drawer which apps offer their playback only for its own profile, so in a work profile step 4 goes by the well-known names alone.
 
 Each app first gets a narrow category (Social, Photography, Music, Finance and so on). While that category isn't in the bar, the app goes to a broader one that is:
 
@@ -142,7 +145,7 @@ Each app first gets a narrow category (Social, Photography, Music, Finance and s
 
 A newly installed app is sorted the same way, and gets a dot at the top right of its icon, as does its category in the bar (and a folder, if it's in one), so you can see where it went. The dots go once you've had that category on screen and then opened another one or left Drawer. An update doesn't count as new: Drawer goes by when Android says the app was first installed.
 
-Choose a built-in category under **Add category** to add a narrow one. Drawer offers to move in the apps that belong there, and sends new apps of that kind there from then on. A category you remove isn't brought back, and **⋯ › Reorder apps** sorts everything again.
+Choose a built-in category under **Add category** to add a narrow one. Drawer offers to move in the apps that belong there, and sends new apps of that kind there from then on. A category you remove isn't brought back, and **⋯ › Reorder apps** sorts everything again. An app keeps the category it has: when a new version of Drawer sorts differently, that's for apps installed from then on, and for **Reorder apps**.
 
 **⋯ › Sorting** orders the icons in a category: By name · By install time (newest first) · By usage (launches from Drawer) · By icon color · Custom. To take another icon's place, drag an icon onto it. If the category isn't in Custom order yet, Drawer asks first, then starts the custom order from what's on screen. In Custom order, hold the icon over another for a moment: the others slide apart, and a faint copy of it shows where it will go. Move on and the gap follows. Let go anywhere on the page, and it goes into the gap. This works in an open folder too, and on another category's page after you've held the icon over that category in the bar.
 
@@ -218,7 +221,7 @@ Web apps installed as apps and archived apps come over as any app. Pinned shortc
 - [x] The category bar at a side, with the index strip inside it
 - [x] Translations
 - [x] Web apps and archived apps (pinned shortcuts are the launcher's: see Limitations)
-- [ ] Podcast and video apps that don't declare a category, such as AntennaPod and NewPipe, sorted into Media rather than Utilities
+- [x] Podcast and video apps that don't declare a category, such as AntennaPod and NewPipe, sorted into Media rather than Utilities
 - [x] Release builds: a signing key of its own, and APKs on Releases
 
 ## Where your stuff lives

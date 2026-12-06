@@ -18,6 +18,7 @@ class AppInfo {
     this.archived = false,
     this.web = false,
     this.site,
+    this.plays = false,
   });
 
   /// The app's id everywhere in the drawer: "package/activity", with `@<user id>` added for
@@ -54,6 +55,10 @@ class AppInfo {
   final bool web;
   final String? site;
 
+  /// It offers what it plays to Android's media controls (a media browser or media session
+  /// service): a player of sound or video. Known in Drawer's own profile only.
+  final bool plays;
+
   factory AppInfo.fromMap(Map<Object?, Object?> m) => AppInfo(
     component: m['component']! as String,
     package: m['package']! as String,
@@ -67,6 +72,7 @@ class AppInfo {
     archived: (m['archived'] as bool?) ?? false,
     web: (m['web'] as bool?) ?? false,
     site: m['site'] as String?,
+    plays: (m['plays'] as bool?) ?? false,
   );
 
   Map<String, Object?> toMap() => {
@@ -82,6 +88,7 @@ class AppInfo {
     'archived': archived,
     'web': web,
     'site': site,
+    'plays': plays,
   };
 }
 
