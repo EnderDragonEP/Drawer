@@ -18,6 +18,7 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ### Fixed
 
+- When Drawer opens after it has been updated, or after any slow start, your apps fade and rise into place, instead of appearing all at once.
 - A page sliding in or out (Settings, Appearance, Icon pack, Edit categories) is rounded as much as your screen's corners are, instead of iPhone-round, which cut its corners off at the screen's own as it slid.
 
 ## [1.1.1] - 2026-12-06

@@ -106,12 +106,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// or after a moment without it.
   void _openWhenReady() {
     final picture = store.appearance.background;
-    if (picture == null) return _play(_enter);
+    if (picture == null) return _playOpening();
     void open() {
       if (_ready == null || !mounted) return;
       _ready?.cancel();
       _ready = null;
-      _play(_enter);
+      _playOpening();
     }
 
     _ready = Timer(const Duration(milliseconds: 300), open);
@@ -161,7 +161,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     // snapshot for the drawer, the real wallpaper is gone for a few frames, and what is
     // see-through then shows black.
     store.backdrop.value = true;
-    _play(_enter);
+    _playOpening();
   }
 
   /// Whether the drawer is closing: the page then fades away altogether.
@@ -192,6 +192,16 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       animation.value = 1;
     } else {
       animation.forward(from: 0);
+    }
+  }
+
+  /// Plays the opening ([_enter]) from its start, as [_play] does, but never more than two
+  /// frames' worth further each frame ([_Opening]).
+  void _playOpening() {
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+      _enter.value = 1;
+    } else {
+      _enter.animateWith(_Opening(_enter.duration!));
     }
   }
 
@@ -1931,4 +1941,41 @@ class _RouteMovesState extends State<_RouteMoves> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// The drawer's opening, from 0 to 1 over [duration], taken on each frame by the time the frame
+/// took, but by two frames' worth at most ([step]). The first frames of a start can take far
+/// longer than a frame: the glass's shaders are made ready as they are first drawn, and all of
+/// them again after Drawer is updated, when Android has thrown away what was made before. On
+/// the clock alone, the opening was then nearly over by the first frame that showed it: the
+/// apps were there at once, the fade not seen. Taken on so, it is seen whole, from that frame.
+class _Opening extends Simulation {
+  _Opening(Duration duration) : _length = duration.inMicroseconds / Duration.microsecondsPerSecond;
+
+  /// The most the opening goes on by in one frame, in seconds: two frames at 60 Hz.
+  static const step = 2 / 60;
+
+  final double _length;
+
+  /// The time of the last frame, and how far into the opening that is, in seconds.
+  double _at = 0, _played = 0;
+
+  /// Takes the opening on to the frame at [time] (once for each frame: x and isDone are both
+  /// asked).
+  double _to(double time) {
+    if (time > _at) {
+      _played += min(time - _at, step);
+      _at = time;
+    }
+    return _played;
+  }
+
+  @override
+  double x(double time) => min(_to(time) / _length, 1);
+
+  @override
+  double dx(double time) => 1 / _length;
+
+  @override
+  bool isDone(double time) => _to(time) >= _length;
 }

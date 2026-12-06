@@ -1315,6 +1315,22 @@ void main() {
     expect(store.launches['org.tasks/.Main'], isNull); // App info is no use of the app
   });
 
+  testWidgets('the opening is seen whole after a first frame that takes long', (tester) async {
+    await tester.pumpWidget(drawer(DrawerStore()));
+    await tester.pump(); // the opening starts
+    expect(pageOpacity(tester), 0);
+    // A frame of 700 ms, as the first to draw the glass can be (after an update, Android has
+    // thrown its shaders away): the page is only a little way in by the end of it.
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(pageOpacity(tester), inExclusiveRange(0, 0.5));
+    // And it fades in from there, one frame after another.
+    await tester.pump(const Duration(milliseconds: 16));
+    final next = pageOpacity(tester);
+    expect(next, inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(pageOpacity(tester), 1);
+  });
+
   testWidgets("a page slides in rounded as the screen's corners are, square where Android doesn't say", (
     tester,
   ) async {
