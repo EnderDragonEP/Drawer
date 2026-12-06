@@ -347,7 +347,10 @@ String classify(AppInfo app) {
   final pkg = _words(app.package);
   final owner = pkg.length > 2 ? pkg.take(2) : const <String>[];
   final specific = pkg.length > 2 ? pkg.sublist(2) : pkg;
-  final words = [...specific.reversed, ..._words(app.label).reversed, ...owner];
+  final label = _words(app.label).reversed;
+  // A web app's package name is made up by the browser that installed it, and says nothing of
+  // the app ("webapk" in Chrome's would even read as "web"): its name alone does.
+  final words = app.web ? [...label] : [...specific.reversed, ...label, ...owner];
 
   if (app.androidCategory == 0) return 'games';
   for (final w in words) {

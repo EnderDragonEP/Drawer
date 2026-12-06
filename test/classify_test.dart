@@ -52,6 +52,9 @@ void main() {
     expect(classify(web('org.chromium.webapk.a9c3f81e2b', 'Squoosh')), 'internet');
     expect(classify(web('org.chromium.webapk.a5e0b2c7d4', 'Spotify')), 'music');
     expect(classify(web('org.chromium.webapk.a7d2e9b1f0', 'Weather Now')), 'weather');
+    // A telling word in its name, not in the package name the browser made up.
+    expect(classify(web('org.chromium.webapk.a1b2c3d4e5', 'Photo Editor')), 'camera');
+    expect(classify(web('org.chromium.webapk.a6f7e8d9c0', 'My Bank')), 'finance');
     // The same name as an app, not a web app: Utilities, as before.
     expect(sort('org.example.squoosh', 'Squoosh'), 'utility');
   });
