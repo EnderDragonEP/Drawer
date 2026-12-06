@@ -57,6 +57,7 @@ class SideBar extends StatefulWidget {
     this.letter,
     this.onLetter,
     this.onLeave,
+    this.onHold,
   });
 
   final DrawerStore store;
@@ -78,6 +79,10 @@ class SideBar extends StatefulWidget {
   final String? letter;
   final ValueChanged<String>? onLetter;
   final VoidCallback? onLeave;
+
+  /// Told true when the index strip parts from the bar under the finger, and false when it
+  /// joins the bar again or is let go of: while it is held, the letter shown is the finger's.
+  final ValueChanged<bool>? onHold;
 
   /// The strip of glass: how wide it is, how long a category's slot in it is while there is
   /// room for all of them, and the room it keeps between its edge and its pill.
@@ -472,6 +477,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     // The bar has let go of the lens.
     _swellUp(false);
     _spring(_out, 1, kick: 7);
+    widget.onHold?.call(true);
     _pick?.cancel();
     if (_picking) {
       _pickLetter();
@@ -497,6 +503,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
     _swellUp(true);
     _spring(_out, max(0.0, pulled) / _reach * _held, spring: _follow);
     _spring(_pos, _posAt(at.dy), spring: _carry);
+    widget.onHold?.call(false);
     widget.onLeave?.call();
     // The open category shows again.
     _shown ??= widget.current;
@@ -528,6 +535,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
       // On a letter: its apps stay (they open now, if they had not yet), and the lens goes
       // back into the bar, where it left it.
       if (!cancelled && !_picking) _pickLetter();
+      widget.onHold?.call(false);
       _parted = false;
       _picking = false;
       _spring(_out, 0);
@@ -619,6 +627,7 @@ class SideBarState extends State<SideBar> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    if (_parted) widget.onHold?.call(false);
     if (_excluded != null) Native.excludeBackGesture(const []).catchError((Object e) => debugPrint('$e'));
     _menu?.cancel();
     _pick?.cancel();

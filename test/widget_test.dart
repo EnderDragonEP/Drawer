@@ -616,6 +616,62 @@ void main() {
     }
   });
 
+  testWidgets("a letter held on the index strip stays under another finger's swipe", (tester) async {
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    final strip = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip');
+
+    /// With T's apps shown and the strip still held, a second finger swipes them sideways:
+    /// they stay, on every frame. Let go of, a swipe leaves them, as ever.
+    Future<void> swipeWhileHeld(TestGesture holding) async {
+      expect(find.text('Termux'), findsOneWidget);
+      final swiping = await tester.startGesture(tester.getCenter(find.text('Termux')), pointer: 9);
+      for (var i = 0; i < 6; i++) {
+        await swiping.moveBy(const Offset(40, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await swiping.up();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.text('Termux'), findsOneWidget, reason: 'frame $i after the swipe');
+        expect(find.text('WhatsApp'), findsNothing, reason: 'frame $i after the swipe');
+      }
+      // The holding finger moves on, still over T.
+      await holding.moveBy(const Offset(0, 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Termux'), findsOneWidget);
+      await holding.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Termux'), findsOneWidget);
+      await tester.drag(find.text('Termux'), const Offset(200, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Termux'), findsNothing);
+      expect(find.text('WhatsApp'), findsOneWidget);
+    }
+
+    // Along the bottom: the strip beside the icons, held on T.
+    expect(strip, findsOneWidget);
+    final t = find.descendant(of: strip, matching: find.text('T'));
+    final held = await tester.startGesture(tester.getCenter(t));
+    await tester.pumpAndSettle();
+    await swipeWhileHeld(held);
+
+    // At a side: the bar's lens pulled out into the strip, and slid to T.
+    store.setBarPosition(BarPosition.right);
+    await tester.pumpAndSettle();
+    final from = tester.getCenter(slots.at(2));
+    final holding = await tester.startGesture(from);
+    await tester.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 2; i++) {
+      await holding.moveBy(const Offset(-30, 0));
+      await tester.pumpAndSettle();
+    }
+    await holding.moveTo(Offset(from.dx - 60, tester.getCenter(find.text('T').last).dy));
+    await tester.pumpAndSettle();
+    await swipeWhileHeld(holding);
+  });
+
   testWidgets('the lens of a side bar is pulled out as the index strip, and back', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));

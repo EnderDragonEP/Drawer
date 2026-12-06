@@ -896,6 +896,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         letter: letter,
         onLetter: _openLetter,
         onLeave: _closeLetter,
+        onHold: _holdStrip,
       ),
     );
     final bar = WallpaperRegion(
@@ -925,6 +926,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         letters: letters,
         current: letter,
         onLetter: _openLetter,
+        onHold: _holdStrip,
         atLeft: atLeft,
         alignment: alignment,
       );
@@ -1253,16 +1255,30 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// As a category page: the letter's title bar right above its apps, as one block.
   /// The apps under a letter ([child]), which a swipe sideways leaves, either way, as
   /// Android's Back gesture does from either edge: far enough, or fast enough.
+  ///
+  /// Not while the index strip is held, at the start of the swipe or its end: the letter is
+  /// the holding finger's then, and a swipe of another finger left it only for the strip to
+  /// open it again at that finger's next move, the category's page flashing in between.
   Widget _swipeBack(Widget child) => GestureDetector(
     behavior: HitTestBehavior.translucent,
-    onHorizontalDragStart: (_) => _swiped = 0,
+    onHorizontalDragStart: (_) {
+      _swiped = 0;
+      _swipeWhileHeld = _stripHeld;
+    },
     onHorizontalDragUpdate: (d) => _swiped += d.primaryDelta ?? 0,
     onHorizontalDragEnd: (d) {
+      if (_swipeWhileHeld || _stripHeld) return;
       if (_swiped.abs() > 64 || (d.primaryVelocity ?? 0).abs() > 400) _closeLetter();
     },
     child: child,
   );
   double _swiped = 0;
+  bool _swipeWhileHeld = false;
+
+  /// Whether a finger holds the index strip, pulled out of the bar at a side or along the
+  /// bottom ([_holdStrip]).
+  bool _stripHeld = false;
+  void _holdStrip(bool held) => _stripHeld = held;
 
   Widget _letterResults(String letter) {
     final apps = store.appsUnder(letter);
@@ -1343,12 +1359,16 @@ class _IndexStrip extends StatefulWidget {
     required this.letters,
     required this.current,
     required this.onLetter,
+    this.onHold,
     this.atLeft = false,
     this.alignment = Alignment.center,
   });
   final List<String> letters;
   final String? current;
   final ValueChanged<String> onLetter;
+
+  /// Told true when a finger comes down on the strip, and false when it lifts.
+  final ValueChanged<bool>? onHold;
 
   /// Whether the strip is at the left of the page: the bubble with the letter under the
   /// finger is then at its right, over the page.
@@ -1384,7 +1404,16 @@ class _IndexStripState extends State<_IndexStrip> {
     }
   }
 
-  void _lift() => setState(() => _touch = null);
+  void _lift() {
+    widget.onHold?.call(false);
+    setState(() => _touch = null);
+  }
+
+  @override
+  void dispose() {
+    if (_touch != null) widget.onHold?.call(false);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1415,7 +1444,10 @@ class _IndexStripState extends State<_IndexStrip> {
                       onVerticalDragStart: (_) {},
                       child: Listener(
                         behavior: HitTestBehavior.opaque,
-                        onPointerDown: (e) => _at(e.localPosition.dy, height),
+                        onPointerDown: (e) {
+                          widget.onHold?.call(true);
+                          _at(e.localPosition.dy, height);
+                        },
                         onPointerMove: (e) => _at(e.localPosition.dy, height),
                         onPointerUp: (_) => _lift(),
                         onPointerCancel: (_) => _lift(),
