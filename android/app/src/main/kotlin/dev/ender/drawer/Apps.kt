@@ -46,7 +46,11 @@ class Apps(private val activity: Activity) {
         // In the language Drawer is in, which may be its own (Android 13's app languages).
         val index = IndexLetters(activity.resources.configuration.locales[0])
         val players = players()
-        return launcher.profiles.flatMap { user -> listIn(user, index, if (user == me) players else emptySet()) }
+        val sites = sites()
+        return launcher.profiles.flatMap { user ->
+            val mine = user == me
+            listIn(user, index, if (mine) players else emptySet(), if (mine) sites else emptyMap())
+        }
     }
 
     /**
@@ -63,7 +67,30 @@ class Apps(private val activity: Activity) {
         }
     }
 
-    private fun listIn(user: UserHandle, index: IndexLetters, players: Set<String>): List<Map<String, Any?>> {
+    /**
+     * The address each web app a browser installed as an app (a WebAPK) opens, by its main
+     * activity, where every one built from Chromium's shell says it. One question for all apps:
+     * one for each app cost as much again as reading their names. PackageManager answers for
+     * Drawer's own profile only.
+     */
+    private fun sites(): Map<ComponentName, String> = try {
+        activity.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            PackageManager.GET_META_DATA,
+        ).mapNotNull { found ->
+            val a = found.activityInfo
+            a.metaData?.getString(START_URL)?.let { ComponentName(a.packageName, a.name) to it }
+        }.toMap()
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    private fun listIn(
+        user: UserHandle,
+        index: IndexLetters,
+        players: Set<String>,
+        sites: Map<ComponentName, String>,
+    ): List<Map<String, Any?>> {
         // A paused work profile still lists its apps; opening one asks to turn work apps on.
         val paused = user != me && users.isQuietModeEnabled(user)
         val activities = try {
@@ -77,7 +104,7 @@ class Apps(private val activity: Activity) {
             .map { info ->
                 val app = info.applicationInfo
                 val label = info.label.toString().trim()
-                val site = webAddressOf(info)
+                val site = sites[info.componentName]
                 mapOf(
                     "component" to keyOf(info),
                     "package" to info.componentName.packageName,
@@ -94,22 +121,13 @@ class Apps(private val activity: Activity) {
                     "archived" to (Build.VERSION.SDK_INT >= 35 && app.isArchived),
                     // A web app a browser installed as an app (a WebAPK), and the address it
                     // opens: Chrome's are named org.chromium.webapk.*, and every one built from
-                    // Chromium's shell says its address in its main activity.
+                    // Chromium's shell says its address in its main activity ([sites]).
                     "web" to (site != null || info.componentName.packageName.startsWith("org.chromium.webapk.")),
                     "site" to site,
                     "plays" to players.contains(info.componentName.packageName),
                 )
             }
             .collect(Collectors.toList())
-    }
-
-    /** The address a web app installed as an app (a WebAPK) opens, or null for any other app. */
-    private fun webAddressOf(info: LauncherActivityInfo): String? = try {
-        activity.packageManager.getActivityInfo(info.componentName, PackageManager.GET_META_DATA)
-            .metaData?.getString("org.chromium.webapk.shell_apk.startUrl")
-    } catch (e: Exception) {
-        // Not this profile's (PackageManager knows only its own), or archived: no address.
-        null
     }
 
     /** 4 bytes of the icon's main colour (ARGB), then the PNG. Cached on disk. */
@@ -326,6 +344,9 @@ class Apps(private val activity: Activity) {
 
     private companion object {
         const val PER_USER_RANGE = 100000
+
+        /** Where a WebAPK's main activity says the address it opens. */
+        const val START_URL = "org.chromium.webapk.shell_apk.startUrl"
 
         val PLAYER_SERVICES = listOf(
             "android.media.browse.MediaBrowserService",
