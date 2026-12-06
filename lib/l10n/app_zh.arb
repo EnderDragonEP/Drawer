@@ -132,7 +132,7 @@
   "liquidGlassFooter": "“透明”更通透，“着色”能增加对比度。",
   "glassOpacity": "玻璃不透明度，从透明到着色",
   "glassFolders": "玻璃文件夹",
-  "glassFoldersDescription": "在文件夹图标后显示 Liquid Glass。在旧款手机上可能会变慢",
+  "glassFoldersDescription": "在文件夹图标后显示 Liquid Glass。对性能影响较大 ⚠️",
   "wallpaper": "壁纸",
   "wallpaperFooter": "玻璃效果需要一张壁纸图片。“截取”会截下不含其他内容的壁纸。",
   "wallpaperPicture": "壁纸图片",

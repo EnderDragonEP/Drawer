@@ -449,7 +449,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get glassFoldersDescription =>
-      'フォルダのアイコンの背後に Liquid Glass。古い端末では動作が重くなることがあります';
+      'フォルダのアイコンの背後に Liquid Glass。パフォーマンスへの影響大 ⚠️';
 
   @override
   String get wallpaper => '壁紙';

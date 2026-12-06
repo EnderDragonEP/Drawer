@@ -169,7 +169,7 @@ Choose a built-in category under **Add category** to add a narrow one. Drawer of
 - **Light**, **Dark** or **Automatic**, which follows the phone (the default).
 - **Material You** (on by default) tints the open category, buttons, switches and checkmarks with your phone's colors instead of iOS blue. On Android 12 and later that's the palette Android makes from your wallpaper. On older versions, it's a palette made from the wallpaper's main color.
 - **Liquid Glass** is a slider, as in iOS 27, from clear at the left to tinted at the right, with a sample of the glass over your wallpaper. The middle, where the thumb settles, is the package's iOS 27 glass as it comes.
-- **Glass folders** (off by default; see [Folders](#folders)), whose description warns that it may slow down older phones.
+- **Glass folders** (off by default; see [Folders](#folders)), whose description warns of its high performance impact.
 - **Wallpaper**: Android draws the wallpaper where the glass can't see it, and doesn't let apps read it. So, like Smart Launcher, Drawer keeps a picture of it, made with **Capture** or **Choose a picture instead**.
   - **Blur** blurs that picture, and the slider under it sets how much.
   - **Dark Appearance Dims Wallpaper** darkens the picture in dark mode.

@@ -457,7 +457,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get glassFoldersDescription =>
-      'Liquid Glass hinter Ordnersymbolen. Kann ältere Handys verlangsamen';
+      'Liquid Glass hinter Ordnersymbolen. Starke Auswirkung auf die Leistung ⚠️';
 
   @override
   String get wallpaper => 'Hintergrund';

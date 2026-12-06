@@ -447,7 +447,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get glassFolders => '玻璃文件夹';
 
   @override
-  String get glassFoldersDescription => '在文件夹图标后显示 Liquid Glass。在旧款手机上可能会变慢';
+  String get glassFoldersDescription => '在文件夹图标后显示 Liquid Glass。对性能影响较大 ⚠️';
 
   @override
   String get wallpaper => '壁纸';
@@ -1124,7 +1124,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get glassFolders => '玻璃資料夾';
 
   @override
-  String get glassFoldersDescription => '在資料夾圖示後方顯示 Liquid Glass。在舊型手機上可能會變慢';
+  String get glassFoldersDescription => '在資料夾圖示後方顯示 Liquid Glass。對效能影響較大 ⚠️';
 
   @override
   String get wallpaper => '桌布';

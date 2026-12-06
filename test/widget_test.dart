@@ -2554,7 +2554,7 @@ void main() {
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Glass folders'));
-    expect(find.text('Liquid Glass behind folder icons. May slow down older phones'), findsOneWidget);
+    expect(find.text('Liquid Glass behind folder icons. High performance impact ⚠️'), findsOneWidget);
     await tester.tap(find.text('Glass folders'));
     await tester.pumpAndSettle();
     expect(store.appearance.glassFolders, isTrue);

@@ -459,7 +459,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get glassFoldersDescription =>
-      'Liquid Glass derrière les icônes de dossier. Peut ralentir les anciens téléphones';
+      'Liquid Glass derrière les icônes de dossier. Fort impact sur les performances ⚠️';
 
   @override
   String get wallpaper => 'Fond d\'écran';

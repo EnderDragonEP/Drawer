@@ -294,7 +294,7 @@
   "@glassFolders": {
     "description": "A switch: whether a folder's icon is drawn on Liquid Glass."
   },
-  "glassFoldersDescription": "Liquid Glass behind folder icons. May slow down older phones",
+  "glassFoldersDescription": "Liquid Glass behind folder icons. High performance impact ⚠️",
   "wallpaper": "Wallpaper",
   "wallpaperFooter": "The glass needs a picture of your wallpaper. Capture takes one of the bare wallpaper.",
   "wallpaperPicture": "Wallpaper picture",
