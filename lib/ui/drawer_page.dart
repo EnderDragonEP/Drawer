@@ -695,6 +695,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     IconMotion.closeRoom();
     final left = _current;
     _current = id;
+    // On screen again before the pages stopped (a swipe past half way and back): not left.
+    _unseen.remove(id);
     store.setLastCategory(id);
     // Seen, if its page was on screen (not search or a letter's apps in its place).
     if (left != null && !_searching && _letter == null && (_pages?.hasClients ?? false)) {

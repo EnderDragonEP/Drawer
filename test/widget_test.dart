@@ -1610,6 +1610,34 @@ void main() {
       expect(dotOnCategory(category), findsNothing);
     });
 
+    testWidgets('its category, swiped past half way to the next and back, keeps its dots', (tester) async {
+      final (store, category) = await installed(tester);
+      await open(tester, store, category);
+      final width = tester.getSize(find.byType(PageView)).width;
+      final finger = await tester.startGesture(tester.getCenter(find.text('VLC')));
+      // Past the slop first, which the pages don't move for.
+      await finger.moveBy(const Offset(-20, 0));
+      await tester.pump();
+      Future<void> move(double by) async {
+        for (var i = 0; i < 2; i++) {
+          await finger.moveBy(Offset(by / 2 * width, 0));
+          await tester.pump();
+        }
+      }
+
+      await move(-0.7);
+      expect(store.lastCategory, isNot(category)); // the next one, past half way
+      await move(0.7);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(store.lastCategory, category);
+      expect(dotOnTile('VLC'), findsOneWidget);
+      expect(store.newApps, {vlc.component});
+
+      await open(tester, store, store.categories.first.id);
+      expect(store.newApps, isEmpty);
+    });
+
     testWidgets('its dots go once its category was on screen and the drawer is left', (tester) async {
       final (store, category) = await installed(tester);
       // Left with another category on screen: still new.
