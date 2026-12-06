@@ -1,6 +1,6 @@
 ---
 name: orion-store
-description: "How Drawer is listed in Orion Store (a third-party Android app store whose catalogue is the RookieEnough/Orion-Data repository on GitHub), and how to ask for its listing to be changed: an App Update issue with a JSON block. Use when Drawer's description, screenshots, icon or name in Orion Store should change, after new README pictures or a release that changes what the listing says, or when asked how to update the store listing."
+description: "How Drawer is listed in Orion Store (a third-party Android app store whose catalogue is the RookieEnough/Orion-Data repository on GitHub), and how to ask for its listing to be changed: an App Update issue for each field that changes, with the current and suggested value and a small JSON payload. Use when Drawer's description, screenshots, icon or name in Orion Store should change, after new README pictures or a release that changes what the listing says, or when asked how to update the store listing."
 ---
 
 # Drawer in Orion Store
@@ -27,42 +27,55 @@ And what requests are open or were made before:
 gh issue list -R RookieEnough/Orion-Data --state all --search "in:title Drawer" --json number,title,state,url
 ```
 
-Do not open a new request while one for Drawer is still open: add to that one instead (below).
+A request changes one field. While one for a field is open, change that one (below) rather than open another for the same field.
 
 ## The request
 
-An issue at https://github.com/RookieEnough/Orion-Data/issues/new:
+One issue at https://github.com/RookieEnough/Orion-Data/issues/new for each field that changes, in the layout the store's own requests have (#4080 there is one that went through):
 
 - **Title**: `App Update - Drawer (Android)`. The workflow only picks up issues whose title has "App Update" in it.
-- **Body**: a sentence or two for the maintainer on what changes and why, then one fenced `json` block: a list with one object, which has `"id": "drawer"` and `"githubRepo": "EnderDragonEP/Drawer"` (how the entry is found), `"name": "Drawer"`, and only the fields that change. The workflow merges those fields into the entry; what is not in the block stays as it is.
+- **Body**: the app's id and platform, the field and its current value (from `apps.json`, above), the suggested value, a reason for the maintainer, and the payload: one fenced `json` object with `"id": "drawer"`, `"platform": "Android"` and that field alone. The workflow merges it into Drawer's entry; what is not in it stays as it is.
+
+Not `githubRepo` or `name` in the payload to say which app it is: the id does that, and the maintainers' automatic check flags any field it cannot check ("githubRepo: no automatic check; needs human review"), which holds the request up. Image URLs it checks: on a request with screenshots, a description and `githubRepo`, it flagged only the last two. A field it can't check, such as `description`, waits for a person: that is why each field goes in a request of its own, so that the others are not held up by it.
 
 The fields an entry has: `description`, `screenshots` (a list of image URLs), `icon` (an image URL), `name`, `category`, `author`, `officialSite`, `repoUrl`, `packageName` (`dev.ender.drawer`). There is no banner field: the tall banner (`.asset/banner-vertical.png`, `python3 tool/make_banner.py --vertical`) goes first among the screenshots, where it is the listing's first picture.
+
+For the screenshots:
 
 ````markdown
 ### App Update Request
 
-Please update the description and screenshots of Drawer (id `drawer`). <What changed, in a sentence.> Version and APKs already update from GitHub Releases.
+- App ID: `drawer`
+- Platform: **Android**
+- Field: **Screenshot URLs**
+- Current value: <the URLs in apps.json, one to a line>
 
+### Suggested value
+```text
+https://raw.githubusercontent.com/EnderDragonEP/Drawer/main/.asset/banner-vertical.png
+https://raw.githubusercontent.com/EnderDragonEP/Drawer/main/.asset/screenshot-lens.png
+<…one to a line>
+```
+
+### Reason
+<What changed, in a sentence or two, for the maintainer.>
+
+### Automation payload
 ```json
-[
-  {
-    "id": "drawer",
-    "name": "Drawer",
-    "githubRepo": "EnderDragonEP/Drawer",
-    "description": "<What Drawer is and does, for someone browsing a store: a short paragraph.>",
-    "screenshots": [
-      "https://raw.githubusercontent.com/EnderDragonEP/Drawer/main/.asset/banner-vertical.png",
-      "https://raw.githubusercontent.com/EnderDragonEP/Drawer/main/.asset/screenshot-lens.png"
-    ]
-  }
-]
+{
+  "id": "drawer",
+  "platform": "Android",
+  "screenshots": ["https://raw.githubusercontent.com/EnderDragonEP/Drawer/main/.asset/banner-vertical.png","<…>"]
+}
 ```
 ````
 
+For another field, the same with its own name (**Description**, **Icon URL**…), its current and suggested value, and that field in the payload (`"description": "…"`).
+
 Writing it:
 
-- **Image URLs** are `https://raw.githubusercontent.com/EnderDragonEP/Drawer/main/<path>`, so the pictures must be pushed to `main` first. Open each URL (or `curl -sI <url>` for a 200) before the request goes in: the first submission was sent back once for screenshot links that did not resolve.
-- **The JSON must parse**: check it with `python3 -c "import json,sys; json.load(sys.stdin)"` before posting.
+- **Image URLs** are `https://raw.githubusercontent.com/EnderDragonEP/Drawer/main/<path>`, so the pictures must be pushed to `main` first. Check each gives a 200 (`curl -s -o /dev/null -w '%{http_code}' <url>`) before the request goes in: the first submission was sent back once for screenshot links that did not resolve.
+- **The payload must parse**: check it with `python3 -c "import json,sys; json.load(sys.stdin)"` before posting.
 - **The description** is for someone browsing a store, as README's opening is: what Drawer does for them, then what sets it apart (works with any launcher, the glass, the languages, no internet access). A short paragraph, plain text, no Markdown.
 - **The screenshots** go in the order a visitor should see them: the tall banner, then the README's screenshots as its tables order them.
 
@@ -72,6 +85,6 @@ The issue is posted under the user's GitHub account, in someone else's repositor
 
 ## After
 
-- A maintainer reviews it, and labels it "approved"; a batch run then changes the entry and comments on the issue. That can take days.
-- Asked for a fix, or with something to add while it is open: post a comment with a new, whole JSON block. The workflow uses the newest JSON block in the comments, in place of the issue's.
+- The automatic check comments on the issue first: what it could verify, and what needs a person or a fix. Then a maintainer labels it "approved", and a batch run changes the entry and comments again. That can take days.
+- To change a request while it is open: edit its body, or post a comment with the new payload. The workflow uses the newest JSON block in the comments in place of the body's, so once a payload is in a comment, a later change goes in a comment too.
 - Once it is applied, check the entry again as above.
