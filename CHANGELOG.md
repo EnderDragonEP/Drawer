@@ -4,11 +4,13 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
 ### Added
 
 - A newly installed app has a dot at the top right of its icon, and so does its category in the bar, so you can see where Drawer sorted it. A folder holding it has the dot too. The dots go once you've had the category on screen and then opened another one or left Drawer. An app that's only updated gets no dot.
 - Web apps your browser installs as apps are sorted into Internet, unless their name says where they belong, and their popup shows the site they open and **Web app**, instead of a made-up package name and version.
-- Podcast and video apps that declare no category to Android, such as AntennaPod and NewPipe, are sorted into Media rather than Utilities. Drawer knows a few of them by name, and otherwise by their offering their playback to Android's media controls. Apps it has already sorted stay where they are; **⋯ › Reorder apps** sorts them again.
+- Podcast and video apps that declare no category to Android, such as AntennaPod and NewPipe, are sorted into Media rather than Utilities, and podcast apps into Music if you have that category. Drawer knows a few of them by name, and otherwise by their offering their playback to Android's media controls. Apps it has already sorted stay where they are; **⋯ › Reorder apps** sorts them again.
 - Archived apps (Android 15 and later) show **Archived** in their popup, and tapping one opens its App info, where Android offers to restore it. Before, tapping one did nothing: Android lets only the default launcher restore an app from its icon.
 
 ### Changed
@@ -88,7 +90,8 @@ The first version. It needs Android 8.0 or later. [Releases](https://github.com/
 - If Drawer crashes, it shows you the report at the next start, so you can copy it.
 - None of the app's text is in its code, so it's ready to be translated. It's in English only so far.
 
-[Unreleased]: https://github.com/EnderDragonEP/Drawer/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/EnderDragonEP/Drawer/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/EnderDragonEP/Drawer/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/EnderDragonEP/Drawer/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/EnderDragonEP/Drawer/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/EnderDragonEP/Drawer/releases/tag/v1.0.0
