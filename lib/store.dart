@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -105,13 +104,17 @@ class DrawerStore extends ChangeNotifier {
 
   /// Apps installed since Drawer last listed its apps, not yet seen: each has a dot on its
   /// icon, and its category one in the bar, until its category has been on screen
-  /// ([markSeen]). Saved, so that a dot outlives a restart, but not in a backup: it belongs
+  /// ([markSeen]). One that drops out of the list for a moment (being updated) is still new
+  /// when it is back. Saved, so that a dot outlives a restart, but not in a backup: it belongs
   /// to this phone.
   Set<String> newApps = {};
 
-  /// The latest first install time among the apps Drawer has known ([AppInfo.installed]):
-  /// an app installed after it is new. Null before Drawer has had any.
-  int? _newestInstall;
+  /// Every app Drawer has listed, with its first install time ([AppInfo.installed]), those
+  /// gone from the list too: an app is new when it is not among them, or was installed again
+  /// since. Not a latest time to compare with: one app installed with the phone's clock set
+  /// ahead would make no app new until the clock caught up with it. Empty before Drawer has
+  /// listed any apps.
+  Map<String, int> _installs = {};
   Map<String, int> launches = {};
   String? lastCategory;
 
@@ -279,7 +282,7 @@ class DrawerStore extends ChangeNotifier {
     sort = SortMode.values.asNameMap()[j['sort']] ?? SortMode.name;
     hidden = {...(j['hidden'] as List? ?? const []).cast<String>()};
     newApps = {...(j['new'] as List? ?? const []).cast<String>()};
-    _newestInstall = j['newestInstall'] as int?;
+    _installs = Map<String, int>.from(j['installs'] as Map? ?? const {});
     launches = Map<String, int>.from(j['launches'] as Map? ?? const {});
     lastCategory = j['last'] as String?;
     columns = (j['columns'] as int?) ?? 4;
@@ -319,7 +322,7 @@ class DrawerStore extends ChangeNotifier {
     'sort': sort.name,
     'hidden': hidden.toList(),
     'new': newApps.toList(),
-    'newestInstall': _newestInstall,
+    'installs': _installs,
     'launches': launches,
     'last': lastCategory,
     'columns': columns,
@@ -357,7 +360,7 @@ class DrawerStore extends ChangeNotifier {
       'accent',
       'askedForWallpaper',
       'new',
-      'newestInstall',
+      'installs',
     ]) {
       state.remove(key);
     }
@@ -510,21 +513,16 @@ class DrawerStore extends ChangeNotifier {
   /// Apps that disappear keep their place (category, folder, order), so an app that is
   /// being updated, or comes back later, is where it was.
   void setApps(List<AppInfo> list) {
-    // New: installed after the newest app Drawer knew, by Android's first install time, which
-    // an update keeps (an app being updated may drop out of the list for a moment) and
-    // installing again renews. Not at the first start, where every app is new to Drawer.
-    final newest = _newestInstall;
-    if (newest != null) {
-      newApps.addAll([
-        for (final a in list)
-          if (a.installed > newest) a.component,
-      ]);
-    }
+    // New: an app Drawer has not listed before, or one installed again since, by Android's
+    // first install time, which an update keeps (an app being updated may drop out of the list
+    // for a moment) and installing again renews. Not at the first start, where every app is
+    // new to Drawer.
+    final first = _installs.isEmpty;
     for (final a in list) {
-      _newestInstall = max(_newestInstall ?? 0, a.installed);
+      if (!first && _installs[a.component] != a.installed) newApps.add(a.component);
+      _installs[a.component] = a.installed;
     }
     apps = {for (final a in list) a.component: a};
-    newApps.removeWhere((c) => !apps.containsKey(c));
     final inFolders = {for (final f in folders.values) ...f.apps};
     final ids = {for (final c in categories) c.id};
 
@@ -561,17 +559,22 @@ class DrawerStore extends ChangeNotifier {
     _changed();
   }
 
-  /// Whether [categoryId] holds a new app that is not hidden ([newApps]), in a folder or not.
-  bool hasNew(String categoryId) => newApps.any((c) => !hidden.contains(c) && categoryOf(c) == categoryId);
+  /// A new app that is in the list and not hidden: one with a dot ([newApps]).
+  bool _showsNew(String component) =>
+      newApps.contains(component) && apps.containsKey(component) && !hidden.contains(component);
 
-  /// Whether [folder] holds a new app that is not hidden.
-  bool folderHasNew(Folder folder) => folder.apps.any((c) => newApps.contains(c) && !hidden.contains(c));
+  /// Whether [categoryId] holds a new app that is shown, in a folder or not.
+  bool hasNew(String categoryId) => newApps.any((c) => _showsNew(c) && categoryOf(c) == categoryId);
+
+  /// Whether [folder] holds a new app that is shown.
+  bool folderHasNew(Folder folder) => folder.apps.any(_showsNew);
 
   /// [categoryId] has been on screen: its apps are not new any more, those in its folders too.
+  /// Not one that was out of the list meanwhile, which was not on screen.
   void markSeen(String categoryId) {
     final seen = [
       for (final c in newApps)
-        if (categoryOf(c) == categoryId) c,
+        if (apps.containsKey(c) && categoryOf(c) == categoryId) c,
     ];
     if (seen.isEmpty) return;
     newApps.removeAll(seen);

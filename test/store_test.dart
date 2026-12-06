@@ -225,7 +225,7 @@ void main() {
       expect(s.newApps, {signal.component});
       // Uninstalled: no dot left behind. Installed again: new again.
       s.setApps([chrome, firefox, brave, whatsapp, termux]);
-      expect(s.newApps, isEmpty);
+      expect(s.hasNew(s.categoryOf(signal.component)!), isFalse);
       s.setApps([
         chrome,
         firefox,
@@ -234,6 +234,29 @@ void main() {
         termux,
         app('org.thoughtcrime.securesms', 'Signal', installed: 20),
       ]);
+      expect(s.newApps, {signal.component});
+    });
+
+    test('one updated before it is seen is still new once it is back', () {
+      s.setApps([chrome, firefox, brave, whatsapp, termux, signal]);
+      final cat = s.categoryOf(signal.component)!;
+      // Being updated: out of the list for a moment, while its category is on screen without
+      // it; then back, with the same install time.
+      s.setApps([chrome, firefox, brave, whatsapp, termux]);
+      expect(s.hasNew(cat), isFalse);
+      s.markSeen(cat);
+      s.setApps([chrome, firefox, brave, whatsapp, termux, signal]);
+      expect(s.newApps, {signal.component});
+      expect(s.hasNew(cat), isTrue);
+    });
+
+    test("one installed with the phone's clock set ahead leaves later ones new", () {
+      final timers = app('com.example.timers', 'Timers', installed: 4000000000000); // in 2096
+      s.setApps([chrome, firefox, brave, whatsapp, termux, timers]);
+      s.markSeen(s.categoryOf(timers.component)!);
+      expect(s.newApps, isEmpty);
+      // The clock set right again: Signal installed, at a time before that app's.
+      s.setApps([chrome, firefox, brave, whatsapp, termux, timers, signal]);
       expect(s.newApps, {signal.component});
     });
 
@@ -274,7 +297,7 @@ void main() {
       final backup = s.exportBackup();
       final state = (jsonDecode(backup) as Map)['state'] as Map;
       expect(state.containsKey('new'), isFalse);
-      expect(state.containsKey('newestInstall'), isFalse);
+      expect(state.containsKey('installs'), isFalse);
       again.importBackup(backup);
       expect(again.newApps, isEmpty);
     });
