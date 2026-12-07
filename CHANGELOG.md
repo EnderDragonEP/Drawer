@@ -4,6 +4,10 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
+### Fixed
+
+- The quick menu, the ⋯ menu, an app's long-press menu, dialogs and folders open and close more smoothly when Drawer has a picture of your wallpaper behind its glass. They no longer stutter as they finish opening and as they start closing.
+
 ## [1.2.1] - 2026-12-08
 
 ### Fixed

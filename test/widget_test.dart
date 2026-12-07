@@ -2733,7 +2733,7 @@ void main() {
 
     expect(picture(), isFalse);
     // The ⋯ menu's sheet on its way up: the page under it is not drawn again for each of
-    // its frames. At rest the page is itself again.
+    // its frames.
     await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await aMoment();
     expect(picture(), isTrue);
@@ -2742,10 +2742,15 @@ void main() {
     await aMoment();
     expect(picture(), isTrue);
     expect(tester.takeException(), isNull);
+    // Just come to rest too: the page drawn as itself again at the end of the sheet's coming
+    // up would take a frame of making anew what its glass draws into.
     await tester.pumpAndSettle();
-    expect(picture(), isFalse);
+    expect(picture(), isTrue);
     expect(find.text('Add category'), findsOneWidget);
-    // And on its way out.
+    // A second at rest, the page is itself, so that it shows what changes on its own.
+    await tester.pump(const Duration(seconds: 1));
+    expect(picture(), isFalse);
+    // And on its way out. The page is itself again once the sheet has gone.
     await tester.tapAt(const Offset(400, 20));
     await aMoment();
     expect(picture(), isTrue);
@@ -2753,13 +2758,21 @@ void main() {
     expect(picture(), isFalse);
     expect(find.text('Add category'), findsNothing);
 
-    // The quick menu, the same.
+    // The quick menu, the same. Closed within the second, it closes over the picture it
+    // opened over.
     await tester.tap(find.text('Communication'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(picture(), isTrue);
     await tester.pumpAndSettle();
+    expect(picture(), isTrue);
+    await tester.tapAt(const Offset(400, 20));
+    await tester.pump();
+    expect(picture(), isTrue);
+    await tester.pumpAndSettle();
     expect(picture(), isFalse);
+    await tester.tap(find.text('Communication'));
+    await tester.pumpAndSettle();
     // Closing it for another category bar position moves nothing of the page's own...
     await tester.tap(find.text('Category bar'));
     await tester.pumpAndSettle();
@@ -2783,6 +2796,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
     await tester.pumpAndSettle();
     expect(picture(), isFalse);
+
+    // With the keyboard up under a dialog, the page is itself: it is laid out again for
+    // every frame of the keyboard, and its picture would be taken as often.
+    await tester.longPress(slots.at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassTextField), findsOneWidget);
+    expect(picture(), isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 800);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    expect(picture(), isFalse);
+    tester.view.resetViewInsets();
+    await tester.pump();
+    expect(picture(), isTrue);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(picture(), isFalse);
   });
 
   testWidgets('the page opening under a dialog is drawn as it opens, not as a picture', (tester) async {
@@ -2796,7 +2828,9 @@ void main() {
     );
     expect(find.text('Set up your wallpaper'), findsOneWidget);
     expect(page.controller.allowSnapshotting, isFalse);
+    // Opened, under the dialog at rest, it is itself, and shows its icons as they come.
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
     expect(page.controller.allowSnapshotting, isFalse);
     await tester.tap(find.text('Not now'));
     await tester.pump();
@@ -2873,6 +2907,36 @@ void main() {
       expect(store.categoryOf(whatsapp), 'phone');
       expect([for (final i in store.items('phone')) i.label], ['Chats', 'WhatsApp']);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the page under it is drawn as itself once the folder has closed', (tester) async {
+      final store = DrawerStore();
+      await tester.pumpWidget(drawer(store, pictures: true));
+      await tester.pumpAndSettle();
+      store.createFolder('phone', name: 'Chats', apps: [whatsapp]);
+      await tester.pumpAndSettle();
+      bool picture() => tester
+          .widget<SnapshotWidget>(
+            find.descendant(of: find.byType(DrawerPage), matching: find.byType(SnapshotWidget)).first,
+          )
+          .controller
+          .allowSnapshotting;
+
+      // Open, the page under the folder is its picture...
+      await tester.tap(find.text('Chats'));
+      await tester.pumpAndSettle();
+      expect(picture(), isTrue);
+      await tester.tapAt(const Offset(780, 20));
+      await tester.pumpAndSettle();
+      expect(picture(), isFalse);
+      // ...but not once the folder has closed for an app carried out of it, though it is
+      // still there until the app is let go of: the page shows where the app would go.
+      final finger = await carryOut(tester, 'Chats', 'WhatsApp');
+      expect(route(tester).isActive, isTrue);
+      expect(picture(), isFalse);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(picture(), isFalse);
     });
 
     testWidgets('in custom order, the icons on the page make room for it', (tester) async {

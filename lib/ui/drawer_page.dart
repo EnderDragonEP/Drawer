@@ -423,31 +423,82 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   /// so again on every frame of what moves over it, though nothing in it changes: the ⋯
   /// menu's sheet came up haltingly for it, at any glass quality.
   ///
-  /// Only for those frames (once what is over it is at rest nothing is drawn anyway), and
-  /// only while the page itself is still: see [_freeze]. What changes it meanwhile takes
-  /// the picture anew ([_onStore]).
+  /// A menu, a sheet, a dialog or a folder keeps the picture a moment after it has come to
+  /// rest ([_settled]), not only while it moves. While the picture is shown, the GPU throws
+  /// away what the page's glass draws into (it keeps that only a few frames unused), and the
+  /// first frame of the page drawn as itself again makes all of it anew: 35 to 60 ms on a
+  /// Galaxy S24 Ultra. Drawn as itself as soon as the menu stopped, that frame was a hitch at
+  /// the end of its opening, and the picture taken again at the start of its closing was
+  /// another. Now a menu closed within a second of opening closes over the picture it opened
+  /// over, and one left open longer has the page drawn as itself while nothing moves. Then
+  /// what the page's glass draws into is there again for the closing's picture, as no frame
+  /// is drawn at rest to throw it away.
+  ///
+  /// Only while the page itself is still: see [_freeze]. What changes it meanwhile takes the
+  /// picture anew ([_onStore]).
   final _frozen = SnapshotController();
   CoverObserver? _covers;
 
   /// Whether the pages are being swiped, or are sliding to a category.
   bool _paging = false;
 
+  /// The window, to tell when the keyboard is up ([didChangeMetrics]).
+  FlutterView? _view;
+
+  /// Whether the keyboard is up: the page is laid out again, so painted again, on every
+  /// frame it moves, and a picture of it would be taken as often.
+  bool _typing = false;
+
+  /// Runs out a second after a menu, a sheet, a dialog or a folder has come to rest over the
+  /// page; then [_settled]. A picture does not change with the page, and the page can change
+  /// on its own while one is open: icons still loading at the first start, under the offer
+  /// of a wallpaper picture. A second is how long that can lag.
+  Timer? _resting;
+  bool _settled = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _view = View.maybeOf(context);
     final covers = Navigator.of(context).widget.observers.whereType<CoverObserver>().firstOrNull;
     if (covers == _covers) return;
     _covers?.moving.removeListener(_freeze);
-    _covers = covers?..moving.addListener(_freeze);
+    _covers?.covered.removeListener(_freeze);
+    _covers = covers
+      ?..moving.addListener(_freeze)
+      ..covered.addListener(_freeze);
     _freeze();
   }
 
-  /// Says whether the page is drawn as its picture now: while something moves over it, and
-  /// nothing of its own does (it opening or closing, a screen of it coming in, a pull, its
-  /// pages sliding), which has to be seen as it moves.
+  @override
+  void didChangeMetrics() {
+    final typing = (_view?.viewInsets.bottom ?? 0) > 0;
+    if (typing == _typing) return;
+    _typing = typing;
+    _freeze();
+  }
+
+  /// Says whether the page is drawn as its picture now: while something moves over it, or a
+  /// menu, a sheet, a dialog or a folder has just come to rest over it with the keyboard down,
+  /// and nothing of its own moves (it opening or closing, a screen of it coming in, a pull,
+  /// its pages sliding), which has to be seen as it moves.
   void _freeze() {
+    final covers = _covers;
+    final moving = covers?.moving.value ?? false;
+    final atRest = !moving && (covers?.covered.value ?? false) && !_typing;
+    if (!atRest) {
+      _resting?.cancel();
+      _resting = null;
+      _settled = false;
+    } else if (_resting == null && !_settled) {
+      _resting = Timer(const Duration(seconds: 1), () {
+        _resting = null;
+        _settled = true;
+        _freeze();
+      });
+    }
     _frozen.allowSnapshotting =
-        (_covers?.moving.value ?? false) &&
+        (moving || atRest && !_settled) &&
         !_enter.isAnimating &&
         !_swap.isAnimating &&
         !_settle.isAnimating &&
@@ -543,6 +594,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _covers?.moving.removeListener(_freeze);
+    _covers?.covered.removeListener(_freeze);
+    _resting?.cancel();
     store.away.removeListener(_freeze);
     _frozen.dispose();
     _ready?.cancel();
