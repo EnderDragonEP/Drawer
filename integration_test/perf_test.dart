@@ -9,7 +9,11 @@
 // `dart run tool/perf_report.dart` prints them side by side.
 //
 // Add --dart-define=PERF_GLASS=balanced (or best, fast) to time that glass quality instead of
-// the one in Settings.
+// the one in Settings. PERF_ONLY=sheet times that scenario alone (several: sheet+menu), and
+// PERF_LOOK=picture (or no_picture) one of the two runs alone: a short run heats a phone
+// less, and can be repeated. PERF_LIVE_UNDER_COVERS=true draws the App page anew under a
+// sheet or a menu on its way in or out, not as one picture of itself (see CoverObserver),
+// to compare the two.
 //
 // The scenarios are timed with the category bar along the bottom, then with it at the right,
 // and last a category of many folders, with their glass and without.
@@ -43,16 +47,22 @@ void main() {
     final saved = store.appearance;
     final level = GlassLevel.values.asNameMap()[const String.fromEnvironment('PERF_GLASS')];
     final timed = level == null ? saved : saved.copyWith(level: level);
-    await tester.pumpWidget(drawerRoot(store));
+    await tester.pumpWidget(
+      drawerRoot(store, pictureUnderCovers: !const bool.fromEnvironment('PERF_LIVE_UNDER_COVERS')),
+    );
     await _settle(tester);
 
-    store.setAppearance(timed.withoutWallpaper());
-    await _settle(tester);
-    await _scenarios(binding, tester, store, 'no_picture');
-
-    store.setAppearance(timed.withWallpaper(await _testWallpaper(), null, null));
-    await _settle(tester);
-    await _scenarios(binding, tester, store, 'picture');
+    const look = String.fromEnvironment('PERF_LOOK');
+    if (look.isEmpty || look == 'no_picture') {
+      store.setAppearance(timed.withoutWallpaper());
+      await _settle(tester);
+      await _scenarios(binding, tester, store, 'no_picture');
+    }
+    if (look.isEmpty || look == 'picture') {
+      store.setAppearance(timed.withWallpaper(await _testWallpaper(), null, null));
+      await _settle(tester);
+      await _scenarios(binding, tester, store, 'picture');
+    }
   });
 }
 
@@ -80,10 +90,10 @@ Future<void> _scenarios(
 ) async {
   final size = tester.view.physicalSize / tester.view.devicePixelRatio;
   final middle = Offset(size.width / 2, size.height / 2);
-  // --dart-define=PERF_ONLY=sheet (say) times that one alone.
+  // --dart-define=PERF_ONLY=sheet (say) times that one alone; sheet+menu those two.
   const only = String.fromEnvironment('PERF_ONLY');
   Future<void> timed(String name, Future<void> Function() action) async {
-    if (only.isNotEmpty && only != name) return;
+    if (only.isNotEmpty && !only.split('+').contains(name)) return;
     // In the log, to tell where a run stopped.
     debugPrint('perf: ${look}_$name');
     await binding.traceAction(action, reportKey: '${look}_$name');
