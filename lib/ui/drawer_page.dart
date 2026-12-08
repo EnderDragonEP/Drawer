@@ -1639,12 +1639,12 @@ class _Block extends StatelessWidget {
         count > 0 &&
         screen.height > 500 &&
         screen.height > screen.width) {
-      final bars = MediaQuery.viewPaddingOf(context);
       return _Lowered(
         store: store,
         title: title,
-        // Of the screen, not of the page under the bar: as much as with the bar at a side.
-        keepFree: ((screen.height - bars.top - bars.bottom) / 5).roundToDouble(),
+        // Of the whole screen, whatever the system's bars and the drawer's own take of it: as
+        // much with the bar along the bottom as with it at a side.
+        keepFree: (screen.height / 5).roundToDouble(),
         grid: ItemGrid(
           columns: store.columns,
           count: count,
@@ -1708,7 +1708,7 @@ class _BarBelow extends InheritedWidget {
 }
 
 /// A title bar and its grid with Move icons down: the grid has a fifth of the screen's
-/// height, less the system bars, as padding above, to scroll into.
+/// height as padding above, to scroll into.
 ///
 /// The top fifth of the screen is out of the thumb's reach, so nothing starts there. A block
 /// that fits below it sits at the bottom, its title right above its icons. A taller one

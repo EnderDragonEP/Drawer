@@ -574,6 +574,17 @@ void main() {
             ? find.byKey(const ValueKey('bottom bar'))
             : find.byKey(const ValueKey('lane'));
         expect(tester.getRect(bar).bottom, above, reason: reason);
+        if (down) {
+          // Move icons down: the list starts a fifth of the screen's height (180) below the
+          // status bar (24), whatever Android's bar takes at the bottom.
+          final title = find
+              .ancestor(
+                of: find.text('Communication'),
+                matching: find.byWidgetPredicate((w) => w is SizedBox && w.height == 64),
+              )
+              .first;
+          expect(tester.getRect(title).top, 24 + 180, reason: reason);
+        }
         // At its end, the last row is above Android's bar (and above the bar along the bottom).
         list().jumpTo(list().maxScrollExtent);
         await tester.pumpAndSettle();
