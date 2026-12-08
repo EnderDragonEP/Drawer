@@ -603,6 +603,58 @@ void main() {
     expect(tester.getRect(find.byType(SearchField)).bottom, inInclusiveRange(above - 20, above));
   });
 
+  testWidgets("a swipe that starts on Android's navigation bar doesn't move the list or the pages", (
+    tester,
+  ) async {
+    // A phone held upright, the line of Android's gestures along its bottom, 48 high.
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.reset);
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    store.setApps([
+      for (var i = 0; i < 60; i++)
+        AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: 'Chat $i'),
+      const AppInfo(component: 'com.android.chrome/.Main', package: 'com.android.chrome', label: 'Chrome'),
+    ]);
+    await tester.pumpAndSettle();
+    final shown = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
+    ScrollPosition list() => tester
+        .state<ScrollableState>(find.descendant(of: shown, matching: find.byType(Scrollable)).first)
+        .position;
+    final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+    // A swipe from [from], as Android lets its first moves through and then takes it away.
+    Future<void> swipe(Offset from, Offset step) async {
+      final finger = await tester.startGesture(from);
+      for (var i = 0; i < 5; i++) {
+        await finger.moveBy(step);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await finger.cancel();
+      await tester.pumpAndSettle();
+    }
+
+    for (final position in BarPosition.values) {
+      store.setBarPosition(position);
+      await tester.pumpAndSettle();
+      // Up, for Home, and along the line, for the app before: from 20 above the screen's edge.
+      await swipe(const Offset(200, 880), const Offset(0, -30));
+      expect(list().pixels, 0, reason: '$position');
+      await swipe(const Offset(350, 880), const Offset(-60, 0));
+      expect(pages.page, 0, reason: '$position');
+      expect(find.text('Communication'), findsOneWidget, reason: '$position');
+    }
+
+    // From above Android's bar, the list is the finger's as before.
+    store.setBarPosition(BarPosition.left);
+    await tester.pumpAndSettle();
+    await swipe(const Offset(200, 820), const Offset(0, -30));
+    expect(list().pixels, greaterThan(100));
+  });
+
   testWidgets("the index strip, and the first start's spinner, keep above Android's navigation bar", (
     tester,
   ) async {

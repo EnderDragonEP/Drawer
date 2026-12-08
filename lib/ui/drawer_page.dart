@@ -1109,46 +1109,56 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       body: SafeArea(
         // To the bottom of the screen, under Android's navigation bar ([under]).
         bottom: false,
-        child: _pullToClose(
-          Column(
-            children: [
-              Expanded(
-                child: !store.loaded || _pages == null
-                    ? Padding(
-                        padding: EdgeInsets.only(bottom: under),
-                        child: Center(
-                          child: LoadingSpinner(
-                            color: Palette.onWallpaper(context).text,
-                            waited: starting.elapsed,
-                          ),
-                        ),
-                      )
-                    : _searching
-                    ? _arriving(_swap, from: const Offset(0, 20), _searchResults())
-                    : besideGrid
-                    // The bar along the bottom floats over the pages, as one at a side does:
-                    // their icons scroll on under it, and show through its glass, which
-                    // reads for itself once they are painted (see [atSide]).
-                    ? Stack(
-                        children: [
-                          Positioned.fill(child: grid()),
-                          Positioned.fill(child: overBottom()),
-                        ],
-                      )
-                    : LayoutBuilder(builder: atSide),
-              ),
-              // The search field is at the bottom, within reach of the thumb: right above the
-              // keyboard, with what it finds right above it. It comes up into place.
-              if (_searching)
-                Padding(
-                  padding: EdgeInsets.only(bottom: under),
-                  child: WallpaperRegion(
-                    store: store,
-                    child: _arriving(_swap, from: const Offset(0, 16), _searchBar()),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _pullToClose(
+              Column(
+                children: [
+                  Expanded(
+                    child: !store.loaded || _pages == null
+                        ? Padding(
+                            padding: EdgeInsets.only(bottom: under),
+                            child: Center(
+                              child: LoadingSpinner(
+                                color: Palette.onWallpaper(context).text,
+                                waited: starting.elapsed,
+                              ),
+                            ),
+                          )
+                        : _searching
+                        ? _arriving(_swap, from: const Offset(0, 20), _searchResults())
+                        : besideGrid
+                        // The bar along the bottom floats over the pages, as one at a side does:
+                        // their icons scroll on under it, and show through its glass, which
+                        // reads for itself once they are painted (see [atSide]).
+                        ? Stack(
+                            children: [
+                              Positioned.fill(child: grid()),
+                              Positioned.fill(child: overBottom()),
+                            ],
+                          )
+                        : LayoutBuilder(builder: atSide),
                   ),
-                ),
-            ],
-          ),
+                  // The search field is at the bottom, within reach of the thumb: right above the
+                  // keyboard, with what it finds right above it. It comes up into place.
+                  if (_searching)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: under),
+                      child: WallpaperRegion(
+                        store: store,
+                        child: _arriving(_swap, from: const Offset(0, 16), _searchBar()),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            // A touch that starts on Android's navigation bar is Android's (Home, the app
+            // before): the lists and the pages under it take none, as when they ended above
+            // it. Android lets the first moves of such a swipe through to the app, which
+            // would scroll a list, or throw the pages on to the next category.
+            Positioned(left: 0, right: 0, bottom: 0, height: under, child: const AbsorbPointer()),
+          ],
         ),
       ),
     );
