@@ -4,6 +4,10 @@ What changed in each version of Drawer. A version's number is the one in `pubspe
 
 ## [Unreleased]
 
+### Fixed
+
+- A long list of icons scrolls on under Android's navigation bar (its three buttons, or the gesture line), to the bottom of the screen. Before, the icons were cut off at the top of that bar, and the wallpaper under it stayed empty. At the end of the list, the last row still rests above it.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

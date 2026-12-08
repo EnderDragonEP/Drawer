@@ -936,6 +936,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     final besideGrid = store.barPosition == BarPosition.bottom;
     final barAtLeft = store.barPosition == BarPosition.left;
     final letters = store.indexLetters;
+    // Android's navigation bar (its buttons, or the line of its gestures) lies over the bottom
+    // of the screen. The icons' pages go on under it, to the screen's edge: cut off at its
+    // top, a row scrolled half out of sight ended in mid-air, above a band of bare wallpaper.
+    // The bars and the search field stay above it, and a list keeps its height free at its
+    // end ([_BarBelow]), so at rest nothing is under it. None while the keyboard is up.
+    final under = MediaQuery.paddingOf(context).bottom;
 
     /// The index strip, at the left or the right of the page ([atLeft]). By itself (not in
     /// the grid's row, which comes in with the icons) it comes in from its edge when the
@@ -967,14 +973,15 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
     Widget grid([EdgeInsets lane = EdgeInsets.zero]) {
       final floating = store.searchByIndex && besideGrid;
       final room = floating ? lane + const EdgeInsets.only(right: _IndexStrip.width) : lane;
-      // The bar along the bottom lies over the pages too: they keep its height free at the
-      // end of their lists, inside their scrolling (see [_BarBelow]).
+      // The bar along the bottom lies over the pages too, as Android's navigation bar does:
+      // they keep the height of both free at the end of their lists, inside their scrolling
+      // (see [_BarBelow]).
       return _arriving(
         _enter,
         from: const Offset(0, 36),
         scale: 0.95,
         _BarBelow(
-          extent: besideGrid ? _CategoryBar.extent : 0.0,
+          extent: (besideGrid ? _CategoryBar.extent : 0.0) + under,
           child: _arriving(
             _swap,
             from: const Offset(0, 20),
@@ -1010,7 +1017,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                       Positioned(
                         top: 0,
                         // Above the bar, in the room the pages keep for it.
-                        bottom: _CategoryBar.extent,
+                        bottom: _CategoryBar.extent + under,
                         right: 0,
                         child: strip(atLeft: false),
                       ),
@@ -1018,7 +1025,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
                   ),
                 ),
               ),
-            Positioned(key: const ValueKey('bottom bar'), left: 0, right: 0, bottom: 0, child: bar),
+            Positioned(key: const ValueKey('bottom bar'), left: 0, right: 0, bottom: under, child: bar),
           ],
         ),
       ),
@@ -1039,7 +1046,8 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       const width = SideBar.laneWidth;
       final onScreen = store.searchByIndex && MediaQuery.accessibleNavigationOf(context);
       final barExtent = SideBar.extent(store.categories.length);
-      final stacked = onScreen && box.maxHeight - barExtent >= _IndexStrip.leastExtent(letters.length) + 8;
+      final stacked =
+          onScreen && box.maxHeight - under - barExtent >= _IndexStrip.leastExtent(letters.length) + 8;
       final Widget lane;
       if (store.searchByIndex && !onScreen) {
         lane = WallpaperRegion(
@@ -1072,7 +1080,7 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
           Positioned(
             key: const ValueKey('lane'),
             top: 0,
-            bottom: 0,
+            bottom: under,
             left: barAtLeft ? 0 : null,
             right: barAtLeft ? null : 0,
             width: width,
@@ -1085,7 +1093,13 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
         ],
       );
       if (!onScreen || stacked) return pages;
-      final children = [strip(atLeft: !barAtLeft, arriving: true), Expanded(child: pages)];
+      final children = [
+        Padding(
+          padding: EdgeInsets.only(bottom: under),
+          child: strip(atLeft: !barAtLeft, arriving: true),
+        ),
+        Expanded(child: pages),
+      ];
       return Row(children: barAtLeft ? children.reversed.toList() : children);
     }
 
@@ -1093,15 +1107,20 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
       backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
+        // To the bottom of the screen, under Android's navigation bar ([under]).
+        bottom: false,
         child: _pullToClose(
           Column(
             children: [
               Expanded(
                 child: !store.loaded || _pages == null
-                    ? Center(
-                        child: LoadingSpinner(
-                          color: Palette.onWallpaper(context).text,
-                          waited: starting.elapsed,
+                    ? Padding(
+                        padding: EdgeInsets.only(bottom: under),
+                        child: Center(
+                          child: LoadingSpinner(
+                            color: Palette.onWallpaper(context).text,
+                            waited: starting.elapsed,
+                          ),
                         ),
                       )
                     : _searching
@@ -1121,9 +1140,12 @@ class _DrawerPageState extends State<DrawerPage> with TickerProviderStateMixin, 
               // The search field is at the bottom, within reach of the thumb: right above the
               // keyboard, with what it finds right above it. It comes up into place.
               if (_searching)
-                WallpaperRegion(
-                  store: store,
-                  child: _arriving(_swap, from: const Offset(0, 16), _searchBar()),
+                Padding(
+                  padding: EdgeInsets.only(bottom: under),
+                  child: WallpaperRegion(
+                    store: store,
+                    child: _arriving(_swap, from: const Offset(0, 16), _searchBar()),
+                  ),
                 ),
             ],
           ),
@@ -1603,9 +1625,9 @@ class _Block extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The bottom bar keeps a margin of its own above itself. It lies over the page, so the
-    // end of the list keeps its height free besides ([_BarBelow]): at rest the last row is
-    // above it, and scrolled, the rows go on under it.
+    // The bottom bar keeps a margin of its own above itself. It lies over the page, as
+    // Android's navigation bar does, so the end of the list keeps their height free besides
+    // ([_BarBelow]): at rest the last row is above them, and scrolled, the rows go on under.
     final below = _BarBelow.of(context);
     final padding = EdgeInsets.fromLTRB(8, 0, 8, (store.barPosition == BarPosition.bottom ? 6 : 12) + below);
     // Move icons down: see [_Lowered]. On an upright screen that is tall enough for it
@@ -1670,9 +1692,10 @@ class _Block extends StatelessWidget {
   }
 }
 
-/// How much of the bottom of the pages below is under the bar along the bottom (none with
-/// the bar at a side): their lists keep that much free at their end, inside their scrolling,
-/// so that at rest nothing is under the bar, and scrolled, the icons go on under it.
+/// How much of the bottom of the pages below is under the bar along the bottom (none of it
+/// with the bar at a side) and Android's navigation bar: their lists keep that much free at
+/// their end, inside their scrolling, so that at rest nothing is under either, and scrolled,
+/// the icons go on under them.
 class _BarBelow extends InheritedWidget {
   const _BarBelow({required this.extent, required super.child});
   final double extent;

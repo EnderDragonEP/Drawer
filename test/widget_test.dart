@@ -531,6 +531,67 @@ void main() {
     expect(store.lastCategory, store.categories[1].id);
   });
 
+  testWidgets("a long list scrolls on under Android's navigation bar, to the bottom of the screen", (
+    tester,
+  ) async {
+    // A phone held upright, Android's three buttons along its bottom, 48 high.
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.reset);
+    const edge = 900.0, above = edge - 48;
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    final rows = [for (var i = 0; i < 60; i++) 'Chat $i'];
+    store.setApps([
+      for (final (i, r) in rows.indexed)
+        AppInfo(component: 'com.whatsapp$i/.Main', package: 'com.whatsapp$i', label: r),
+    ]);
+    final shown = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CategoryGrid');
+    ScrollPosition list() => tester
+        .state<ScrollableState>(find.descendant(of: shown, matching: find.byType(Scrollable)).first)
+        .position;
+    Iterable<Rect> names() => [
+      for (final r in rows)
+        if (find.text(r).evaluate().isNotEmpty) tester.getRect(find.text(r)),
+    ];
+
+    for (final position in BarPosition.values) {
+      for (final down in [true, false]) {
+        final reason = '$position, Move icons down: $down';
+        store.setBarPosition(position);
+        store.setMoveIconsDown(down);
+        await tester.pumpAndSettle();
+        // The pages go to the bottom of the screen, and so does what their list is seen
+        // through as it scrolls: its rows are not cut off at the top of Android's bar. The
+        // drawer's own bar stays above it.
+        expect(tester.getRect(find.byType(PageView)).bottom, edge, reason: reason);
+        final seen = find.descendant(of: shown, matching: find.byType(Scrollable)).first;
+        expect(tester.getRect(seen).bottom, edge, reason: reason);
+        final bar = position == BarPosition.bottom
+            ? find.byKey(const ValueKey('bottom bar'))
+            : find.byKey(const ValueKey('lane'));
+        expect(tester.getRect(bar).bottom, above, reason: reason);
+        // At its end, the last row is above Android's bar (and above the bar along the bottom).
+        list().jumpTo(list().maxScrollExtent);
+        await tester.pumpAndSettle();
+        final last = names().map((r) => r.bottom).reduce((a, b) => a > b ? a : b);
+        final floor = position == BarPosition.bottom ? tester.getRect(bar).top : above;
+        expect(last, lessThan(floor), reason: reason);
+        expect(last, greaterThan(floor - 40), reason: reason);
+        list().jumpTo(0);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    // Search: its field stays above Android's bar.
+    await tester.tap(find.byIcon(CupertinoIcons.search));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(SearchField)).bottom, inInclusiveRange(above - 20, above));
+  });
+
   testWidgets('the index strip, and a bar at a side, float over the pages: swiped, their icons pass under', (
     tester,
   ) async {
