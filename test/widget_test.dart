@@ -603,6 +603,68 @@ void main() {
     expect(tester.getRect(find.byType(SearchField)).bottom, inInclusiveRange(above - 20, above));
   });
 
+  testWidgets("the index strip, and the first start's spinner, keep above Android's navigation bar", (
+    tester,
+  ) async {
+    // A phone held upright, a status bar of 24 and Android's three buttons, 48 high.
+    void phone(double height) {
+      tester.view.physicalSize = Size(400, height);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+    }
+
+    phone(900);
+    addTearDown(tester.view.reset);
+    final store = DrawerStore();
+    await tester.pumpWidget(drawer(store));
+    // Before the apps are listed: the spinner, in the middle of what is between the bars.
+    expect(tester.getCenter(find.byType(LoadingSpinner)).dy, 24 + (900 - 24 - 48) / 2);
+    await tester.pumpAndSettle();
+
+    // An app under every letter from A to Z.
+    final letters = [for (var i = 0; i < 26; i++) String.fromCharCode(65 + i)];
+    store.setApps([
+      for (final l in letters) AppInfo(component: 'org.$l/.Main', package: 'org.$l', label: '$l app'),
+    ]);
+    await tester.pumpAndSettle();
+    final whole = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_IndexStrip');
+    // Its capsule of glass: the strip as it is seen.
+    final strip = find.descendant(of: whole, matching: find.byType(Glass));
+    double letter(String l) => tester.getCenter(find.descendant(of: whole, matching: find.text(l))).dy;
+
+    // The bar along the bottom: the strip is in the middle of the room above it.
+    final bar = tester.getRect(find.byKey(const ValueKey('bottom bar')));
+    expect(bar.bottom, 900 - 48);
+    expect(tester.getCenter(strip).dy, 24 + (bar.top - 24) / 2);
+
+    // A bar at the left, with a screen reader: the strip is on screen, above the bar in its
+    // lane while its letters have 12 each there, else at the other side of the icons.
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      accessibleNavigation: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    store.setBarPosition(BarPosition.left);
+    final lane = SideBar.extent(store.categories.length);
+    // The least for 26 letters (12 each, 8 at each end), and 8 between the strip and the bar.
+    final least = 24 + (26 * 12 + 16) + 8 + lane + 48;
+
+    phone(least);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(strip).right, lessThan(SideBar.laneWidth));
+    expect(letter('B') - letter('A'), closeTo(12, 0.01));
+    expect(tester.getRect(strip).bottom, lessThan(least - 48 - lane + 1));
+
+    // A little less: with the room under Android's bar counted, the letters would have had
+    // 12 still, and been squeezed above it.
+    phone(least - 20);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(strip).left, greaterThan(200));
+    expect(letter('B') - letter('A'), greaterThanOrEqualTo(12));
+    // In the middle of the height above Android's bar.
+    expect(tester.getCenter(strip).dy, 24 + (least - 20 - 24 - 48) / 2);
+  });
+
   testWidgets('the index strip, and a bar at a side, float over the pages: swiped, their icons pass under', (
     tester,
   ) async {
