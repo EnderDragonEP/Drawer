@@ -834,9 +834,14 @@ class _ItemGridState extends State<ItemGrid> with SingleTickerProviderStateMixin
 /// wallpaper can be light at the top and dark at the bottom. Until it has been laid out, and
 /// while there is no picture, as the wallpaper as a whole.
 class WallpaperRegion extends StatefulWidget {
-  const WallpaperRegion({super.key, required this.store, required this.child});
+  const WallpaperRegion({super.key, required this.store, required this.child, this.below = 0});
   final DrawerStore store;
   final Widget child;
+
+  /// How much of the child's bottom is room kept free, with no text in it (the end of a
+  /// list, for the bars that lie over it): the wallpaper behind that is not looked at. A
+  /// light band along the bottom of a dark picture would else turn the text above it dark.
+  final double below;
 
   @override
   State<WallpaperRegion> createState() => _WallpaperRegionState();
@@ -856,7 +861,7 @@ class _WallpaperRegionState extends State<WallpaperRegion> {
     final dark = widget.store.darkWallpaper(
       Theme.of(context).brightness,
       from: top / screen,
-      to: (top + box.size.height) / screen,
+      to: (top + max(0.0, box.size.height - widget.below)) / screen,
     );
     if (_measured && dark == _dark) return;
     setState(() {

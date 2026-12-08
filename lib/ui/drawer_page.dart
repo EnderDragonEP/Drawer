@@ -1662,6 +1662,7 @@ class _Block extends StatelessWidget {
         Flexible(
           child: WallpaperRegion(
             store: store,
+            below: below,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1759,6 +1760,7 @@ class _LoweredState extends State<_Lowered> {
               SizedBox(height: widget.keepFree),
               WallpaperRegion(
                 store: widget.store,
+                below: _BarBelow.of(context),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

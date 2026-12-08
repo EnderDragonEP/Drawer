@@ -3451,6 +3451,35 @@ void main() {
     expect(title(), black);
   });
 
+  testWidgets('text on the wallpaper goes by the picture behind it, not behind the bars under it', (
+    tester,
+  ) async {
+    // A phone held upright, with Android's three buttons along its bottom, 48 high. Its
+    // wallpaper is dark, but for a light band along the bottom (from 765 of 900 down): behind
+    // the bar of categories and Android's, not behind the one row of icons above them.
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.reset);
+    final store = DrawerStore()
+      ..measureLight = (_) async => [for (var band = 0; band < 20; band++) band < 17 ? 0.02 : 0.9];
+    await tester.pumpWidget(drawer(store));
+    await tester.pumpAndSettle();
+    store.setAppearance(store.appearance.withWallpaper('/x/band.jpg', null, null));
+    await tester.pumpAndSettle();
+    Color? label() => tester.widget<Text>(find.text('WhatsApp')).style!.color;
+    Color? title() => tester.widget<Text>(find.text('Communication')).style!.color;
+    expect(tester.getRect(find.text('WhatsApp')).bottom, lessThan(765));
+
+    for (final stacked in [false, true]) {
+      store.setStackFromBottom(stacked);
+      await tester.pumpAndSettle();
+      expect(label(), CupertinoColors.white, reason: 'Stack apps from bottom: $stacked');
+      expect(title(), CupertinoColors.white, reason: 'Stack apps from bottom: $stacked');
+    }
+  });
+
   testWidgets('Wallpaper: a chosen picture goes behind the glass, blurred when asked', (tester) async {
     final store = DrawerStore();
     await tester.pumpWidget(drawer(store));
